@@ -11,6 +11,10 @@ Components: CasaOS-Gateway `v0.4.42`. Unchanged from v0.5.215: CasaOS `v0.4.133`
 - **Shared apps: the Gateway serves only the addresses of the protection settings it was given.** Once the box has sent these settings, a request for any other address gets "not found" on the listener of shared apps, as for an address that is not shared. Nothing changes for the apps you share ([ReCasaOS/CasaOS-Gateway#20](https://github.com/ReCasaOS/CasaOS-Gateway/pull/20)).
 - **The Gateway's release files come with a build provenance attestation and an SBOM**, like those of the other components ([ReCasaOS/CasaOS-Gateway#18](https://github.com/ReCasaOS/CasaOS-Gateway/pull/18)).
 
+### Proof
+
+The release run 46194454512 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check shares no app, so that run does not exercise the change in the listener of shared apps: it shows that this Gateway installs and serves the dashboard on the 12 systems. The change itself is covered by the Gateway's own tests ([ReCasaOS/CasaOS-Gateway#20](https://github.com/ReCasaOS/CasaOS-Gateway/pull/20)); it was not tried on a real box that shares apps. The attestation was checked on the three archives of CasaOS-Gateway `v0.4.42` with `gh attestation verify`.
+
 ## [0.5.215] - 2026-11-28
 
 Components: CasaOS-AppManagement `v0.4.130`. Unchanged from v0.5.214: CasaOS `v0.4.133`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.41`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.70`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
