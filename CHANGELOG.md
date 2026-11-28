@@ -10,6 +10,10 @@ Components: CasaOS-AppManagement `v0.4.130`. Unchanged from v0.5.214: CasaOS `v0
 
 - **The restore of an app no longer stops on a folder that held no file.** An app with a folder it has not written to yet could not be restored whole from a destination that keeps one copy per backup: the copy holds nothing of such a folder, and the restore stopped there with "directory not found", with the parts before it back and the parts after it not. A destination switched to restic keeps empty folders and was not affected. A backup now says which folders held no file, and the restore makes them. A backup taken before v0.5.214 does not say it and still stops at such a folder: take a new backup after this update ([ReCasaOS/CasaOS-AppManagement#93](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/93)).
 
+### Proof
+
+The release run 46191132774 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. That run does not exercise the fix, because the install check was not changed in this release. The proof is a second run of the install check, by hand, against this release, with a folder that holds no file mounted in its test app (run 46192385888, 12 legs green). On the three legs that back the app up and restore it, the manifest marked the folder, the copy held nothing of it, and the restore of the installed app and the restore of the deleted app both put the two parts back with no error. The same run against v0.5.214 had stopped at the restore with "directory not found" (run 46187363030). The test app keeps that folder from now on. Not tried on a real box.
+
 ## [0.5.214] - 2026-11-28
 
 v0.5.213 was published as a pre-release only and never offered as a release: its install check found that the restore of a box stopped on a folder that held no file, and every box has one, the folder of an account that has neither a picture nor a file. This release is v0.5.213 with that fixed ([ReCasaOS/CasaOS-AppManagement#92](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/92)). A box backup taken with the pre-release v0.5.213 may not restore: take a new one after this update.
