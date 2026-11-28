@@ -448,7 +448,10 @@ jobs:
       - name: An app, from a compose file
         run: |
           set -euo pipefail
-          sudo mkdir -p /DATA/AppData/smoke/html
+          # A second folder, which holds no file: an app with a folder it has not written
+          # to yet is an ordinary app. A copy keeps nothing of such a folder, and the
+          # restores below stopped on it before AppManagement v0.4.130.
+          sudo mkdir -p /DATA/AppData/smoke/html /DATA/AppData/smoke/cache
           echo "hello from ${CASAOS_RELEASE_TAG}" | sudo tee /DATA/AppData/smoke/html/index.html >/dev/null
           cat > smoke.yml <<'YAML'
           name: smoke
@@ -458,6 +461,7 @@ jobs:
               container_name: smoke
               volumes:
                 - /DATA/AppData/smoke/html:/usr/share/nginx/html:ro
+                - /DATA/AppData/smoke/cache:/var/cache/smoke
           x-casaos:
             main: web
             title:
@@ -504,6 +508,11 @@ jobs:
           sudo find /var/tmp/casaos-backup-smoke -type f | tee backup-files.txt
           grep -q 'index.html$' backup-files.txt
           grep -q 'manifest' backup-files.txt
+          # nothing of the folder that holds no file is in the copy, and the manifest says so
+          stamp="$(jq -r '.stamp' <<<"${run}")"
+          sudo cat "/var/tmp/casaos-backup-smoke/smoke/${stamp}/manifest.json" > app-manifest.json
+          jq -c '.operations[] | {source, destination, directory, empty}' app-manifest.json
+          jq -e '.operations | map(select(.source == "/DATA/AppData/smoke/cache" and .directory and .empty)) | length == 1' app-manifest.json >/dev/null
           # the app came back after being held still for the copy
           docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
 
@@ -535,6 +544,8 @@ jobs:
           # as it was: the content is back, and the file added since is gone
           test "$(cat /DATA/AppData/smoke/html/index.html)" = "hello from ${CASAOS_RELEASE_TAG}"
           test ! -e /DATA/AppData/smoke/html/extra.txt
+          # the folder the copy holds nothing of did not stop the restore, and is there
+          test -d /DATA/AppData/smoke/cache
           docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
 
       # The case a backup exists for: the app is gone, with its data. The
@@ -579,6 +590,8 @@ jobs:
           test -n "${run}"
           test "$(jq -r '.error // ""' <<<"${run}")" = ""
           test "$(cat /DATA/AppData/smoke/html/index.html)" = "hello from ${CASAOS_RELEASE_TAG}"
+          # deleted with the rest above, and made again though the copy holds nothing of it
+          test -d /DATA/AppData/smoke/cache
           docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
           test -f /var/lib/casaos/apps/smoke/docker-compose.yml
 
