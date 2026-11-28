@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.217] - 2026-11-28
+
+Components: CasaOS-LocalStorage `v0.4.71`. Unchanged from v0.5.216: CasaOS `v0.4.133`, CasaOS-AppManagement `v0.4.130`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **An update no longer takes `/DATA` away from the apps.** On a box whose `/DATA` is a merge of several disks, every update stopped the storage service, and that stop unmounted `/DATA` for some seconds. Anything written there meanwhile landed on the system disk and then kept the merge from being mounted again: the apps came back on an empty folder and looked like fresh installs, with the real data untouched on the disks but out of reach. Stopping the storage service now leaves `/DATA` mounted. The update that brings this fix still stops the service the old way, once. Found, explained and checked on his own box by [@imBxi](https://github.com/imBxi) ([ReCasaOS/CasaOS#207](https://github.com/ReCasaOS/CasaOS/issues/207), [ReCasaOS/CasaOS-LocalStorage#39](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/39)).
+- **A `/DATA` that is not empty no longer blocks the merge for ever.** When the merge of a box cannot come back because files were written to the bare `/DATA` folder, they are moved, never deleted, to a dated folder under `/var/lib/casaos/set-aside`, and the merge is mounted. A note in that folder says why it exists. Nothing is moved when a drive is mounted under `/DATA`. Apps that were started on the empty folder keep it until they are restarted: restart them, or the box, once `/DATA` is back ([ReCasaOS/CasaOS-LocalStorage#39](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/39)).
+- The uninstall takes the merge off `/DATA` itself before it deletes the apps' data, now that stopping the storage service no longer does ([ReCasaOS/CasaOS-Install#392](https://github.com/ReCasaOS/CasaOS-Install/pull/392)).
+
 ## [0.5.216] - 2026-11-28
 
 Components: CasaOS-Gateway `v0.4.42`. Unchanged from v0.5.215: CasaOS `v0.4.133`, CasaOS-AppManagement `v0.4.130`, CasaOS-UI `v0.4.239`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.70`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
