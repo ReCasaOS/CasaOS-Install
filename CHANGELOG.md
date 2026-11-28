@@ -13,7 +13,7 @@ Components: CasaOS-Gateway `v0.4.42`. Unchanged from v0.5.215: CasaOS `v0.4.133`
 
 ### Proof
 
-The release run 46194454512 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check shares no app, so that run does not exercise the change in the listener of shared apps: it shows that this Gateway installs and serves the dashboard on the 12 systems. The change itself is covered by the Gateway's own tests ([ReCasaOS/CasaOS-Gateway#20](https://github.com/ReCasaOS/CasaOS-Gateway/pull/20)); it was not tried on a real box that shares apps. The attestation was checked on the three archives of CasaOS-Gateway `v0.4.42` with `gh attestation verify`.
+The release run 46194454512 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check shares no app, so that run does not exercise the change in the listener of shared apps: it shows that this Gateway installs and serves the dashboard on the 12 systems. The change itself is covered by the Gateway's own tests ([ReCasaOS/CasaOS-Gateway#20](https://github.com/ReCasaOS/CasaOS-Gateway/pull/20)). On a real box that shares an app, updated to this release, the owner saw the shared app still open from the internet (2026-11-28): that shows a shared address is served as before, not the answer to an address that is not shared, which only the tests show. The attestation was checked on the three archives of CasaOS-Gateway `v0.4.42` with `gh attestation verify`.
 
 ## [0.5.215] - 2026-11-28
 
