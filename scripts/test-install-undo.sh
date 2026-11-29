@@ -49,6 +49,7 @@ new_box() { # <dir>
     echo "port=80" >"${box}/root/etc/casaos/gateway.ini"
     echo "old sample" >"${box}/root/etc/casaos/gateway.ini.sample"
     echo "old users" >"${box}/root/var/lib/casaos/db/user.db"
+    chmod 750 "${box}/root/var/lib/casaos/db"
     echo "old core db" >"${box}/root/var/lib/casaos/casaOS.db"
     echo "v0.5.1" >"${box}/root/var/lib/casaos/fork-release"
     echo "the files of v0.5.1" >"${box}/root/var/lib/casaos/manifest"
@@ -95,6 +96,7 @@ cp -rf "$1/sysroot"/* "$1/root/"
 echo "port=8080" >"$1/root/etc/casaos/gateway.ini"
 echo "added by the new release" >"$1/root/etc/casaos/new.conf"
 echo "migrated users" >"$1/root/var/lib/casaos/db/user.db"
+chmod 700 "$1/root/var/lib/casaos/db"
 echo "left by the new service" >"$1/root/var/lib/casaos/db/user.db-wal"
 echo "migrated core db" >"$1/root/var/lib/casaos/casaOS.db"
 echo "left by the new core" >"$1/root/var/lib/casaos/casaOS.db-wal"
@@ -124,6 +126,8 @@ new_box "${BOX}"
 
 # under a tight umask, as a hardened box has it: the copy's own folders take it, / must not
 root_mode="$(stat -c %a "${BOX}/root")"
+# the new release gives the databases' folder another mode (see replace)
+db_mode="$(stat -c %a "${BOX}/root/var/lib/casaos/db")"
 if (umask 027 && bash "${BOX}/run.sh" >"${BOX}/out" 2>&1); then
     fail "a failed update ended with status 0"
 fi
@@ -139,6 +143,8 @@ is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "after a failed update"
 is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.1" "after a failed update"
 is "${BOX}/root/var/lib/casaos/kept" "an app's own data" "after a failed update"
 is "${BOX}/root/var/lib/casaos/manifest" "the files of v0.5.1" "after a failed update"
+[[ "$(stat -c %a "${BOX}/root/var/lib/casaos/db")" == "${db_mode}" ]] ||
+    fail "the databases' folder has mode $(stat -c %a "${BOX}/root/var/lib/casaos/db"), not the ${db_mode} it had"
 [[ ! -e "${BOX}/root/etc/casaos/new.conf" ]] || fail "a setting the new release added is still there"
 [[ ! -e "${BOX}/root/var/lib/casaos/db/user.db-wal" ]] || fail "a journal the new service left beside an old database is still there"
 [[ ! -e "${BOX}/root/var/lib/casaos/casaOS.db-wal" ]] || fail "a journal the new core left beside its old database is still there"
@@ -279,9 +285,10 @@ pass "a copy left by an earlier update is not put back over a new install"
 # A copy that cannot be put back                                              #
 ###############################################################################
 
-# The archives read (their list can be had) and cannot be written out. The
-# settings and the databases must stay as the update left them, never empty:
-# an empty database is a box that has lost its accounts.
+# An archive cannot be read out. The settings and the databases must stay as
+# the update left them, never empty: an empty database is a box that has lost
+# its accounts. And the programs stay the new ones: old programs on databases
+# the new ones changed is the one state to keep out of.
 BOX="${WORK}/noundo"
 new_box "${BOX}"
 {
@@ -300,9 +307,49 @@ is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a copy that c
     fail "half of what was read out of an archive is left in a folder"
 [[ -f "${BOX}/root/var/lib/casaos/update/undo/casaos.tar" && -f "${BOX}/root/var/lib/casaos/update/undo/db.tar" ]] ||
     fail "the copy that could not be put back is gone: $(cat "${BOX}/out")"
-grep -q "could not be put back" "${BOX}/out" || fail "nothing says the settings were not put back: $(cat "${BOX}/out")"
-is "${BOX}/root/usr/bin/casaos" "old core" "after a copy whose archives could not be put back"
-pass "an archive that cannot be put back leaves its folder as it was, and the copy in place"
+grep -q "nothing is put back" "${BOX}/out" || fail "nothing says the release was not put back: $(cat "${BOX}/out")"
+is "${BOX}/root/usr/bin/casaos" "new core" "after a copy whose archives could not be put back"
+is "${BOX}/root/var/lib/casaos/casaOS.db" "migrated core db" "after a copy whose archives could not be put back"
+pass "an archive that cannot be read out puts nothing back, and leaves the copy in place"
+
+# One program cannot be copied back (a folder sits where it was). The rest
+# comes back, the new release's journals go all the same, and the copy stays.
+BOX="${WORK}/onefile"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "rm -f \"${BOX}/root/usr/bin/casaos-gateway\""
+    echo "mkdir -p \"${BOX}/root/usr/bin/casaos-gateway/in-the-way\""
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+grep -q "could not all be put back" "${BOX}/out" || fail "nothing says a program was not put back: $(cat "${BOX}/out")"
+is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "after one program that could not be put back"
+is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after one program that could not be put back"
+[[ ! -e "${BOX}/root/var/lib/casaos/casaOS.db-wal" ]] || fail "the new core's journal is left beside the old database when one program could not be put back"
+[[ -f "${BOX}/root/var/lib/casaos/update/undo/complete" ]] || fail "the copy is gone though a program was not put back"
+pass "one program that cannot be put back keeps the copy, and the journals go all the same"
+
+# The swap of a folder does not finish: the copy stays
+BOX="${WORK}/noswap"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo 'rmdir() { echo "rmdir: Directory not empty" >&2; return 1; }'
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+[[ -f "${BOX}/root/var/lib/casaos/update/undo/complete" ]] || fail "the copy is gone though a folder was not put back whole"
+grep -q "The copy stays" "${BOX}/out" || fail "nothing says the copy stays: $(cat "${BOX}/out")"
+pass "a folder that is not put back whole keeps the copy"
 
 # the next update keeps that copy aside, and the one after does not replace it
 {

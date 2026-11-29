@@ -269,8 +269,9 @@ Save_For_Undo() {
     # power went: the oldest of those is the last state known to be good, and
     # is kept aside for whoever repairs the box.
     if ${sudo_cmd} test -f "${CASA_UNDO_DIR}/complete" && ! ${sudo_cmd} test -e "${CASA_UNDO_DIR}.kept"; then
-        ${sudo_cmd} mv "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
-        Show 3 "An earlier update left a copy of the release it replaced: it is kept in ${CASA_UNDO_DIR}.kept."
+        # not kept aside, it is not dropped either: no update without it
+        ${sudo_cmd} mv "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept" || return 1
+        Show 3 "An earlier run left a copy of the release it replaced: it is kept in ${CASA_UNDO_DIR}.kept."
     fi
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
     [[ -d "${CASA_UNDO_ROOT}/etc/casaos" ]] || return 0
@@ -326,56 +327,63 @@ Undo_Update() {
     # through sudo: the copy is root's alone
     ${sudo_cmd} test -f "${CASA_UNDO_DIR}/complete" || return 0
     echo "Putting back the release that was installed before."
-    # every archive or nothing: old programs on databases the new ones changed is the worst of the two
-    for dir in "${UNDO_FOLDERS[@]}"; do
-        archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
-        ${sudo_cmd} test -f "${archive}" || continue
-        if ! ${sudo_cmd} tar -tf "${archive}" >/dev/null 2>&1; then
-            echo "${archive} cannot be read: nothing is put back."
-            return 1
-        fi
-    done
     for service in "${CASA_SERVICES[@]}"; do
         ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
     done
-    # One part that cannot be put back does not keep the others from it. What
-    # files/ holds is copied, not files/ itself, whose mode is not the one of /;
-    # -f as the installer has it, for a program that is running.
-    if ${sudo_cmd} find "${CASA_UNDO_DIR}/files" -mindepth 1 -maxdepth 1 -exec cp -af -t "${root}" {} +; then
-        # what the new release left beside the databases that came back
-        for file in "${root}"var/lib/casaos/*.db*; do
-            [[ -f "${file}" ]] || continue
-            ${sudo_cmd} test -e "${CASA_UNDO_DIR}/files/var/lib/casaos/${file##*/}" || ${sudo_cmd} rm -f "${file}"
-        done
-    else
+    # Every archive is read out first, beside what is there and inside its
+    # folder (the same disk when the folder is a link). All of them or nothing:
+    # old programs on databases the new ones changed is the worst of the two,
+    # so when one cannot be read out, the programs are not put back either.
+    for dir in "${UNDO_FOLDERS[@]}"; do
+        archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
+        ${sudo_cmd} test -f "${archive}" || continue
+        fresh="${root}${dir}/.undo-restore"
+        ${sudo_cmd} rm -rf "${fresh}"
+        if ! ${sudo_cmd} mkdir -p "${fresh}" || ! ${sudo_cmd} tar -C "${fresh}" -xpf "${archive}"; then
+            for dir in "${UNDO_FOLDERS[@]}"; do
+                ${sudo_cmd} rm -rf "${root}${dir}/.undo-restore"
+            done
+            echo "${archive} could not be read out: nothing is put back. The copy stays in ${CASA_UNDO_DIR}."
+            return 1
+        fi
+    done
+    # From here one part that cannot be put back does not keep the others from
+    # it. What files/ holds is copied, not files/ itself, whose mode is not the
+    # one of /; -f as the installer has it, for a program that is running.
+    if ! ${sudo_cmd} find "${CASA_UNDO_DIR}/files" -mindepth 1 -maxdepth 1 -exec cp -af -t "${root}" {} +; then
         echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files."
         failed=1
     fi
+    # What the new release left beside the databases: a journal next to a
+    # database it was not written for would be read as that database's. Only
+    # files the copy does not hold go, so this runs whatever came back above.
+    for file in "${root}"var/lib/casaos/*.db*; do
+        [[ -f "${file}" ]] || continue
+        ${sudo_cmd} test -e "${CASA_UNDO_DIR}/files/var/lib/casaos/${file##*/}" || ${sudo_cmd} rm -f "${file}"
+    done
     for dir in "${UNDO_FOLDERS[@]}"; do
-        archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
-        if ! ${sudo_cmd} test -f "${archive}"; then
+        fresh="${root}${dir}/.undo-restore"
+        if ! ${sudo_cmd} test -d "${fresh}"; then
             # a folder the update made
             [[ ! -d "${root}${dir}" ]] || ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -delete
             continue
         fi
-        # Filled beside what is there, inside the folder (the same disk when it
-        # is a link), and swapped in only once whole: an archive that cannot be
-        # read out leaves the folder as the update left it, never empty.
-        fresh="${root}${dir}/.undo-restore"
-        ${sudo_cmd} rm -rf "${fresh}"
-        if ${sudo_cmd} mkdir -p "${fresh}" && ${sudo_cmd} tar -C "${fresh}" -xpf "${archive}"; then
-            ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -maxdepth 1 ! -name .undo-restore -exec rm -rf {} +
-            ${sudo_cmd} find "${fresh}" -mindepth 1 -maxdepth 1 -exec mv -t "${root}${dir}/" {} +
-            ${sudo_cmd} rmdir "${fresh}"
-        else
-            ${sudo_cmd} rm -rf "${fresh}"
-            echo "/${dir} could not be put back. It is in ${archive}."
+        # what is there goes, what was read out takes its place, with the folder's own mode and owner
+        ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -maxdepth 1 ! -name .undo-restore -exec rm -rf {} + || failed=1
+        ${sudo_cmd} find "${fresh}" -mindepth 1 -maxdepth 1 -exec mv -t "${root}${dir}/" {} + || failed=1
+        ${sudo_cmd} chown --reference="${fresh}" "${root}${dir}/" || failed=1
+        ${sudo_cmd} chmod --reference="${fresh}" "${root}${dir}/" || failed=1
+        if ! ${sudo_cmd} rmdir "${fresh}"; then
+            echo "/${dir} could not all be put back. What is left of it is in ${fresh}."
             failed=1
         fi
     done
     ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1 || true
-    # what could not be put back stays where the lines above say
-    ((failed == 0)) || return 1
+    # the copy stays when something of it could not be put back
+    if ((failed)); then
+        echo "The copy stays in ${CASA_UNDO_DIR}."
+        return 1
+    fi
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
 }
 
