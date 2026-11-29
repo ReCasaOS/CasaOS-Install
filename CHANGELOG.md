@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.226] - 2026-11-29
+
+Components: CasaOS-AppManagement `v0.4.134`. Unchanged from v0.5.225: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A lock left in a restic repository no longer stops its checks and the deletion of old backups for good.** A restic that was killed (a service stopped mid-run, a check past its time limit) leaves its lock in the repository. Nothing removed it: the weekly check failed with "repository is already locked" and old backups were no longer deleted, until somebody ran `restic unlock` by hand. The box now removes such a lock itself and runs the command once more; a lock held by a restic that is running is left alone. Every restic command is also asked to stop before it is killed, so that it removes its own lock ([ReCasaOS/CasaOS-AppManagement#97](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/97)).
+
 ## [0.5.225] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.133`. Unchanged from v0.5.224: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
