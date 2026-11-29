@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.225] - 2026-11-29
+
+Components: CasaOS-AppManagement `v0.4.133`. Unchanged from v0.5.224: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A whole restore from a destination kept with restic puts back what a folder with no file held.** A folder that held empty sub-folders or links, and no file, was only made: what the backup kept inside was not put back, and the restore reported success. It is now restored as every other folder is, which also removes what was added to it since the backup. This applies to the restore of an app and of the box. Folders with nothing in them, and destinations kept as dated copies, behave as before ([ReCasaOS/CasaOS-AppManagement#96](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/96)).
+
 ## [0.5.224] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.132`, CasaOS-UI `v0.4.242`. Unchanged from v0.5.222: CasaOS `v0.4.134`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
