@@ -1348,6 +1348,91 @@ jobs:
           verified casaos-system
           docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
 
+      # A folder with no file is marked empty in a backup, but a repository keeps the
+      # empty folders and links it holds: a restore of the app puts them back, as a
+      # mirror (before AppManagement v0.4.133 it only made the folder). With nothing
+      # under it, and from a dated copy, what is there now stays.
+      - name: A folder with no file, restored from a repository and from a dated copy
+        if: ${{ !matrix.engine_only && env.RESTIC_TAG != '' }}
+        run: |
+          set -euo pipefail
+          base="${CASA_URL}/v2/app_management"
+          cache=/DATA/AppData/smoke/cache
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}"; }
+          sudo mkdir -p /var/tmp/casaos-backup-kept
+          api -X PUT "${base}/backup/destinations/smokekept" -H 'content-type: application/json' \
+            -d '{"backend":"alias","parameters":{"remote":"/var/tmp/casaos-backup-kept"}}' >/dev/null
+          api -X PUT "${base}/backup/destinations/smokekept/restic" -H 'content-type: application/json' -d '{}' >/dev/null
+          sudo test -f /var/tmp/casaos-backup-kept/casaos-restic/config
+          runs() { api "${base}/backup/runs" | jq -c --arg d "$1" --argjson r "$2" '[.data // [] | .[] | select(.app == "smoke" and .destination == $d and .restore == $r)] | sort_by(.started_at)'; }
+          await() {
+            local dest="$1" restore="$2" before="$3" run=""
+            for _ in $(seq 1 80); do
+              run="$(runs "${dest}" "${restore}" | jq -c --argjson n "${before}" 'if length > $n then last else empty end')"
+              [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+              run=""
+              sleep 3
+            done
+            echo "${run}"
+          }
+          take() {
+            local dest="$1" before run="" error=""
+            for attempt in $(seq 1 6); do
+              before="$(runs "${dest}" false | jq length)"
+              api -X POST "${base}/compose/smoke/backup" -H 'content-type: application/json' \
+                -d "{\"destination\":\"${dest}\",\"hold_still\":true}" >/dev/null
+              run="$(await "${dest}" false "${before}")"
+              echo "backup to ${dest}, attempt ${attempt}: ${run}"
+              test -n "${run}"
+              error="$(jq -r '.error // ""' <<<"${run}")"
+              case "${error}" in *"is busy"*) sleep 5 ;; *) break ;; esac
+            done
+            test "${error}" = ""
+            stamp="$(jq -r '.stamp' <<<"${run}")"
+          }
+          # the folder changed since the backup, then a whole restore of the app
+          change_and_restore() {
+            local dest="$1" before run
+            sudo find "${cache}" -mindepth 1 -delete
+            echo later | sudo tee "${cache}/added-later.txt" >/dev/null
+            before="$(runs "${dest}" true | jq length)"
+            api -X POST "${base}/backup/restore" -H 'content-type: application/json' \
+              -d "$(jq -nc --arg d "${dest}" --arg s "${stamp}" '{destination: $d, app: "smoke", stamp: $s}')" >/dev/null
+            run="$(await "${dest}" true "${before}")"
+            echo "restore from ${dest}: ${run}"
+            test -n "${run}"
+            test "$(jq -r '.error // ""' <<<"${run}")" = ""
+            echo "the folder holds: $(sudo find "${cache}" -mindepth 1 -printf '%P(%y) ')"
+            docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up' >/dev/null
+          }
+          skeleton() {
+            sudo find "${cache}" -mindepth 1 -delete
+            sudo mkdir "${cache}/kept-dir"
+            sudo ln -s /etc/hostname "${cache}/kept-link"
+          }
+
+          # kept in the repository: the empty folder and the link come back, as a mirror
+          skeleton
+          take smokekept
+          change_and_restore smokekept
+          sudo test -d "${cache}/kept-dir"
+          sudo test -L "${cache}/kept-link"
+          sudo test ! -e "${cache}/added-later.txt"
+
+          # nothing under it: nothing to restore from, what is there stays
+          sudo find "${cache}" -mindepth 1 -delete
+          take smokekept
+          change_and_restore smokekept
+          sudo test -f "${cache}/added-later.txt"
+
+          # a dated copy keeps nothing of the folder: what is there stays
+          skeleton
+          take smoke
+          change_and_restore smoke
+          sudo test -f "${cache}/added-later.txt"
+
+          sudo find "${cache}" -mindepth 1 -delete
+
       # The steps above keep the repository in a local folder, behind an `alias`.
       # SFTP and S3 are other protocols: no rename in place, no folder, a bucket made on
       # first use. rclone, which the box has, serves both on loopback, so each destination
