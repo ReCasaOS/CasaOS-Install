@@ -772,6 +772,88 @@ jobs:
           # leave the box as the next steps expect it
           sudo rm -rf /var/lib/casaos/install-check-unknown.json /var/lib/casaos/install-check-unknown /var/lib/casaos/stats/install-check-excluded /var/lib/casaos/install-check-big
 
+      # Rebuilding the box from its backups in one go: the box, then the app, with
+      # the scheduled work held until the report is closed. Skipped on a release
+      # whose AppManagement has no rebuild (it answers 400 to the route).
+      - name: The box rebuilt from its backups
+        if: ${{ !matrix.engine_only }}
+        run: |
+          set -euo pipefail
+          trap 'echo "the rebuild step stopped at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json'; }
+          base="${CASA_URL}/v2/app_management"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")"
+          if [ "${code}" = 400 ] || [ "${code}" = 404 ]; then echo "this release cannot rebuild a box"; exit 0; fi
+          test "${code}" = 204
+
+          sudo mkdir -p /var/lib/casaos/conf /DATA/Documents/rebuild-sync
+          echo "rebuild marker ${CASAOS_RELEASE_TAG}" | sudo tee /var/lib/casaos/conf/install-check-rebuild >/dev/null
+          echo "synced" | sudo tee /DATA/Documents/rebuild-sync/a.txt >/dev/null
+          api -X PUT "${base}/sync/tasks" -d '[{"name":"rebuild","destination":"smoke","remote_path":"rebuild-sync","local_path":"/DATA/Documents/rebuild-sync","direction":"upload","mirror":false,"archive":false,"archive_days":0,"every":"daily","at":"03:00","weekday":0,"enabled":true}]' | jq -c .data
+
+          # waits for the run of $1 started after $2 to be over and without an error
+          finished() {
+            local run=""
+            for _ in $(seq 1 60); do
+              run="$(api "${base}/backup/runs" | jq -c --arg a "$1" --arg b "$2" '.data // [] | map(select(.app == $a and .restore != true and .started_at > $b)) | first // empty')"
+              [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+              sleep 3
+            done
+            echo "run: ${run}" >&2
+            # in a command substitution a failed line does not stop: return it
+            test -n "${run}" || return 1
+            test "$(jq -r '.error // ""' <<<"${run}")" = "" || return 1
+            jq -r '.stamp' <<<"${run}"
+          }
+          before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+          api -X POST "${base}/compose/smoke/backup" -d '{"destination":"smoke","hold_still":true}' | jq -c .
+          app_stamp="$(finished smoke "${before}")"
+          before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+          api -X POST "${base}/backup/system" -d '{"destination":"smoke","hold_still":true}' | jq -c .
+          box_stamp="$(finished casaos-system "${before}")"
+
+          # the box loses its settings, its app and the app's data
+          sudo rm -f /var/lib/casaos/conf/install-check-rebuild
+          api -X PUT "${base}/sync/tasks" -d '[]' | jq -c .data
+          api -X DELETE "${base}/compose/smoke?delete_config_folder=true" | jq -c .
+          for _ in $(seq 1 30); do
+            docker ps -a --format '{{.Names}}' | grep '^smoke$' >/dev/null || break
+            sleep 2
+          done
+          sudo rm -rf /DATA/AppData/smoke
+
+          api "${base}/backup/rebuild/check?destination=smoke" | tee check.json | jq -c '.data | {box_stamps: .box_stamps[0:2], apps: [.apps[].name]}'
+          jq -e --arg s "${box_stamp}" '.data.box_stamps | index($s) != null' check.json >/dev/null
+          api -X POST "${base}/backup/rebuild" \
+            -d "{\"destination\":\"smoke\",\"box_stamp\":\"${box_stamp}\",\"apps\":[{\"name\":\"smoke\",\"stamp\":\"${app_stamp}\"}]}" | jq -c .
+          job=""
+          for _ in $(seq 1 200); do
+            # the box restore stops services and restarts the gateway: no answer is not a failure
+            job="$(curl -sS --max-time 10 "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}" | jq -c '.data // empty' 2>/dev/null || true)"
+            case "$(jq -r '.phase // ""' <<<"${job:-null}")" in report|failed|interrupted) break ;; esac
+            sleep 3
+          done
+          echo "rebuild: ${job}"
+          test "$(jq -r '.phase' <<<"${job}")" = report
+          test "$(jq -r '.apps[0].state' <<<"${job}")" = done
+          jq -e '.planned_pauses | map(select(.kind == "sync" and .name == "rebuild")) | length == 1' <<<"${job}" >/dev/null
+          test "$(sudo cat /var/lib/casaos/conf/install-check-rebuild)" = "rebuild marker ${CASAOS_RELEASE_TAG}"
+          test "$(sudo cat /DATA/AppData/smoke/html/index.html)" = "hello from ${CASAOS_RELEASE_TAG}"
+          docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
+          # the destination in use still answers after the box's configuration came back
+          api -X POST "${base}/backup/destinations/smoke/check" | jq -c .
+          # the sync came back switched on, and is held until the report is closed
+          id="$(api "${base}/sync/tasks" | jq -r '.data[] | select(.name == "rebuild" and .enabled) | .id')"
+          test -n "${id}"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "${base}/sync/tasks/${id}/run" -H "Authorization: ${CASA_TOKEN}")" != 200
+          api "${base}/operations" | jq -e '.operations | map(select(.kind == "rebuild")) | length == 1' >/dev/null
+          api -X DELETE "${base}/backup/rebuild" | jq -c .data
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")" = 204
+          api "${base}/sync/tasks" | jq -e '.data[] | select(.name == "rebuild") | .enabled == false' >/dev/null
+          # leave the box as the next steps expect it
+          api -X PUT "${base}/sync/tasks" -d '[]' | jq -c .data
+          sudo rm -rf /var/lib/casaos/conf/install-check-rebuild /DATA/Documents/rebuild-sync
+
       # A backup somebody asks for carries a retention since v0.4.84: once it has
       # landed, older backups of that app at that destination beyond `keep` are
       # deleted, by the arithmetic a schedule already used. Two backups with
