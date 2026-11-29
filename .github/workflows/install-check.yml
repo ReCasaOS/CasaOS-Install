@@ -789,7 +789,7 @@ jobs:
           sudo mkdir -p /var/lib/casaos/conf /DATA/Documents/rebuild-sync
           echo "rebuild marker ${CASAOS_RELEASE_TAG}" | sudo tee /var/lib/casaos/conf/install-check-rebuild >/dev/null
           echo "synced" | sudo tee /DATA/Documents/rebuild-sync/a.txt >/dev/null
-          api -X PUT "${base}/sync/tasks" -d '[{"name":"rebuild","destination":"smoke","remote_path":"rebuild-sync","local_path":"/DATA/Documents/rebuild-sync","direction":"upload","mirror":false,"archive":false,"archive_days":0,"every":"daily","at":"03:00","weekday":0,"enabled":true}]' | jq -c .data
+          api -X PUT "${base}/sync/tasks" -d '{"tasks":[{"name":"rebuild","destination":"smoke","remote_path":"rebuild-sync","local_path":"/DATA/Documents/rebuild-sync","direction":"upload","mirror":false,"archive":false,"archive_days":0,"every":"daily","at":"03:00","weekday":0,"enabled":true}]}' | jq -c .data
 
           # waits for the run of $1 started after $2 to be over and without an error
           finished() {
@@ -814,7 +814,7 @@ jobs:
 
           # the box loses its settings, its app and the app's data
           sudo rm -f /var/lib/casaos/conf/install-check-rebuild
-          api -X PUT "${base}/sync/tasks" -d '[]' | jq -c .data
+          api -X PUT "${base}/sync/tasks" -d '{"tasks":[]}' | jq -c .data
           api -X DELETE "${base}/compose/smoke?delete_config_folder=true" | jq -c .
           for _ in $(seq 1 30); do
             docker ps -a --format '{{.Names}}' | grep '^smoke$' >/dev/null || break
@@ -852,7 +852,7 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")" = 204
           api "${base}/sync/tasks" | jq -e '.data[] | select(.name == "rebuild") | .enabled == false' >/dev/null
           # leave the box as the next steps expect it
-          api -X PUT "${base}/sync/tasks" -d '[]' | jq -c .data
+          api -X PUT "${base}/sync/tasks" -d '{"tasks":[]}' | jq -c .data
           sudo rm -rf /var/lib/casaos/conf/install-check-rebuild /DATA/Documents/rebuild-sync
 
       # A backup somebody asks for carries a retention since v0.4.84: once it has
