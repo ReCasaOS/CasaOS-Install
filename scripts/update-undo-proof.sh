@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+#
+# Proof, on a real machine under systemd, that an update which fails puts the
+# installed release back, and that the same update goes through when nothing
+# fails. It runs on a throwaway machine (a GitHub runner): it installs
+# ReCasaOS on the machine it runs on.
+#
+#   1. the published release before the latest one is installed, and an
+#      account is made;
+#   2. the installer of this checkout, given the pins of the latest release,
+#      is run as an update in a unit of its own, with one service masked so
+#      that it cannot start: the update has to fail, and the programs, the
+#      settings, the release marker and the account have to be as they were;
+#   3. the service is unmasked and the same update is run again: it has to
+#      succeed.
+#
+#   bash scripts/update-undo-proof.sh
+#
+# scripts/test-install-undo.sh checks the same functions against stand-ins;
+# this is the only place where they meet systemd and real releases.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="${GITHUB_REPOSITORY:-ReCasaOS/CasaOS-Install}"
+WORK="$(mktemp -d)"
+MASKED=casaos-message-bus.service
+SERVICES=(casaos-gateway casaos-message-bus casaos-user-service casaos-local-storage casaos-app-management rclone casaos)
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+pass() { echo "ok: $*"; }
+
+api() {
+    if [[ -n "${GH_TOKEN:-}" ]]; then
+        curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "$1"
+    else
+        curl -fsSL "$1"
+    fi
+}
+
+# the two newest releases that are neither drafts nor pre-releases
+mapfile -t tags < <(api "https://api.github.com/repos/${REPO}/releases?per_page=30" |
+    jq -r '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | reverse | .[0:2][].tag_name')
+[[ "${#tags[@]}" == 2 ]] || fail "two published releases are needed, found: ${tags[*]:-none}"
+NEW="${tags[0]}"
+OLD="${tags[1]}"
+echo "from ${OLD} to ${NEW}"
+
+fetch() { # <tag> <file>
+    curl -fsSL -o "$2" "https://github.com/${REPO}/releases/download/$1/install.sh"
+    curl -fsSL "https://github.com/${REPO}/releases/download/$1/install.sh.sha256" |
+        awk '{ print $1 }' >"$2.sum"
+    [[ "$(sha256sum "$2" | awk '{ print $1 }')" == "$(cat "$2.sum")" ]] || fail "the installer of $1 is not the one its release names"
+}
+fetch "${OLD}" "${WORK}/old.sh"
+fetch "${NEW}" "${WORK}/new.sh"
+
+# The installer of this checkout with the pins of ${NEW}: each placeholder takes
+# the value the published installer has on the line of the same variable.
+tr -d '\r' <"${ROOT}/install.sh" >"${WORK}/candidate.sh"
+while IFS='=' read -r var placeholder; do
+    value="$(sed -n "s/^readonly ${var}=\"\\(.*\\)\"\$/\\1/p" "${WORK}/new.sh")"
+    grep -q "^readonly ${var}=\"" "${WORK}/new.sh" || fail "the installer of ${NEW} has no ${var}"
+    sed -i "s|${placeholder}|${value}|g" "${WORK}/candidate.sh"
+done < <(sed -n 's/^readonly \([A-Z0-9_]*\)="\(__[A-Z0-9_]*__\)"$/\1=\2/p' "${WORK}/candidate.sh")
+if grep -n '__[A-Z][A-Z0-9_]*__' "${WORK}/candidate.sh"; then
+    fail "a placeholder of the installer has no value"
+fi
+bash -n "${WORK}/candidate.sh" || fail "the installer of this checkout does not parse"
+
+###############################################################################
+# 1. The release before                                                       #
+###############################################################################
+
+sudo -E bash "${WORK}/old.sh" --no-telemetry >"${WORK}/install-old.log" 2>&1 ||
+    { tail -n 40 "${WORK}/install-old.log"; fail "${OLD} could not be installed"; }
+[[ "$(cat /var/lib/casaos/fork-release)" == "${OLD}" ]] || fail "the box says $(cat /var/lib/casaos/fork-release), not ${OLD}"
+
+port="$(sudo sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*//p' /etc/casaos/gateway.ini | head -n 1)"
+URL="http://127.0.0.1:${port:-80}"
+
+up() {
+    local unit
+    for unit in "${SERVICES[@]}"; do
+        [[ "$(systemctl is-active "${unit}.service" || true)" == active ]] || fail "$1: ${unit} is $(systemctl is-active "${unit}.service" || true)"
+    done
+}
+
+# the gateway answers some seconds after its unit says active
+login() {
+    local n token=""
+    for n in $(seq 30); do
+        token="$(curl -fsS -X POST "${URL}/v1/users/login" -H 'content-type: application/json' \
+            -d '{"username":"proof","password":"Proof-undo-1"}' 2>/dev/null | jq -r '.data.token.access_token // empty' || true)"
+        [[ -z "${token}" ]] || return 0
+        sleep 2
+    done
+    return 1
+}
+
+key=""
+for _ in $(seq 30); do
+    key="$(curl -fsS "${URL}/v1/users/status" 2>/dev/null | jq -r '.data.key // empty' || true)"
+    [[ -z "${key}" ]] || break
+    sleep 2
+done
+[[ -n "${key}" ]] || fail "the box gives no key to make its first account"
+curl -fsS -X POST "${URL}/v1/users/register" -H 'content-type: application/json' \
+    -d "{\"username\":\"proof\",\"password\":\"Proof-undo-1\",\"key\":\"${key}\"}" >/dev/null
+login || fail "the account just made cannot sign in"
+up "after the install of ${OLD}"
+pass "${OLD} is installed, with an account"
+
+# what must come back: the programs, the units, the settings, the marker
+state() {
+    {
+        sudo find /usr/bin -maxdepth 1 -name 'casaos*' -type f -exec sha256sum {} +
+        sudo find /usr/lib/systemd/system -maxdepth 1 \( -name 'casaos*' -o -name 'rclone.service' \) -type f -exec sha256sum {} +
+        sudo find /etc/casaos -type f -exec sha256sum {} +
+        sudo sha256sum /var/lib/casaos/fork-release /var/lib/casaos/manifest
+        stat -c 'mode of /: %a' /
+    } | sort
+}
+state >"${WORK}/before"
+[[ "$(grep -c . "${WORK}/before")" -ge 10 ]] || fail "too little was found to compare: $(cat "${WORK}/before")"
+
+# the update as the dashboard starts it: in a unit of its own, with no terminal
+update() { # <log>
+    sudo systemd-run --quiet --wait --collect --pipe --unit="undo-proof-$$-${RANDOM}" \
+        /bin/bash "${WORK}/candidate.sh" --no-telemetry >"$1" 2>&1
+}
+
+###############################################################################
+# 2. An update that fails                                                     #
+###############################################################################
+
+sudo systemctl mask "${MASKED}" >/dev/null 2>&1 || fail "${MASKED} cannot be masked"
+if update "${WORK}/update-failed.log"; then
+    tail -n 40 "${WORK}/update-failed.log"
+    fail "the update succeeded with ${MASKED} masked"
+fi
+tail -n 25 "${WORK}/update-failed.log"
+grep -q "Keeping a copy of the installed release" "${WORK}/update-failed.log" || fail "the update failed before it made its copy"
+grep -q "Putting back the release that was installed before" "${WORK}/update-failed.log" || fail "the update did not put the release back"
+grep -q "could not" "${WORK}/update-failed.log" && fail "part of the release could not be put back"
+grep -q "CasaOS upgrade failed" "${WORK}/update-failed.log" || fail "the dashboard's line is missing"
+
+state >"${WORK}/after"
+diff "${WORK}/before" "${WORK}/after" || fail "the box is not as it was before the update"
+sudo test ! -e /var/lib/casaos/update/undo || fail "the copy is still there"
+sudo test ! -e /var/lib/casaos/update/undo.kept || fail "a copy was kept aside though it was put back"
+pass "the programs, the units, the settings and the marker of ${OLD} are back, and / kept its mode"
+
+sudo systemctl unmask "${MASKED}" >/dev/null 2>&1
+sudo systemctl start "${MASKED}"
+# the others were started again by the installer; the ones that need the bus may take a moment
+for _ in $(seq 30); do
+    systemctl is-active --quiet "${SERVICES[@]/%/.service}" && break
+    sleep 2
+done
+up "after the update that failed"
+login || fail "the account cannot sign in after the release was put back"
+pass "${OLD} runs again, and its account signs in"
+
+###############################################################################
+# 3. The same update, with nothing in its way                                 #
+###############################################################################
+
+update "${WORK}/update.log" || { tail -n 40 "${WORK}/update.log"; fail "the update to ${NEW} failed"; }
+[[ "$(cat /var/lib/casaos/fork-release)" == "${NEW}" ]] || fail "the box says $(cat /var/lib/casaos/fork-release), not ${NEW}"
+sudo test ! -e /var/lib/casaos/update/undo || fail "an update that succeeded kept its copy"
+up "after the update to ${NEW}"
+login || fail "the account cannot sign in after the update to ${NEW}"
+[[ "$(stat -c %a /)" == "$(sed -n 's/^mode of \/: //p' "${WORK}/before")" ]] || fail "the update changed the mode of /"
+pass "the update to ${NEW} goes through, and the account signs in"
+
+echo "all good"
