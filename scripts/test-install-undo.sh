@@ -310,7 +310,90 @@ is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a copy that c
 grep -q "nothing is put back" "${BOX}/out" || fail "nothing says the release was not put back: $(cat "${BOX}/out")"
 is "${BOX}/root/usr/bin/casaos" "new core" "after a copy whose archives could not be put back"
 is "${BOX}/root/var/lib/casaos/casaOS.db" "migrated core db" "after a copy whose archives could not be put back"
+# the release that stays keeps all its services: onExit starts again only the ones that ran before
+if grep -q "^systemctl stop" "${BOX}/calls" 2>/dev/null; then
+    fail "services were stopped though nothing was put back: $(cat "${BOX}/calls")"
+fi
 pass "an archive that cannot be read out puts nothing back, and leaves the copy in place"
+
+# The second archive cannot be read out, after the first one was: nothing of
+# the first is left in its folder, and nothing is put back.
+BOX="${WORK}/seconddb"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo 'tar() { case " $* " in *" -xpf "*db.tar*) echo "tar: write error" >&2; return 2 ;; *) command tar "$@" ;; esac; }'
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+[[ ! -e "${BOX}/root/etc/casaos/.undo-restore" ]] || fail "what was read out of the first archive is left in its folder"
+is "${BOX}/root/etc/casaos/gateway.ini" "port=8080" "after a second archive that could not be read out"
+is "${BOX}/root/usr/bin/casaos" "new core" "after a second archive that could not be read out"
+pass "a second archive that cannot be read out puts nothing back, the first one neither"
+
+# A database that cannot be put back keeps its journal: without it, what the
+# new release had written to it and not yet into the file is lost.
+BOX="${WORK}/keepwal"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    # a folder sits where the core's database was: it cannot be copied back
+    echo "rm -f \"${BOX}/root/var/lib/casaos/casaOS.db\""
+    echo "mkdir -p \"${BOX}/root/var/lib/casaos/casaOS.db/in-the-way\""
+    echo "echo 'a database the new release made' >\"${BOX}/root/var/lib/casaos/added.db\""
+    echo "echo 'its journal' >\"${BOX}/root/var/lib/casaos/added.db-wal\""
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+is "${BOX}/root/var/lib/casaos/casaOS.db-wal" "left by the new core" "beside a database that could not be put back"
+is "${BOX}/root/var/lib/casaos/added.db-wal" "its journal" "beside a database the new release made"
+[[ ! -e "${BOX}/root/var/lib/casaos/db/user.db-wal" ]] || fail "the journal beside a database that came back is still there"
+pass "a journal goes only with a database that came back"
+
+# A way back that did not finish left a .undo-restore in a folder: the next
+# copy does not take it in, and the next way back goes through.
+BOX="${WORK}/leftover"
+new_box "${BOX}"
+mkdir -p "${BOX}/root/etc/casaos/.undo-restore"
+echo "left by an earlier way back" >"${BOX}/root/etc/casaos/.undo-restore/gateway.ini"
+{
+    prelude "${BOX}"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+grep -q "could not" "${BOX}/out" && fail "a .undo-restore left by an earlier run made the way back fail: $(cat "${BOX}/out")"
+[[ ! -e "${BOX}/root/etc/casaos/.undo-restore" ]] || fail "a .undo-restore is left in the settings' folder"
+is "${BOX}/root/etc/casaos/gateway.ini" "port=80" "after a way back with a .undo-restore left before"
+[[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "the copy is still there: $(cat "${BOX}/out")"
+pass "a .undo-restore an earlier run left does not get into the copy"
+
+# A copy left by an earlier run that cannot be kept aside: no update, and the copy stays
+BOX="${WORK}/nokeep"
+new_box "${BOX}"
+mkdir -p "${BOX}/root/var/lib/casaos/update/undo"
+touch "${BOX}/root/var/lib/casaos/update/undo/complete"
+{
+    prelude "${BOX}"
+    echo 'mv() { echo "mv: Read-only file system" >&2; return 1; }'
+    echo "Save_For_Undo \"${BOX}/sysroot\" && echo SAVED || echo REFUSED"
+} >"${BOX}/run.sh"
+out="$(bash "${BOX}/run.sh" 2>&1)" || fail "the check itself stopped: ${out}"
+grep -q "^REFUSED$" <<<"${out}" || fail "an update went on though the copy before it could not be kept aside: ${out}"
+grep -q "could not be kept aside" <<<"${out}" || fail "nothing says why: ${out}"
+[[ -f "${BOX}/root/var/lib/casaos/update/undo/complete" ]] || fail "the copy that could not be kept aside is gone"
+pass "a copy that cannot be kept aside stops the update and stays"
 
 # One program cannot be copied back (a folder sits where it was). The rest
 # comes back, the new release's journals go all the same, and the copy stays.
