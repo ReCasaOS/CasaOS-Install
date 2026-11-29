@@ -11,8 +11,11 @@
 #      is run as an update in a unit of its own, with one service masked so
 #      that it cannot start: the update has to fail, and the programs, the
 #      settings, the release marker and the account have to be as they were;
-#   3. the service is unmasked and the same update is run again: it has to
-#      succeed.
+#   3. with rclone.service made unable to start, the update has to fail at
+#      the services' check, after its wait, and the box has to be as it was;
+#   4. with rclone.service made slow to start (its first two starts fail,
+#      systemd starts it again 15 seconds later), the same update has to
+#      wait for it and succeed.
 #
 #   bash scripts/update-undo-proof.sh
 #
@@ -128,10 +131,17 @@ state() {
 state >"${WORK}/before"
 [[ "$(grep -c . "${WORK}/before")" -ge 10 ]] || fail "too little was found to compare: $(cat "${WORK}/before")"
 
-# the update as the dashboard starts it: in a unit of its own, with no terminal
+# the update as the dashboard starts it: in a unit of its own, with no
+# terminal; each line of its output is written with the second it came at
 update() { # <log>
     sudo systemd-run --quiet --wait --collect --pipe --unit="undo-proof-$$-${RANDOM}" \
-        /bin/bash "${WORK}/candidate.sh" --no-telemetry >"$1" 2>&1
+        /bin/bash "${WORK}/candidate.sh" --no-telemetry 2>&1 |
+        while IFS= read -r line; do printf '%(%s)T %s\n' -1 "${line}"; done >"$1"
+    return "${PIPESTATUS[0]}"
+}
+# the second of the first line of <log> that holds <text>
+at() { # <log> <text>
+    grep -F -m1 -- "$2" "$1" | cut -d' ' -f1
 }
 
 ###############################################################################
@@ -157,25 +167,92 @@ pass "the programs, the units, the settings and the marker of ${OLD} are back, a
 
 sudo systemctl unmask "${MASKED}" >/dev/null 2>&1
 sudo systemctl start "${MASKED}"
-# the others were started again by the installer; the ones that need the bus may take a moment
-for _ in $(seq 30); do
-    systemctl is-active --quiet "${SERVICES[@]/%/.service}" && break
-    sleep 2
-done
-up "after the update that failed"
-login || fail "the account cannot sign in after the release was put back"
+back_up() { # <when>
+    # the others were started again by the installer; the ones that need the bus may take a moment
+    for _ in $(seq 30); do
+        systemctl is-active --quiet "${SERVICES[@]/%/.service}" && break
+        sleep 2
+    done
+    up "$1"
+    login || fail "the account cannot sign in $1"
+}
+back_up "after the update that failed"
 pass "${OLD} runs again, and its account signs in"
 
+# A unit made to start in another way for the next update: a drop-in, which
+# the update does not touch (it writes /usr/lib/systemd/system, not /etc).
+FLAKY=rclone.service
+DROPIN="/etc/systemd/system/${FLAKY}.d/undo-proof.conf"
+COUNT=/run/undo-proof-starts
+flaky() { # <drop-in body>
+    sudo mkdir -p "${DROPIN%/*}"
+    printf '%s\n' "[Service]" "$@" | sudo tee "${DROPIN}" >/dev/null
+    sudo rm -f "${COUNT}"
+    sudo systemctl daemon-reload
+}
+steady() {
+    sudo rm -f "${DROPIN}" "${COUNT}"
+    sudo systemctl daemon-reload
+    sudo systemctl reset-failed "${FLAKY}" >/dev/null 2>&1 || true
+    sudo systemctl start "${FLAKY}"
+}
+# counts its starts in COUNT and lets the third one through
+sudo tee /usr/local/sbin/undo-proof-start >/dev/null <<'EOF'
+#!/bin/sh
+n=$(cat /run/undo-proof-starts 2>/dev/null || echo 0)
+echo $((n + 1)) >/run/undo-proof-starts
+[ "${n}" -ge 2 ]
+EOF
+sudo chmod 755 /usr/local/sbin/undo-proof-start
+
 ###############################################################################
-# 3. The same update, with nothing in its way                                 #
+# 3. A service that never starts: the services' check fails, after its wait   #
 ###############################################################################
 
+flaky "ExecStartPre=/bin/false" "Restart=no"
+if update "${WORK}/update-check.log"; then
+    tail -n 40 "${WORK}/update-check.log"
+    fail "the update succeeded with ${FLAKY} unable to start"
+fi
+tail -n 25 "${WORK}/update-check.log"
+grep -q "${FLAKY} is not running" "${WORK}/update-check.log" || fail "the update did not fail at the services' check"
+grep -q "Putting back the release that was installed before" "${WORK}/update-check.log" || fail "the update did not put the release back"
+grep -q "could not" "${WORK}/update-check.log" && fail "part of the release could not be put back"
+# the check gives the services 60 seconds between them
+checked="$(at "${WORK}/update-check.log" "Checking ${FLAKY}")"
+failed="$(at "${WORK}/update-check.log" "${FLAKY} is not running")"
+[[ -n "${checked}" && -n "${failed}" ]] || fail "the check of ${FLAKY} is not in the log"
+took=$((failed - checked))
+((took >= 55)) || fail "the check gave up on ${FLAKY} after ${took} seconds, not about 60"
+state >"${WORK}/after-check"
+diff "${WORK}/before" "${WORK}/after-check" || fail "the box is not as it was before the update"
+sudo test ! -e /var/lib/casaos/update/undo || fail "the copy is still there"
+steady
+back_up "after the update that failed at the services' check"
+pass "a service that never starts fails the check after ${took} s of waiting, and ${OLD} is back"
+
+###############################################################################
+# 4. The update, with a service that is slow to start                         #
+###############################################################################
+
+# Its first two starts fail; systemd starts it again 15 seconds after the
+# installer's second try has given up. The check used to fail it at once.
+flaky "ExecStartPre=/usr/local/sbin/undo-proof-start" "Restart=always" "RestartSec=15"
 update "${WORK}/update.log" || { tail -n 40 "${WORK}/update.log"; fail "the update to ${NEW} failed"; }
+grep -q "Service ${FLAKY} did not start the first time" "${WORK}/update.log" ||
+    fail "${FLAKY} started the first time: the slow start was not exercised"
+checked="$(at "${WORK}/update.log" "Checking ${FLAKY}")"
+running="$(at "${WORK}/update.log" "${FLAKY} is running")"
+[[ -n "${checked}" && -n "${running}" ]] || fail "the check of ${FLAKY} is not in the log"
+waited=$((running - checked))
+((waited >= 5)) || fail "the check found ${FLAKY} running after ${waited} seconds: it did not have to wait"
+starts="$(cat "${COUNT}" 2>/dev/null || echo 0)"
+((starts >= 3)) || fail "${FLAKY} was started ${starts} times, not 3: it was never slow"
 [[ "$(cat /var/lib/casaos/fork-release)" == "${NEW}" ]] || fail "the box says $(cat /var/lib/casaos/fork-release), not ${NEW}"
 sudo test ! -e /var/lib/casaos/update/undo || fail "an update that succeeded kept its copy"
-up "after the update to ${NEW}"
-login || fail "the account cannot sign in after the update to ${NEW}"
+steady
+back_up "after the update to ${NEW}"
 [[ "$(stat -c %a /)" == "$(sed -n 's/^mode of \/: //p' "${WORK}/before")" ]] || fail "the update changed the mode of /"
-pass "the update to ${NEW} goes through, and the account signs in"
+pass "the update to ${NEW} waits ${waited} s for a service slow to start, goes through, and the account signs in"
 
 echo "all good"

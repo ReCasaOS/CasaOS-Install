@@ -10,6 +10,13 @@ Components: CasaOS-AppManagement `v0.4.135`. Unchanged from v0.5.226: CasaOS `v0
 
 - **A backup taken before v0.5.214 no longer stops on a folder that held no file.** Such a backup does not say which folders were empty, and a destination kept as dated copies holds nothing of them. Its restore now lists such a folder as not put back and goes on, opening it shows it empty, and its verification counts it as left out. A folder is taken for one of these only when the destination still answers and holds nothing there. The price: a folder such a backup really lost is also reported as not put back, rather than as an error. Backups taken from now on say which folders were empty, and still fail on a part they lost ([ReCasaOS/CasaOS-AppManagement#98](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/98)).
 
+### Changed
+
+- **An update that fails puts the installed release back.** With the services stopped and before anything is replaced, the installer keeps a copy of the programs it writes over, of `/etc/casaos` and of the databases, under `/var/lib/casaos/update/undo`. If the update fails after that, they are put back before the services start again; an update that succeeds drops the copy. A copy that could not be put back stays there, and the next update keeps it aside as `update/undo.kept`. The copy is the size of the components' programs, near 200 MB on arm64. ([ReCasaOS/CasaOS-Install#407](https://github.com/ReCasaOS/CasaOS-Install/pull/407))
+- **The services' check at the end of an install waits for a service that is slow to start**: 60 seconds for all of them, then a second look 5 seconds later. A failed check now puts the release back, where it used to leave the new one in place.
+
+This entry was added after v0.5.227 was published: the change went out with it, from `main`, without a line here.
+
 ## [0.5.226] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.134`. Unchanged from v0.5.225: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
