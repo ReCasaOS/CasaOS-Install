@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.223] - 2026-11-29
+
+Components: CasaOS-AppManagement `v0.4.132`, CasaOS-UI `v0.4.242`. Unchanged from v0.5.222: CasaOS `v0.4.134`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+This release is published as a pre-release.
+
+### Added
+
+- **Rebuild this box from its backups, in one go.** On a fresh install, add the destination of the dead box's backups and choose "Rebuild this box": the box's own settings come back first, then each app, one after the other. A check before anything is written lists the apps, the room they need and the folders on disks that are not there. The rebuild goes on with the page closed and can be picked up after a restart; scheduled tasks wait until its report is closed, and cloud syncs stay off until switched on again ([ReCasaOS/CasaOS-AppManagement#95](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/95), [ReCasaOS/CasaOS-UI#258](https://github.com/ReCasaOS/CasaOS-UI/pull/258)).
+
+### Changed
+
+- A restore of the box's own backup puts rclone's configuration back last, since the copies are read through it.
+- An app deployed from Git is cloned again by a restore when its clone is gone.
+
 ## [0.5.222] - 2026-11-29
 
 Components: CasaOS-UserService `v0.4.42`. Unchanged from v0.5.221: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-UI `v0.4.241`, CasaOS-Gateway `v0.4.43`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
