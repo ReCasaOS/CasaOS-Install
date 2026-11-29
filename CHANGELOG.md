@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.218] - 2026-11-29
+
+Components: CasaOS-AppManagement `v0.4.131`. Unchanged from v0.5.217: CasaOS `v0.4.133`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A folder that held no file no longer breaks a backup's other readers.** On a destination kept as dated copies, such a folder has nothing at the destination. Since v0.5.215 a whole restore makes it, but opening it in "look inside a backup" answered an error, taking it back on its own ended the restore in error, and the verification of the backup called a sound backup failed. That last one hit any app with a mounted folder that holds no file, and the box's own backup, which takes each account's folder. The destination is now asked first: when it holds nothing there, the folder is shown empty, made, or passed over by the verification. A folder the backup does not mark as empty and the destination does not hold still fails ([ReCasaOS/CasaOS-AppManagement#94](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/94)).
+- A verification that has nothing to read back, because the backup is nothing but such folders, ends as not verifiable rather than passed.
+- The working folder of a verification is no longer part of the box's own backup. A restore of a box backup that holds it says it was not put back, and goes on.
+
 ## [0.5.217] - 2026-11-28
 
 Components: CasaOS-LocalStorage `v0.4.71`. Unchanged from v0.5.216: CasaOS `v0.4.133`, CasaOS-AppManagement `v0.4.130`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
