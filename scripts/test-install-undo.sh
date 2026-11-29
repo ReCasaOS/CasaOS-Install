@@ -310,6 +310,58 @@ else
 fi
 
 ###############################################################################
+# The services' check                                                         #
+###############################################################################
+
+# Since a failed check puts the whole release back, a service that is only
+# slow to start must not fail it. systemctl answers from a script of states,
+# one line per call and the last one for ever; sleep only counts.
+check_run() { # <name> <states, one per call>
+    BOX="${WORK}/check-$1"
+    mkdir -p "${BOX}"
+    printf '%s\n' "${@:2}" >"${BOX}/states"
+    {
+        cat <<EOF
+set -e
+sudo_cmd=""
+CASA_SERVICES=(casaos-gateway.service casaos.service)
+SERVICE_WAIT=20
+SERVICE_SETTLE=5
+systemctl() {
+    local n state
+    n=\$(cat "${BOX}/n" 2>/dev/null || echo 0)
+    n=\$((n + 1))
+    echo "\${n}" >"${BOX}/n"
+    state=\$(sed -n "\${n}p" "${BOX}/states")
+    [[ -n "\${state}" ]] || state=\$(tail -n 1 "${BOX}/states")
+    echo "\${state}"
+}
+sleep() { echo "\$1" >>"${BOX}/slept"; }
+Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
+EOF
+        take Check_Service_status
+        echo "Check_Service_status"
+        echo "echo PASSED"
+    } >"${BOX}/run.sh"
+    bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && grep -q "^PASSED$" "${BOX}/out"
+}
+slept() { awk '{ s += $1 } END { print s + 0 }' "${BOX}/slept"; }
+
+check_run slow activating activating activating active ||
+    fail "a service that takes three looks to start fails the check: $(cat "${BOX}/out")"
+pass "a service that is slow to start passes the check"
+
+check_run never activating && fail "a service that never starts passes the check"
+grep -q "casaos-gateway.service is not running" "${BOX}/out" || fail "the service that did not start is not named: $(cat "${BOX}/out")"
+(($(slept) >= 20 && $(slept) <= 30)) || fail "the check waited $(slept) seconds for a service that never starts, not about 20"
+pass "a service that never starts fails the check, after a bounded wait"
+
+# both services are running at the first look, and the second is down at the next
+check_run dies active active active failed && fail "a service that stops right after it started passes the check"
+grep -q "casaos.service" "${BOX}/out" || fail "the service that stopped is not named: $(cat "${BOX}/out")"
+pass "a service that stops right after it started fails the check"
+
+###############################################################################
 # An update that succeeds                                                     #
 ###############################################################################
 

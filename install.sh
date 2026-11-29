@@ -241,6 +241,9 @@ CASA_UNDO_DIR="${CASA_STATE_DIR}/update/undo"
 CASA_UNDO_ROOT=""
 # 1 once Save_For_Undo has run: from there a failure calls Undo_Update
 UNDO_SAVED=0
+# seconds the services have to be running, and to stay so (Check_Service_status)
+SERVICE_WAIT=60
+SERVICE_SETTLE=5
 # the folders kept whole, and put back as they were: the settings and the databases
 UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 # the policy-rc.d this run put in place while tailscale installs, if any (see onExit)
@@ -1642,13 +1645,31 @@ Clean_Temp_Files() {
     ${sudo_cmd} rm -rf "${TMP_DIR}" || Show 1 "Failed to clean temporary files"
 }
 
+# A check that fails puts the installed release back (onExit), so a service
+# that is only slow to start must not fail it: the services have SERVICE_WAIT
+# seconds between them to be running, and must still be SERVICE_SETTLE seconds
+# later, which is where one that starts and stops at once is caught.
+# shortcut: nothing is asked of the gateway over the network (its port may be
+# HTTPS alone, or bound off the loopback); upgrade to that if a release ever
+# ships services that run and do not answer.
 Check_Service_status() {
+    local waited=0
     for SERVICE in "${CASA_SERVICES[@]}"; do
         Show 2 "Checking ${SERVICE}..."
-        if [[ $(${sudo_cmd} systemctl is-active "${SERVICE}") == "active" ]]; then
-            Show 0 "${SERVICE} is running."
-        else
-            Show 1 "${SERVICE} is not running, Please reinstall."
+        until [[ $(${sudo_cmd} systemctl is-active "${SERVICE}") == "active" ]]; do
+            if ((waited >= SERVICE_WAIT)); then
+                Show 1 "${SERVICE} is not running, Please reinstall."
+                exit 1
+            fi
+            sleep 2
+            waited=$((waited + 2))
+        done
+        Show 0 "${SERVICE} is running."
+    done
+    sleep "${SERVICE_SETTLE}"
+    for SERVICE in "${CASA_SERVICES[@]}"; do
+        if [[ $(${sudo_cmd} systemctl is-active "${SERVICE}") != "active" ]]; then
+            Show 1 "${SERVICE} stopped right after it started, Please reinstall."
             exit 1
         fi
     done
