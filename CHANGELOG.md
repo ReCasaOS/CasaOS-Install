@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.220] - 2026-11-29
+
+Components: CasaOS-UserService `v0.4.41`, CasaOS-Gateway `v0.4.43`, CasaOS-UI `v0.4.240`. Unchanged from v0.5.219: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Added
+
+- **Sign out everywhere else.** A button in the account window ends every other session of the account, after its password. A session already open keeps working until it renews, up to 3 hours ([ReCasaOS/CasaOS-UI#256](https://github.com/ReCasaOS/CasaOS-UI/pull/256), [ReCasaOS/CasaOS-UserService#19](https://github.com/ReCasaOS/CasaOS-UserService/pull/19), [ReCasaOS/CasaOS-Gateway#21](https://github.com/ReCasaOS/CasaOS-Gateway/pull/21)).
+
+### Changed
+
+- **Turning two-factor authentication on or off now ends the other sessions**, as a password change does. The browser that did it stays signed in. A dashboard tab opened before the update and used for that change is signed out at its next renewal.
+- CasaOS-UserService's release files come with a build provenance attestation and an SBOM ([ReCasaOS/CasaOS-UserService#18](https://github.com/ReCasaOS/CasaOS-UserService/pull/18)).
+
 ## [0.5.219] - 2026-11-29
 
 Components: CasaOS `v0.4.134`. Unchanged from v0.5.218: CasaOS-AppManagement `v0.4.131`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
