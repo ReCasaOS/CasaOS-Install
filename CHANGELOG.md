@@ -18,6 +18,10 @@ Components: CasaOS-AppManagement `v0.4.134`. Unchanged from v0.5.225: CasaOS `v0
 
 - **A lock left in a restic repository no longer stops its checks and the deletion of old backups for good.** A restic that was killed (a service stopped mid-run, a check past its time limit) leaves its lock in the repository. Nothing removed it: the weekly check failed with "repository is already locked" and old backups were no longer deleted, until somebody ran `restic unlock` by hand. The box now removes such a lock itself and runs the command once more; a lock held by a restic that is running is left alone. Every restic command is also asked to stop before it is killed, so that it removes its own lock ([ReCasaOS/CasaOS-AppManagement#97](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/97)).
 
+### Proof
+
+The release run 46292778030 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check does not leave a lock in a repository, so the fix itself rests on the unit tests of CasaOS-AppManagement. Seen on a real box the same day: a repository on Google Drive whose checks had failed since a lock left on 2026-11-09 was checked from the dashboard after the update to v0.5.226, and the check started at 19:08 passed. Not seen: the deletion of old backups resuming, and a lock left by a stop of the service.
+
 ## [0.5.225] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.133`. Unchanged from v0.5.224: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
