@@ -2,6 +2,12 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- **The way back of a failed update** (v0.5.227) **no longer drops the journal of a database it could not put back**, and leaves every service of the release running when it puts nothing back. A way back that did not finish no longer makes the next ones fail, and a copy that cannot be kept aside says so.
+
 ## [0.5.227] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.135`. Unchanged from v0.5.226: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
