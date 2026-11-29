@@ -241,6 +241,8 @@ CASA_UNDO_DIR="${CASA_STATE_DIR}/update/undo"
 CASA_UNDO_ROOT=""
 # 1 once Save_For_Undo has run: from there a failure calls Undo_Update
 UNDO_SAVED=0
+# the folders kept whole, and put back as they were: the settings and the databases
+UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 # the policy-rc.d this run put in place while tailscale installs, if any (see onExit)
 POLICY_RC_D_ADDED=""
 
@@ -252,28 +254,52 @@ onCtrlC() {
 }
 
 # What an update is about to change, kept until the services' check has passed:
-# the files this release writes over, the settings and the databases, in two
+# the files this release writes over, the settings and the databases, in
 # archives under CASA_UNDO_DIR. Called with the services stopped, so that no
 # database is copied while it is written. A first install has nothing to keep.
 # shortcut: a copy left by an update that lost power is dropped here, not put
 # back; reading it at the next start is what a power cut would need.
 Save_For_Undo() {
     # $1: the sysroot of the new release
-    local sysroot="$1" root="${CASA_UNDO_ROOT}/" file
-    [[ -d "${root}etc/casaos" ]] || return 0
+    # a copy an earlier run left is of another release: it is never put back by this one
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
+    [[ -d "${CASA_UNDO_ROOT}/etc/casaos" ]] || return 0
+    if ! Write_Undo_Copy "$1"; then
+        # half a copy on a disk that is full would only leave less room
+        ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
+        return 1
+    fi
+}
+
+# The archives of Save_For_Undo: files.tar for the files this release writes
+# over, and one archive for each of UNDO_FOLDERS, taken from inside the folder
+# and put back from inside it: tar does not write through a folder that is a
+# link to another disk, and it does go into one.
+Write_Undo_Copy() {
+    local sysroot="$1" root="${CASA_UNDO_ROOT}/" file dir
     ${sudo_cmd} mkdir -p "${CASA_UNDO_DIR}" || return 1
     ${sudo_cmd} chmod 700 "${CASA_UNDO_DIR}" || return 1
-    # only what is there today: a file this release adds has nothing to put back
-    (cd "${sysroot}" && find . \( -type f -o -type l \) -printf '%P\0') |
-        while IFS= read -r -d '' file; do
-            [[ ! -e "${root}${file}" && ! -L "${root}${file}" ]] || printf '%s\0' "${file}"
-        done | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null || return 1
-    (cd "${root}" && for file in etc/casaos var/lib/casaos/db var/lib/casaos/*.db*; do
-        [[ ! -e "${file}" ]] || printf '%s\0' "${file}"
-    done) | ${sudo_cmd} tee "${CASA_UNDO_DIR}/state.list" >/dev/null || return 1
+    (
+        # a list cut short by a find that failed would pass for the whole of it
+        set -o pipefail
+        {
+            # only what is there today: a file this release adds has nothing to put back
+            (cd "${sysroot}" && find . \( -type f -o -type l \) -printf '%P\0') |
+                while IFS= read -r -d '' file; do
+                    [[ ! -e "${root}${file}" && ! -L "${root}${file}" ]] || printf '%s\0' "${file}"
+                done || exit 1
+            # the uninstaller's list of this release's files, and the databases beside the folders
+            cd "${root}" || exit 1
+            for file in var/lib/casaos/manifest var/lib/casaos/*.db*; do
+                [[ ! -f "${file}" ]] || printf '%s\0' "${file}"
+            done
+        } | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null
+    ) || return 1
     ${sudo_cmd} tar -C "${root}" --null -T "${CASA_UNDO_DIR}/files.list" -cpf "${CASA_UNDO_DIR}/files.tar" || return 1
-    ${sudo_cmd} tar -C "${root}" --null -T "${CASA_UNDO_DIR}/state.list" -cpf "${CASA_UNDO_DIR}/state.tar" || return 1
+    for dir in "${UNDO_FOLDERS[@]}"; do
+        [[ -d "${root}${dir}" ]] || continue
+        ${sudo_cmd} tar -C "${root}${dir}/" -cpf "${CASA_UNDO_DIR}/${dir##*/}.tar" . || return 1
+    done
     # the mark of a whole copy: Undo_Update puts nothing back without it
     ${sudo_cmd} touch "${CASA_UNDO_DIR}/complete" || return 1
 }
@@ -284,26 +310,34 @@ Save_For_Undo() {
 # beside them goes too: a journal next to a database it was not written for
 # would be read as that database's.
 Undo_Update() {
-    local root="${CASA_UNDO_ROOT}/" service
+    local root="${CASA_UNDO_ROOT}/" service dir archive
     [[ -f "${CASA_UNDO_DIR}/complete" ]] || return 0
     echo "Putting back the release that was installed before."
+    # every archive or nothing: old programs on databases the new ones changed is the worst of the two
+    for archive in "${CASA_UNDO_DIR}"/*.tar; do
+        if ! ${sudo_cmd} tar -tf "${archive}" >/dev/null 2>&1; then
+            echo "${archive} cannot be read: nothing is put back."
+            return 1
+        fi
+    done
     for service in "${CASA_SERVICES[@]}"; do
         ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
     done
+    (cd "${root}" && ${sudo_cmd} rm -f var/lib/casaos/*.db*)
     if ! ${sudo_cmd} tar -C "${root}" -xpf "${CASA_UNDO_DIR}/files.tar"; then
         echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files.tar."
         return 1
     fi
-    # nothing of the settings or the databases is removed for an archive that cannot be read
-    if ! ${sudo_cmd} tar -tf "${CASA_UNDO_DIR}/state.tar" >/dev/null 2>&1; then
-        echo "Its settings and databases could not be put back. They are in ${CASA_UNDO_DIR}/state.tar."
-        return 1
-    fi
-    (cd "${root}" && ${sudo_cmd} rm -rf etc/casaos var/lib/casaos/db var/lib/casaos/*.db*)
-    if ! ${sudo_cmd} tar -C "${root}" -xpf "${CASA_UNDO_DIR}/state.tar"; then
-        echo "Its settings and databases could not all be put back. They are in ${CASA_UNDO_DIR}/state.tar."
-        return 1
-    fi
+    for dir in "${UNDO_FOLDERS[@]}"; do
+        archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
+        # a folder the update made is emptied; one it found is emptied, then filled again
+        [[ ! -d "${root}${dir}" ]] || ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -delete
+        [[ -f "${archive}" ]] || continue
+        if ! ${sudo_cmd} mkdir -p "${root}${dir}" || ! ${sudo_cmd} tar -C "${root}${dir}/" -xpf "${archive}"; then
+            echo "/${dir} could not all be put back. It is in ${archive}."
+            return 1
+        fi
+    done
     ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1 || true
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
 }

@@ -34,7 +34,7 @@ take() { # <function>
     sed -n "/^$1() {\$/,/^}\$/p" "${INSTALL_SH}"
 }
 
-for fn in Save_For_Undo Undo_Update onExit; do
+for fn in Save_For_Undo Write_Undo_Copy Undo_Update onExit; do
     [[ -n "$(take "${fn}")" ]] || fail "install.sh has no ${fn}"
 done
 
@@ -50,6 +50,7 @@ new_box() { # <dir>
     echo "old users" >"${box}/root/var/lib/casaos/db/user.db"
     echo "old core db" >"${box}/root/var/lib/casaos/casaOS.db"
     echo "v0.5.1" >"${box}/root/var/lib/casaos/fork-release"
+    echo "the files of v0.5.1" >"${box}/root/var/lib/casaos/manifest"
     echo "an app's own data" >"${box}/root/var/lib/casaos/kept"
 
     echo "new core" >"${box}/sysroot/usr/bin/casaos"
@@ -74,10 +75,12 @@ PREVIOUS_FORK_RELEASE=""
 FORK_RELEASE_REPLACED=0
 POLICY_RC_D_ADDED=""
 UNDO_SAVED=0
+UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 systemctl() { echo "systemctl \$*" >>"$1/calls"; }
 Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
 EOF
     take Save_For_Undo
+    take Write_Undo_Copy
     take Undo_Update
     take onExit
 }
@@ -94,6 +97,7 @@ echo "migrated users" >"$1/root/var/lib/casaos/db/user.db"
 echo "left by the new service" >"$1/root/var/lib/casaos/db/user.db-wal"
 echo "migrated core db" >"$1/root/var/lib/casaos/casaOS.db"
 echo "left by the new core" >"$1/root/var/lib/casaos/casaOS.db-wal"
+echo "the files of v0.5.2" >"$1/root/var/lib/casaos/manifest"
 EOF
 }
 
@@ -128,6 +132,7 @@ is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after a failed update"
 is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "after a failed update"
 is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.1" "after a failed update"
 is "${BOX}/root/var/lib/casaos/kept" "an app's own data" "after a failed update"
+is "${BOX}/root/var/lib/casaos/manifest" "the files of v0.5.1" "after a failed update"
 [[ ! -e "${BOX}/root/etc/casaos/new.conf" ]] || fail "a setting the new release added is still there"
 [[ ! -e "${BOX}/root/var/lib/casaos/db/user.db-wal" ]] || fail "a journal the new service left beside an old database is still there"
 [[ ! -e "${BOX}/root/var/lib/casaos/casaOS.db-wal" ]] || fail "a journal the new core left beside its old database is still there"
@@ -179,18 +184,32 @@ new_box "${BOX}"
 out="$(bash "${BOX}/run.sh" 2>&1)" || fail "the check itself stopped: ${out}"
 grep -q "^REFUSED$" <<<"${out}" || fail "a copy that could not be written was taken for made: ${out}"
 is "${BOX}/root/usr/bin/casaos" "old core" "after a copy that could not be made"
-pass "a copy that cannot be made is reported"
+[[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "half a copy is left on a disk that is full"
+pass "a copy that cannot be made is reported, and leaves nothing"
+
+# a list of files that could not be made whole is no copy either
+BOX="${WORK}/nolist"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo 'find() { echo "find: cannot read" >&2; return 1; }'
+    echo "Save_For_Undo \"${BOX}/sysroot\" && echo SAVED || echo REFUSED"
+} >"${BOX}/run.sh"
+out="$(bash "${BOX}/run.sh" 2>&1)" || fail "the check itself stopped: ${out}"
+grep -q "^REFUSED$" <<<"${out}" || fail "a copy with no list of files was taken for made: ${out}"
+pass "a list of files that cannot be made is reported"
 
 # ... and the installer stops on it before it replaces anything
 body="$(take DownloadAndInstallCasaOS)"
 line_of() { grep -n -m1 -- "$1" <<<"${body}" | cut -d: -f1; }
 stop_line="$(line_of 'systemctl stop "\${SERVICE}"')"
 save_line="$(line_of 'Save_For_Undo .* || Show 1 ')"
+flag_line="$(line_of '^    UNDO_SAVED=1$')"
 migrate_line="$(line_of 'bash "\${MIGRATION_SCRIPT}"')"
 copy_line="$(line_of 'cp -rf "\${SYSROOT_DIR}"/\* /')"
 [[ -n "${stop_line}" && -n "${save_line}" && -n "${migrate_line}" && -n "${copy_line}" ]] ||
     fail "the installer does not stop, save, migrate and copy (${stop_line:-?} ${save_line:-?} ${migrate_line:-?} ${copy_line:-?})"
-((stop_line < save_line && save_line < migrate_line && migrate_line < copy_line)) ||
+((stop_line < save_line && flag_line == save_line + 1 && save_line < migrate_line && migrate_line < copy_line)) ||
     fail "the copy for the way back is not made between the stop and the migrations"
 pass "the installer saves after the stop and before it changes anything"
 
@@ -208,6 +227,80 @@ rm -rf "${BOX}/root/etc/casaos" "${BOX}/root/var/lib/casaos" "${BOX}/root/usr/bi
 bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 || fail "a first install stopped on the copy: $(cat "${BOX}/out")"
 [[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "a first install kept a copy of nothing"
 pass "a first install has nothing to save"
+
+# ... and the copy an earlier update left is not put back over it when it fails
+BOX="${WORK}/stale"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 || fail "the copy could not be made: $(cat "${BOX}/out")"
+[[ -f "${BOX}/root/var/lib/casaos/update/undo/complete" ]] || fail "the copy is not there to be left behind"
+# the box is uninstalled (the uninstaller leaves update/), then installed again, and that install fails
+rm -rf "${BOX}/root/etc/casaos" "${BOX}/root/var/lib/casaos/db" "${BOX}/root/var/lib/casaos"/*.db "${BOX}/root/usr/bin"/*
+{
+    prelude "${BOX}"
+    echo "STOPPED_CASA_SERVICES=()"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    echo "cp -rf \"${BOX}/sysroot\"/* \"${BOX}/root/\""
+    echo "mkdir -p \"${BOX}/root/var/lib/casaos/db\""
+    echo "echo 'new users' >\"${BOX}/root/var/lib/casaos/db/user.db\""
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed install ended with status 0"
+is "${BOX}/root/usr/bin/casaos" "new core" "after a first install that failed"
+is "${BOX}/root/var/lib/casaos/db/user.db" "new users" "after a first install that failed"
+pass "a copy left by an earlier update is not put back over a new install"
+
+###############################################################################
+# A failure once the install is complete                                      #
+###############################################################################
+
+BOX="${WORK}/late"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "INSTALL_COMPLETED=1"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a run that exits 1 ended with status 0"
+is "${BOX}/root/usr/bin/casaos" "new core" "after a failure past the services' check"
+is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a failure past the services' check"
+pass "a failure after the services' check undoes nothing"
+
+###############################################################################
+# Databases on another disk, behind a link                                    #
+###############################################################################
+
+BOX="${WORK}/linked"
+new_box "${BOX}"
+mkdir -p "${BOX}/disk"
+mv "${BOX}/root/var/lib/casaos/db" "${BOX}/disk/db"
+if ln -s "${BOX}/disk/db" "${BOX}/root/var/lib/casaos/db" 2>/dev/null && [[ -L "${BOX}/root/var/lib/casaos/db" ]]; then
+    {
+        prelude "${BOX}"
+        echo "trap 'onExit \$?' EXIT"
+        echo "Save_For_Undo \"${BOX}/sysroot\""
+        echo "UNDO_SAVED=1"
+        replace "${BOX}"
+        echo "exit 1"
+    } >"${BOX}/run.sh"
+    bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+    [[ -L "${BOX}/root/var/lib/casaos/db" ]] || fail "the link to the databases' disk was replaced by a folder"
+    is "${BOX}/disk/db/user.db" "old users" "behind a link, after a failed update"
+    [[ ! -e "${BOX}/disk/db/user.db-wal" ]] || fail "behind a link, the new service's journal is still there"
+    pass "databases behind a link are put back through it"
+else
+    # no real symbolic link here (Windows without the right to make one): the release workflow runs on Linux
+    echo "skipped: no symbolic link can be made here"
+fi
 
 ###############################################################################
 # An update that succeeds                                                     #
