@@ -18,6 +18,10 @@ v0.5.223 carried the same changes as a pre-release, to run the install check on 
 - A restore of the box's own backup puts rclone's configuration back last, since the copies are read through it.
 - An app deployed from Git is cloned again by a restore when its clone is gone.
 
+### Proof
+
+The release run 46284746315 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The rebuild step ran on three of the legs and reached its report with the app restored: the setting, the app's file and its container were back, the destination still answered, and the restored sync was refused while the report was open and switched off once it was closed. That step rebuilds the same install after removing a setting, an app and its data, with one small app and a destination on the machine itself. Not tried: a fresh install after a dead box, several apps, a restic destination, an app deployed from Git, a missing disk, a rebuild resumed after a cut, the dashboard window, or a real box.
+
 ## [0.5.222] - 2026-11-29
 
 Components: CasaOS-UserService `v0.4.42`. Unchanged from v0.5.221: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-UI `v0.4.241`, CasaOS-Gateway `v0.4.43`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
