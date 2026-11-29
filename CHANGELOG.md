@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.219] - 2026-11-29
+
+Components: CasaOS `v0.4.134`. Unchanged from v0.5.218: CasaOS-AppManagement `v0.4.131`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **Public sharing cleans up after a box leaves its relay.** The routes of shared apps that the Gateway still held under the name the box gave up are deleted at the next sync, once the operation under way is over; a refused delete is tried again ([ReCasaOS/CasaOS#209](https://github.com/ReCasaOS/CasaOS/pull/209)).
+- **A tunnel the relay operator revoked stays stopped after a restart** of the core, until the owner shares an app again, and Remote access still says why ([ReCasaOS/CasaOS#208](https://github.com/ReCasaOS/CasaOS/pull/208)).
+- A Share made while the tunnel was up no longer cuts the wait before the next attempt when that tunnel drops ([ReCasaOS/CasaOS#208](https://github.com/ReCasaOS/CasaOS/pull/208)).
+- Two log lines of the core no longer print a stray `%v`. By [@kayaal34](https://github.com/kayaal34) ([ReCasaOS/CasaOS#206](https://github.com/ReCasaOS/CasaOS/pull/206)).
+
 ## [0.5.218] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.131`. Unchanged from v0.5.217: CasaOS `v0.4.133`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
