@@ -12,7 +12,7 @@ Components: CasaOS-AppManagement `v0.4.134`. Unchanged from v0.5.225: CasaOS `v0
 
 ### Proof
 
-The release run 46292778030 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check does not leave a lock in a repository, so the fix itself rests on the unit tests of CasaOS-AppManagement. Not tried: a lock left in a real repository removed by a box.
+The release run 46292778030 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check does not leave a lock in a repository, so the fix itself rests on the unit tests of CasaOS-AppManagement. Seen on a real box the same day: a repository on Google Drive whose checks had failed since a lock left on 2026-11-09 was checked from the dashboard after the update to v0.5.226, and the check started at 19:08 passed. Not seen: the deletion of old backups resuming, and a lock left by a stop of the service.
 
 ## [0.5.225] - 2026-11-29
 
