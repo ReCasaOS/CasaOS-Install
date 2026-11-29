@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.227] - 2026-11-29
+
+Components: CasaOS-AppManagement `v0.4.135`. Unchanged from v0.5.226: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A backup taken before v0.5.214 no longer stops on a folder that held no file.** Such a backup does not say which folders were empty, and a destination kept as dated copies holds nothing of them. Its restore now lists such a folder as not put back and goes on, opening it shows it empty, and its verification counts it as left out. A folder is taken for one of these only when the destination still answers and holds nothing there. The price: a folder such a backup really lost is also reported as not put back, rather than as an error. Backups taken from now on say which folders were empty, and still fail on a part they lost ([ReCasaOS/CasaOS-AppManagement#98](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/98)).
+
 ## [0.5.226] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.134`. Unchanged from v0.5.225: CasaOS `v0.4.134`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
