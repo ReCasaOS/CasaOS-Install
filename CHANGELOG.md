@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.222] - 2026-11-29
+
+Components: CasaOS-UserService `v0.4.42`. Unchanged from v0.5.221: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-UI `v0.4.241`, CasaOS-Gateway `v0.4.43`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Changed
+
+- **The password change now has the same limit as the other password checks**: five attempts a minute per account ([ReCasaOS/CasaOS-UserService#20](https://github.com/ReCasaOS/CasaOS-UserService/pull/20)).
+
 ## [0.5.221] - 2026-11-29
 
 Components: CasaOS-UI `v0.4.241`. Unchanged from v0.5.220: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.41`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
