@@ -1,0 +1,55 @@
+name: update-undo-proof
+
+# Proof, on a real machine under systemd, that an update which fails puts the
+# installed release back. The runner itself is the box: the release before the
+# latest one is installed on it, then scripts/update-undo-proof.sh runs this
+# checkout's installer as an update, once with a service that cannot start and
+# once with nothing in its way.
+#
+# It runs for a pull request that touches the installer, because nothing else
+# runs install.sh's failure path on a real machine before a release.
+
+on:
+  pull_request:
+    paths:
+      - install.sh
+      - scripts/update-undo-proof.sh
+      - .github/workflows/update-undo-proof.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-undo-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: A failed update puts the release back (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install, fail an update, then update
+        run: bash scripts/update-undo-proof.sh
+
+      - name: Journals, when it failed
+        if: failure()
+        run: |
+          sudo journalctl --no-pager -n 80 -u 'casaos*' -u 'undo-proof-*' || true
+          sudo ls -la /var/lib/casaos/update || true
