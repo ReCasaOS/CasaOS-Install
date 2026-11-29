@@ -20,6 +20,10 @@ Components: CasaOS-UI `v0.4.241`. Unchanged from v0.5.220: CasaOS `v0.4.134`, Ca
 - In the history of backups, a failed run shows its message under its result instead of in a tooltip, so it can be read on a phone.
 - Counts in these windows are written out, such as "3 devices · 2 online" or "2 folders".
 
+### Proof
+
+The release run 46257560385 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. That run installs the dashboard but opens none of these windows. They were looked at against the dashboard's fake core, in the dark and the light theme and at the width of a phone; none was seen on a real box.
+
 ## [0.5.220] - 2026-11-29
 
 Components: CasaOS-UserService `v0.4.41`, CasaOS-Gateway `v0.4.43`, CasaOS-UI `v0.4.240`. Unchanged from v0.5.219: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
