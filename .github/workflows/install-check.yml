@@ -1155,6 +1155,116 @@ jobs:
           api -X DELETE "${dest}/restic" >/dev/null
           prove stamped
 
+      # A folder that held no file has nothing at a destination kept as dated copies.
+      # Looking inside the backup, taking that folder back on its own and verifying the
+      # backup all failed on it before AppManagement v0.4.131. Then the app with every
+      # folder empty, so the copy has no folder of binds at all, and the box's own
+      # backup, which takes each account's folder.
+      - name: A folder that held no file, looked into, taken back and verified
+        if: ${{ !matrix.engine_only }}
+        run: |
+          set -euo pipefail
+          base="${CASA_URL}/v2/app_management"
+          dest="${base}/backup/destinations/smoke"
+          disk=/var/tmp/casaos-backup-smoke
+          html=/DATA/AppData/smoke/html
+          aside=/var/tmp/smoke-html-aside
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}"; }
+          newest() {
+            api "${base}/backup/runs" | jq -c --arg a "$1" --arg b "$2" \
+              '.data // [] | map(select(.app == $a and .destination == "smoke" and .restore != true and .started_at > $b)) | first // empty'
+          }
+          restores() { api "${base}/backup/runs" | jq -c '[.data // [] | .[] | select(.app == "smoke" and .destination == "smoke" and .restore == true)]'; }
+          # one backup on the rclone destination; its stamp is left in ${stamp}
+          take() {
+            local url="$1" app="$2" before run="" error=""
+            for attempt in $(seq 1 6); do
+              before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              sleep 1
+              api -X POST "${url}" -H 'content-type: application/json' -d '{"destination":"smoke","hold_still":true}' >/dev/null
+              run=""
+              for _ in $(seq 1 80); do
+                run="$(newest "${app}" "${before}")"
+                [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+                run=""
+                sleep 3
+              done
+              echo "backup of ${app}, attempt ${attempt}: ${run}"
+              test -n "${run}"
+              error="$(jq -r '.error // ""' <<<"${run}")"
+              case "${error}" in *"is busy"*) sleep 5 ;; *) break ;; esac
+            done
+            test "${error}" = ""
+            stamp="$(jq -r '.stamp' <<<"${run}")"
+            sudo cat "${disk}/${app}/${stamp}/manifest.json" > empty-manifest.json
+            jq -c '.operations[] | {source, destination, directory, empty}' empty-manifest.json
+          }
+          # the folders the manifest marks empty, each absent from the copy: the case is real
+          marked() {
+            local app="$1" folder
+            jq -r '.operations[] | select(.directory and .empty) | .destination' empty-manifest.json > marked.txt
+            test -s marked.txt
+            while read -r folder; do sudo test ! -e "${disk}/${app}/${stamp}/${folder}"; done < marked.txt
+          }
+          # opened, it shows nothing; taken back on its own, it is made and the restore ends well
+          look_and_take() {
+            local folder="$1" made="$2" before run=""
+            api -G "${dest}/runs/smoke/${stamp}/files" --data-urlencode "path=${folder}" | jq -e '.data == []' >/dev/null
+            before="$(restores | jq length)"
+            api -X POST "${base}/backup/restore" -H 'content-type: application/json' \
+              -d "$(jq -nc --arg s "${stamp}" --arg p "${folder}" '{destination: "smoke", app: "smoke", stamp: $s, paths: [$p]}')" >/dev/null
+            for _ in $(seq 1 60); do
+              run="$(restores | jq -c --argjson n "${before}" 'if length > $n then first else empty end')"
+              [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+              run=""
+              sleep 3
+            done
+            echo "took ${folder} back: ${run}"
+            test -n "${run}"
+            test "$(jq -r '.error // ""' <<<"${run}")" = ""
+            test -d "${made}"
+          }
+          verified() {
+            local app="$1" record=""
+            api -X POST "${base}/backup/verifications" -H 'content-type: application/json' \
+              -d "$(jq -nc --arg a "${app}" --arg s "${stamp}" '{destination: "smoke", app: $a, stamp: $s}')" >/dev/null
+            for _ in $(seq 1 120); do
+              record="$(api "${base}/backup/verifications" | jq -c --arg a "${app}" --arg s "${stamp}" '.data // [] | map(select(.app == $a and .stamp == $s)) | first // empty')"
+              [ -n "${record}" ] && [ "$(jq -r '.status' <<<"${record}")" != running ] && break
+              sleep 3
+            done
+            echo "verification of ${app}/${stamp}: ${record}"
+            test "$(jq -r '.status' <<<"${record}")" = passed
+          }
+
+          # the app as it is: its cache folder holds no file
+          take "${base}/compose/smoke/backup" smoke
+          marked smoke
+          cache="$(jq -r '.operations[] | select(.source == "/DATA/AppData/smoke/cache") | .destination' empty-manifest.json)"
+          look_and_take "${cache}" /DATA/AppData/smoke/cache
+          verified smoke
+
+          # every folder of the app empty: the copy has no folder of binds at all
+          sudo mkdir -p "${aside}"
+          trap 'sudo find "${aside}" -mindepth 1 -maxdepth 1 -exec mv -t "${html}" {} + || true' EXIT
+          sudo find "${html}" -mindepth 1 -maxdepth 1 -exec mv -t "${aside}" {} +
+          take "${base}/compose/smoke/backup" smoke
+          marked smoke
+          sudo test ! -e "${disk}/smoke/${stamp}/binds"
+          folder="$(jq -r '.operations[] | select(.source == "/DATA/AppData/smoke/html") | .destination' empty-manifest.json)"
+          look_and_take "${folder}" "${html}"
+          verified smoke
+          sudo find "${aside}" -mindepth 1 -maxdepth 1 -exec mv -t "${html}" {} +
+          trap - EXIT
+          test -n "$(sudo find "${html}" -mindepth 1 -maxdepth 1)"
+
+          # the box: the working folder of a verification, which the two above made, is
+          # not part of it, and the account's folder holds no file
+          take "${base}/backup/system" casaos-system
+          jq -e 'all(.operations[]; (.source | contains("verification-work")) | not)' empty-manifest.json >/dev/null
+          verified casaos-system
+          docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
+
       # The steps above keep the repository in a local folder, behind an `alias`.
       # SFTP and S3 are other protocols: no rename in place, no folder, a bucket made on
       # first use. rclone, which the box has, serves both on loopback, so each destination
