@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.221] - 2026-11-29
+
+Components: CasaOS-UI `v0.4.241`. Unchanged from v0.5.220: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.41`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Changed
+
+- **Remote access, the Backups tabs and the restore windows take the card layout** of the storage manager and the sharing windows ([ReCasaOS/CasaOS-UI#257](https://github.com/ReCasaOS/CasaOS-UI/pull/257)). Remote access shows the connection state in its head, then one card each for the relay server, the phones and PCs, and the boxes. In Backups, Running, History and Left out are cards, and the Running tab says how many backups run. "Restore from a destination" and "Put back files" show one card per app and the files as a list.
+- In the history of backups, a failed run shows its message under its result instead of in a tooltip, so it can be read on a phone.
+- Counts in these windows are written out, such as "3 devices · 2 online" or "2 folders".
+
 ## [0.5.220] - 2026-11-29
 
 Components: CasaOS-UserService `v0.4.41`, CasaOS-Gateway `v0.4.43`, CasaOS-UI `v0.4.240`. Unchanged from v0.5.219: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.131`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
