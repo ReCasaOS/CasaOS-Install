@@ -162,6 +162,8 @@ exit_after() {
     printf 'v0.5.8\n' >"${CASA_STATE_DIR}/fork-release"
     (
         STOPPED_CASA_SERVICES=()
+        # no copy of the installed release was made: scripts/test-install-undo.sh has that case
+        UNDO_SAVED=0
         INSTALL_COMPLETED="$1" FORK_RELEASE_REPLACED="$2" PREVIOUS_FORK_RELEASE="$3"
         onExit 1
     )

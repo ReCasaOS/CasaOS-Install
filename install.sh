@@ -233,6 +233,14 @@ INSTALL_COMPLETED=0
 # fork-release as it was before the copy onto / replaced it (see onExit)
 PREVIOUS_FORK_RELEASE=""
 FORK_RELEASE_REPLACED=0
+# What an update is about to change is kept here until the services' check has
+# passed (Save_For_Undo), and put back if the update fails (Undo_Update). Under
+# the folder of the checked installers, which a box backup leaves out.
+CASA_UNDO_DIR="${CASA_STATE_DIR}/update/undo"
+# the root those two work on: empty but in scripts/test-install-undo.sh
+CASA_UNDO_ROOT=""
+# 1 once Save_For_Undo has run: from there a failure calls Undo_Update
+UNDO_SAVED=0
 # the policy-rc.d this run put in place while tailscale installs, if any (see onExit)
 POLICY_RC_D_ADDED=""
 
@@ -241,6 +249,63 @@ trap 'onExit $?' EXIT
 onCtrlC() {
     echo -e "${COLOUR_RESET}"
     exit 130
+}
+
+# What an update is about to change, kept until the services' check has passed:
+# the files this release writes over, the settings and the databases, in two
+# archives under CASA_UNDO_DIR. Called with the services stopped, so that no
+# database is copied while it is written. A first install has nothing to keep.
+# shortcut: a copy left by an update that lost power is dropped here, not put
+# back; reading it at the next start is what a power cut would need.
+Save_For_Undo() {
+    # $1: the sysroot of the new release
+    local sysroot="$1" root="${CASA_UNDO_ROOT}/" file
+    [[ -d "${root}etc/casaos" ]] || return 0
+    ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
+    ${sudo_cmd} mkdir -p "${CASA_UNDO_DIR}" || return 1
+    ${sudo_cmd} chmod 700 "${CASA_UNDO_DIR}" || return 1
+    # only what is there today: a file this release adds has nothing to put back
+    (cd "${sysroot}" && find . \( -type f -o -type l \) -printf '%P\0') |
+        while IFS= read -r -d '' file; do
+            [[ ! -e "${root}${file}" && ! -L "${root}${file}" ]] || printf '%s\0' "${file}"
+        done | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null || return 1
+    (cd "${root}" && for file in etc/casaos var/lib/casaos/db var/lib/casaos/*.db*; do
+        [[ ! -e "${file}" ]] || printf '%s\0' "${file}"
+    done) | ${sudo_cmd} tee "${CASA_UNDO_DIR}/state.list" >/dev/null || return 1
+    ${sudo_cmd} tar -C "${root}" --null -T "${CASA_UNDO_DIR}/files.list" -cpf "${CASA_UNDO_DIR}/files.tar" || return 1
+    ${sudo_cmd} tar -C "${root}" --null -T "${CASA_UNDO_DIR}/state.list" -cpf "${CASA_UNDO_DIR}/state.tar" || return 1
+    # the mark of a whole copy: Undo_Update puts nothing back without it
+    ${sudo_cmd} touch "${CASA_UNDO_DIR}/complete" || return 1
+}
+
+# Puts back what Save_For_Undo kept, when an update failed after it. Every
+# service is stopped first (some may run the new release), then the files, the
+# settings and the databases return as they were. What the new release left
+# beside them goes too: a journal next to a database it was not written for
+# would be read as that database's.
+Undo_Update() {
+    local root="${CASA_UNDO_ROOT}/" service
+    [[ -f "${CASA_UNDO_DIR}/complete" ]] || return 0
+    echo "Putting back the release that was installed before."
+    for service in "${CASA_SERVICES[@]}"; do
+        ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
+    done
+    if ! ${sudo_cmd} tar -C "${root}" -xpf "${CASA_UNDO_DIR}/files.tar"; then
+        echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files.tar."
+        return 1
+    fi
+    # nothing of the settings or the databases is removed for an archive that cannot be read
+    if ! ${sudo_cmd} tar -tf "${CASA_UNDO_DIR}/state.tar" >/dev/null 2>&1; then
+        echo "Its settings and databases could not be put back. They are in ${CASA_UNDO_DIR}/state.tar."
+        return 1
+    fi
+    (cd "${root}" && ${sudo_cmd} rm -rf etc/casaos var/lib/casaos/db var/lib/casaos/*.db*)
+    if ! ${sudo_cmd} tar -C "${root}" -xpf "${CASA_UNDO_DIR}/state.tar"; then
+        echo "Its settings and databases could not all be put back. They are in ${CASA_UNDO_DIR}/state.tar."
+        return 1
+    fi
+    ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1 || true
+    ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
 }
 
 onExit() {
@@ -267,6 +332,11 @@ onExit() {
         else
             ${sudo_cmd} rm -f "${CASA_STATE_DIR}/fork-release"
         fi
+    fi
+
+    # before any service restarts: they restart on what was there before the update
+    if ((INSTALL_COMPLETED == 0 && UNDO_SAVED)); then
+        Undo_Update || true
     fi
 
     if ((INSTALL_COMPLETED == 0 && ${#STOPPED_CASA_SERVICES[@]} > 0)); then
@@ -1439,6 +1509,12 @@ DownloadAndInstallCasaOS() {
 
     Write_Telemetry_Markers
 
+    # The services are stopped and nothing is changed yet: from here on, a
+    # failure puts this copy back (onExit). No copy, no update.
+    Show 2 "Keeping a copy of the installed release..."
+    Save_For_Undo "${BUILD_DIR}/sysroot" || Show 1 "Failed to keep a copy of the installed release (is the disk full?)"
+    UNDO_SAVED=1
+
     MIGRATION_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/migration/script.d || Show 1 "Failed to find migration script directory")
 
     for MIGRATION_SCRIPT in "${MIGRATION_SCRIPT_DIR}"/*.sh; do
@@ -2214,6 +2290,7 @@ DownloadAndInstallCasaOS
 # Step 9: Check Service Status
 Check_Service_status
 INSTALL_COMPLETED=1
+${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
 
 # The dashboard's update dialog waits for this line in its log.
 if ! [[ -t 1 ]]; then
