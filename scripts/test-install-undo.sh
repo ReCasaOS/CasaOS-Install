@@ -122,9 +122,13 @@ new_box "${BOX}"
     echo "exit 1"
 } >"${BOX}/run.sh"
 
-if bash "${BOX}/run.sh" >"${BOX}/out" 2>&1; then
+# under a tight umask, as a hardened box has it: the copy's own folders take it, / must not
+root_mode="$(stat -c %a "${BOX}/root")"
+if (umask 027 && bash "${BOX}/run.sh" >"${BOX}/out" 2>&1); then
     fail "a failed update ended with status 0"
 fi
+[[ "$(stat -c %a "${BOX}/root")" == "${root_mode}" ]] ||
+    fail "putting the release back changed the mode of / from ${root_mode} to $(stat -c %a "${BOX}/root")"
 
 is "${BOX}/root/usr/bin/casaos" "old core" "after a failed update"
 is "${BOX}/root/usr/bin/casaos-gateway" "old gateway" "after a failed update"
@@ -188,6 +192,20 @@ grep -q "^REFUSED$" <<<"${out}" || fail "a copy that could not be written was ta
 is "${BOX}/root/usr/bin/casaos" "old core" "after a copy that could not be made"
 [[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "half a copy is left on a disk that is full"
 pass "a copy that cannot be made is reported, and leaves nothing"
+
+# files that cannot be copied are no copy either
+BOX="${WORK}/nocp"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    # xargs is what runs cp over the list of files
+    echo 'xargs() { echo "cp: error writing: No space left on device" >&2; return 1; }'
+    echo "Save_For_Undo \"${BOX}/sysroot\" && echo SAVED || echo REFUSED"
+} >"${BOX}/run.sh"
+out="$(bash "${BOX}/run.sh" 2>&1)" || fail "the check itself stopped: ${out}"
+grep -q "^REFUSED$" <<<"${out}" || fail "a copy whose files could not be written was taken for made: ${out}"
+[[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "half a copy is left when its files cannot be written"
+pass "files that cannot be copied are reported, and leave nothing"
 
 # a list of files that could not be made whole is no copy either
 BOX="${WORK}/nolist"
@@ -256,6 +274,49 @@ bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed install ended with sta
 is "${BOX}/root/usr/bin/casaos" "new core" "after a first install that failed"
 is "${BOX}/root/var/lib/casaos/db/user.db" "new users" "after a first install that failed"
 pass "a copy left by an earlier update is not put back over a new install"
+
+###############################################################################
+# A copy that cannot be put back                                              #
+###############################################################################
+
+# The archives read (their list can be had) and cannot be written out. The
+# settings and the databases must stay as the update left them, never empty:
+# an empty database is a box that has lost its accounts.
+BOX="${WORK}/noundo"
+new_box "${BOX}"
+{
+    prelude "${BOX}"
+    echo 'tar() { case " $* " in *" -xpf "*) echo "tar: write error" >&2; return 2 ;; *) command tar "$@" ;; esac; }'
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
+is "${BOX}/root/etc/casaos/gateway.ini" "port=8080" "after a copy that could not be put back"
+is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a copy that could not be put back"
+[[ ! -e "${BOX}/root/etc/casaos/.undo-restore" && ! -e "${BOX}/root/var/lib/casaos/db/.undo-restore" ]] ||
+    fail "half of what was read out of an archive is left in a folder"
+[[ -f "${BOX}/root/var/lib/casaos/update/undo/casaos.tar" && -f "${BOX}/root/var/lib/casaos/update/undo/db.tar" ]] ||
+    fail "the copy that could not be put back is gone: $(cat "${BOX}/out")"
+grep -q "could not be put back" "${BOX}/out" || fail "nothing says the settings were not put back: $(cat "${BOX}/out")"
+is "${BOX}/root/usr/bin/casaos" "old core" "after a copy whose archives could not be put back"
+pass "an archive that cannot be put back leaves its folder as it was, and the copy in place"
+
+# the next update keeps that copy aside, and the one after does not replace it
+{
+    prelude "${BOX}"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 || fail "the next update could not make its copy: $(cat "${BOX}/out")"
+kept="${BOX}/root/var/lib/casaos/update/undo.kept"
+[[ -f "${kept}/complete" ]] || fail "the copy that was never put back was not kept aside: $(cat "${BOX}/out")"
+tar -xOf "${kept}/db.tar" ./user.db | grep -q "^old users$" || fail "the copy kept aside does not hold the old database"
+echo "emptied" >"${BOX}/root/var/lib/casaos/db/user.db"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 || fail "the update after that could not make its copy: $(cat "${BOX}/out")"
+tar -xOf "${kept}/db.tar" ./user.db | grep -q "^old users$" || fail "the copy kept aside was replaced by a later one"
+pass "a copy that was never put back is kept aside, the oldest one"
 
 ###############################################################################
 # A failure once the install is complete                                      #
@@ -332,6 +393,8 @@ systemctl() {
     n=\$(cat "${BOX}/n" 2>/dev/null || echo 0)
     n=\$((n + 1))
     echo "\${n}" >"${BOX}/n"
+    # a check with no end to its wait must fail this test, not hold it
+    ((n < 200)) || { echo "systemctl was asked 200 times" >&2; kill \$\$; exit 1; }
     state=\$(sed -n "\${n}p" "${BOX}/states")
     [[ -n "\${state}" ]] || state=\$(tail -n 1 "${BOX}/states")
     echo "\${state}"
@@ -349,7 +412,15 @@ slept() { awk '{ s += $1 } END { print s + 0 }' "${BOX}/slept"; }
 
 check_run slow activating activating activating active ||
     fail "a service that takes three looks to start fails the check: $(cat "${BOX}/out")"
-pass "a service that is slow to start passes the check"
+[[ "$(tail -n 1 "${BOX}/slept")" == 5 ]] || fail "the services are not looked at again 5 seconds later: $(tr '
+' ' ' <"${BOX}/slept")"
+pass "a service that is slow to start passes the check, and is looked at again"
+
+# the wait is one for all the services: 16 seconds for the first leave 4 for the next
+check_run shared activating activating activating activating activating activating activating activating active activating &&
+    fail "a second service that never starts passes the check"
+(($(slept) <= 24)) || fail "each service had its own wait: $(slept) seconds in all, not about 20"
+pass "the services share one wait"
 
 check_run never activating && fail "a service that never starts passes the check"
 grep -q "casaos-gateway.service is not running" "${BOX}/out" || fail "the service that did not start is not named: $(cat "${BOX}/out")"

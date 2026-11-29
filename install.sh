@@ -264,7 +264,14 @@ onCtrlC() {
 # back; reading it at the next start is what a power cut would need.
 Save_For_Undo() {
     # $1: the sysroot of the new release
-    # a copy an earlier run left is of another release: it is never put back by this one
+    # A copy an earlier run left is of another release: it is never put back by
+    # this one. A whole one is there because it could not be put back, or the
+    # power went: the oldest of those is the last state known to be good, and
+    # is kept aside for whoever repairs the box.
+    if ${sudo_cmd} test -f "${CASA_UNDO_DIR}/complete" && ! ${sudo_cmd} test -e "${CASA_UNDO_DIR}.kept"; then
+        ${sudo_cmd} mv "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
+        Show 3 "An earlier update left a copy of the release it replaced: it is kept in ${CASA_UNDO_DIR}.kept."
+    fi
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
     [[ -d "${CASA_UNDO_ROOT}/etc/casaos" ]] || return 0
     if ! Write_Undo_Copy "$1"; then
@@ -275,7 +282,7 @@ Save_For_Undo() {
 }
 
 # The copy of Save_For_Undo: files/ for the files this release writes over,
-# put back with cp as the installer writes them, and one archive for each of
+# put back with cp -f as the installer writes them, and one archive for each of
 # UNDO_FOLDERS, taken from inside the folder and put back from inside it. tar
 # does not write through a folder that is a link to another disk; cp does,
 # and tar does go into one.
@@ -315,12 +322,14 @@ Write_Undo_Copy() {
 # beside them goes too: a journal next to a database it was not written for
 # would be read as that database's.
 Undo_Update() {
-    local root="${CASA_UNDO_ROOT}/" service dir archive failed=0
-    [[ -f "${CASA_UNDO_DIR}/complete" ]] || return 0
+    local root="${CASA_UNDO_ROOT}/" service dir archive fresh file failed=0
+    # through sudo: the copy is root's alone
+    ${sudo_cmd} test -f "${CASA_UNDO_DIR}/complete" || return 0
     echo "Putting back the release that was installed before."
     # every archive or nothing: old programs on databases the new ones changed is the worst of the two
-    for archive in "${CASA_UNDO_DIR}"/*.tar; do
-        [[ -f "${archive}" ]] || continue
+    for dir in "${UNDO_FOLDERS[@]}"; do
+        archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
+        ${sudo_cmd} test -f "${archive}" || continue
         if ! ${sudo_cmd} tar -tf "${archive}" >/dev/null 2>&1; then
             echo "${archive} cannot be read: nothing is put back."
             return 1
@@ -329,19 +338,38 @@ Undo_Update() {
     for service in "${CASA_SERVICES[@]}"; do
         ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
     done
-    (cd "${root}" && ${sudo_cmd} rm -f var/lib/casaos/*.db*)
-    # one part that cannot be put back does not keep the others from it
-    if ! ${sudo_cmd} cp -a "${CASA_UNDO_DIR}/files/." "${root}"; then
+    # One part that cannot be put back does not keep the others from it. What
+    # files/ holds is copied, not files/ itself, whose mode is not the one of /;
+    # -f as the installer has it, for a program that is running.
+    if ${sudo_cmd} find "${CASA_UNDO_DIR}/files" -mindepth 1 -maxdepth 1 -exec cp -af -t "${root}" {} +; then
+        # what the new release left beside the databases that came back
+        for file in "${root}"var/lib/casaos/*.db*; do
+            [[ -f "${file}" ]] || continue
+            ${sudo_cmd} test -e "${CASA_UNDO_DIR}/files/var/lib/casaos/${file##*/}" || ${sudo_cmd} rm -f "${file}"
+        done
+    else
         echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files."
         failed=1
     fi
     for dir in "${UNDO_FOLDERS[@]}"; do
         archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
-        # a folder the update made is emptied; one it found is emptied, then filled again
-        [[ ! -d "${root}${dir}" ]] || ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -delete
-        [[ -f "${archive}" ]] || continue
-        if ! ${sudo_cmd} mkdir -p "${root}${dir}" || ! ${sudo_cmd} tar -C "${root}${dir}/" -xpf "${archive}"; then
-            echo "/${dir} could not all be put back. It is in ${archive}."
+        if ! ${sudo_cmd} test -f "${archive}"; then
+            # a folder the update made
+            [[ ! -d "${root}${dir}" ]] || ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -delete
+            continue
+        fi
+        # Filled beside what is there, inside the folder (the same disk when it
+        # is a link), and swapped in only once whole: an archive that cannot be
+        # read out leaves the folder as the update left it, never empty.
+        fresh="${root}${dir}/.undo-restore"
+        ${sudo_cmd} rm -rf "${fresh}"
+        if ${sudo_cmd} mkdir -p "${fresh}" && ${sudo_cmd} tar -C "${fresh}" -xpf "${archive}"; then
+            ${sudo_cmd} find "${root}${dir}/" -mindepth 1 -maxdepth 1 ! -name .undo-restore -exec rm -rf {} +
+            ${sudo_cmd} find "${fresh}" -mindepth 1 -maxdepth 1 -exec mv -t "${root}${dir}/" {} +
+            ${sudo_cmd} rmdir "${fresh}"
+        else
+            ${sudo_cmd} rm -rf "${fresh}"
+            echo "/${dir} could not be put back. It is in ${archive}."
             failed=1
         fi
     done

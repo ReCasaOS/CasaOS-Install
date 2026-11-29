@@ -100,6 +100,7 @@ jobs:
         run: bash scripts/test-install-hard-cases.sh
 
       - name: Check that an update that fails puts the box back as it was
+        timeout-minutes: 5
         run: bash scripts/test-install-undo.sh
 
       - name: Load component pins
