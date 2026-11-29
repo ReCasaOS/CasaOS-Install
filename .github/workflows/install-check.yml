@@ -845,7 +845,8 @@ jobs:
           # the sync came back switched on, and is held until the report is closed
           id="$(api "${base}/sync/tasks" | jq -r '.data[] | select(.name == "rebuild" and .enabled) | .id')"
           test -n "${id}"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "${base}/sync/tasks/${id}/run" -H "Authorization: ${CASA_TOKEN}")" != 200
+          # a sync that starts answers 202: held, it is refused
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "${base}/sync/tasks/${id}/run" -H "Authorization: ${CASA_TOKEN}")" = 409
           api "${base}/operations" | jq -e '.operations | map(select(.kind == "rebuild")) | length == 1' >/dev/null
           api -X DELETE "${base}/backup/rebuild" | jq -c .data
           test "$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")" = 204
