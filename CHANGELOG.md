@@ -64,6 +64,10 @@ Components: CasaOS `v0.4.134`. Unchanged from v0.5.218: CasaOS-AppManagement `v0
 - A Share made while the tunnel was up no longer cuts the wait before the next attempt when that tunnel drops ([ReCasaOS/CasaOS#208](https://github.com/ReCasaOS/CasaOS/pull/208)).
 - Two log lines of the core no longer print a stray `%v`. By [@kayaal34](https://github.com/kayaal34) ([ReCasaOS/CasaOS#206](https://github.com/ReCasaOS/CasaOS/pull/206)).
 
+### Proof
+
+The release run 46249132260 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The install check shares no app and makes no box leave its relay: the clean-up and the two sharing fixes are covered by the core's tests only, and none of them was seen on a real box.
+
 ## [0.5.218] - 2026-11-29
 
 Components: CasaOS-AppManagement `v0.4.131`. Unchanged from v0.5.217: CasaOS `v0.4.133`, CasaOS-UI `v0.4.239`, CasaOS-Gateway `v0.4.42`, CasaOS-UserService `v0.4.40`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
