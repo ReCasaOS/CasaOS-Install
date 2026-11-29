@@ -47,6 +47,7 @@ new_box() { # <dir>
     echo "old core" >"${box}/root/usr/bin/casaos"
     echo "old gateway" >"${box}/root/usr/bin/casaos-gateway"
     echo "port=80" >"${box}/root/etc/casaos/gateway.ini"
+    echo "old sample" >"${box}/root/etc/casaos/gateway.ini.sample"
     echo "old users" >"${box}/root/var/lib/casaos/db/user.db"
     echo "old core db" >"${box}/root/var/lib/casaos/casaOS.db"
     echo "v0.5.1" >"${box}/root/var/lib/casaos/fork-release"
@@ -128,6 +129,7 @@ fi
 is "${BOX}/root/usr/bin/casaos" "old core" "after a failed update"
 is "${BOX}/root/usr/bin/casaos-gateway" "old gateway" "after a failed update"
 is "${BOX}/root/etc/casaos/gateway.ini" "port=80" "after a failed update"
+is "${BOX}/root/etc/casaos/gateway.ini.sample" "old sample" "after a failed update"
 is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after a failed update"
 is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "after a failed update"
 is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.1" "after a failed update"
@@ -283,6 +285,8 @@ BOX="${WORK}/linked"
 new_box "${BOX}"
 mkdir -p "${BOX}/disk"
 mv "${BOX}/root/var/lib/casaos/db" "${BOX}/disk/db"
+# the databases' folder alone: the installer's own copy onto / stops on a
+# /etc/casaos or a /var/lib/casaos that is a link, so no update gets that far
 if ln -s "${BOX}/disk/db" "${BOX}/root/var/lib/casaos/db" 2>/dev/null && [[ -L "${BOX}/root/var/lib/casaos/db" ]]; then
     {
         prelude "${BOX}"
@@ -295,6 +299,9 @@ if ln -s "${BOX}/disk/db" "${BOX}/root/var/lib/casaos/db" 2>/dev/null && [[ -L "
     bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
     [[ -L "${BOX}/root/var/lib/casaos/db" ]] || fail "the link to the databases' disk was replaced by a folder"
     is "${BOX}/disk/db/user.db" "old users" "behind a link, after a failed update"
+    is "${BOX}/root/usr/bin/casaos" "old core" "behind a link, after a failed update"
+    is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "behind a link, after a failed update"
+    [[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "behind a link, the copy is still there: $(cat "${BOX}/out")"
     [[ ! -e "${BOX}/disk/db/user.db-wal" ]] || fail "behind a link, the new service's journal is still there"
     pass "databases behind a link are put back through it"
 else

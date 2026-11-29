@@ -271,10 +271,11 @@ Save_For_Undo() {
     fi
 }
 
-# The archives of Save_For_Undo: files.tar for the files this release writes
-# over, and one archive for each of UNDO_FOLDERS, taken from inside the folder
-# and put back from inside it: tar does not write through a folder that is a
-# link to another disk, and it does go into one.
+# The copy of Save_For_Undo: files/ for the files this release writes over,
+# put back with cp as the installer writes them, and one archive for each of
+# UNDO_FOLDERS, taken from inside the folder and put back from inside it. tar
+# does not write through a folder that is a link to another disk; cp does,
+# and tar does go into one.
 Write_Undo_Copy() {
     local sysroot="$1" root="${CASA_UNDO_ROOT}/" file dir
     ${sudo_cmd} mkdir -p "${CASA_UNDO_DIR}" || return 1
@@ -295,7 +296,8 @@ Write_Undo_Copy() {
             done
         } | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null
     ) || return 1
-    ${sudo_cmd} tar -C "${root}" --null -T "${CASA_UNDO_DIR}/files.list" -cpf "${CASA_UNDO_DIR}/files.tar" || return 1
+    ${sudo_cmd} mkdir -p "${CASA_UNDO_DIR}/files" || return 1
+    (cd "${root}" && ${sudo_cmd} xargs -0 -r -a "${CASA_UNDO_DIR}/files.list" cp -a --parents -t "${CASA_UNDO_DIR}/files") || return 1
     for dir in "${UNDO_FOLDERS[@]}"; do
         [[ -d "${root}${dir}" ]] || continue
         ${sudo_cmd} tar -C "${root}${dir}/" -cpf "${CASA_UNDO_DIR}/${dir##*/}.tar" . || return 1
@@ -310,11 +312,12 @@ Write_Undo_Copy() {
 # beside them goes too: a journal next to a database it was not written for
 # would be read as that database's.
 Undo_Update() {
-    local root="${CASA_UNDO_ROOT}/" service dir archive
+    local root="${CASA_UNDO_ROOT}/" service dir archive failed=0
     [[ -f "${CASA_UNDO_DIR}/complete" ]] || return 0
     echo "Putting back the release that was installed before."
     # every archive or nothing: old programs on databases the new ones changed is the worst of the two
     for archive in "${CASA_UNDO_DIR}"/*.tar; do
+        [[ -f "${archive}" ]] || continue
         if ! ${sudo_cmd} tar -tf "${archive}" >/dev/null 2>&1; then
             echo "${archive} cannot be read: nothing is put back."
             return 1
@@ -324,9 +327,10 @@ Undo_Update() {
         ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
     done
     (cd "${root}" && ${sudo_cmd} rm -f var/lib/casaos/*.db*)
-    if ! ${sudo_cmd} tar -C "${root}" -xpf "${CASA_UNDO_DIR}/files.tar"; then
-        echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files.tar."
-        return 1
+    # one part that cannot be put back does not keep the others from it
+    if ! ${sudo_cmd} cp -a "${CASA_UNDO_DIR}/files/." "${root}"; then
+        echo "Its files could not all be put back. They are in ${CASA_UNDO_DIR}/files."
+        failed=1
     fi
     for dir in "${UNDO_FOLDERS[@]}"; do
         archive="${CASA_UNDO_DIR}/${dir##*/}.tar"
@@ -335,10 +339,12 @@ Undo_Update() {
         [[ -f "${archive}" ]] || continue
         if ! ${sudo_cmd} mkdir -p "${root}${dir}" || ! ${sudo_cmd} tar -C "${root}${dir}/" -xpf "${archive}"; then
             echo "/${dir} could not all be put back. It is in ${archive}."
-            return 1
+            failed=1
         fi
     done
     ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1 || true
+    # what could not be put back stays where the lines above say
+    ((failed == 0)) || return 1
     ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
 }
 
