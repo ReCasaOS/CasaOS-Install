@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.240] - 2026-11-30
+
+Components: CasaOS-UI `v0.4.251` (was `v0.4.250`). Unchanged: CasaOS `v0.4.137`, CasaOS-AppManagement `v0.4.141`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
+
+### Changed
+
+- **The Backups card of the new dashboard tells its backups as a thread**, in the order of time: the last backup that went well, the attempt that failed or was stopped since, what runs, the next slot, each with its dot. Its two actions hold on one line: "Back up", then "Manage", whose whole name ("Manage backups and restore") is read out and shown on hover. ([ReCasaOS/CasaOS-UI#279](https://github.com/ReCasaOS/CasaOS-UI/pull/279))
+
+### Fixed
+
+- **A failed backup is told with its own date** on that card. One line said "Last:" with the date and the figures of the last good backup, over the error of another day. The figures of the last good backup no longer count the runs that failed beside it.
+- **A first backup that runs no longer shows "Last: Invalid Date"**, and the card no longer says "Running" over "No backup yet": what runs is named, by its app until the box gives its figures.
+
 ## [0.5.239] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.250` (was `v0.4.249`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
