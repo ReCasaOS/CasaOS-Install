@@ -13,6 +13,9 @@
 #      settings, the release marker and the account have to be as they were;
 #   3. with rclone.service made unable to start, the update has to fail at
 #      the services' check, after its wait, and the box has to be as it was;
+#   3b. the update is killed outright after its copy onto /, as a power cut
+#      would stop it; the start that follows (played by hand: services down,
+#      casaos-update-undo.service, services up) has to put the release back;
 #   4. with rclone.service made slow to start (its first two starts fail,
 #      systemd starts it again 15 seconds later), the same update has to
 #      wait for it and succeed.
@@ -230,6 +233,59 @@ sudo test ! -e /var/lib/casaos/update/undo || fail "the copy is still there"
 steady
 back_up "after the update that failed at the services' check"
 pass "a service that never starts fails the check after ${took} s of waiting, and ${OLD} is back"
+
+###############################################################################
+# 3b. An update cut short: the next start puts the release back               #
+###############################################################################
+
+# rclone.service hangs in its start, so the update sits after its copy onto /;
+# it is then killed outright, as a power cut would stop it: no onExit runs.
+flaky "ExecStartPre=/bin/sleep 600" "Restart=no"
+CUT="undo-proof-cut-$$"
+sudo systemd-run --quiet --unit="${CUT}" --property=StandardOutput="file:${WORK}/update-cut.log" \
+    --property=StandardError=inherit /bin/bash "${WORK}/candidate.sh" --no-telemetry
+for _ in $(seq 150); do
+    if sudo test -f /var/lib/casaos/update/undo/running && [[ "$(cat /var/lib/casaos/fork-release)" == "${NEW}" ]]; then
+        break
+    fi
+    sleep 2
+done
+[[ "$(cat /var/lib/casaos/fork-release)" == "${NEW}" ]] || { tail -n 40 "${WORK}/update-cut.log"; fail "the update never got to its copy onto /"; }
+sleep 3
+sudo systemctl kill --signal=SIGKILL "${CUT}.service"
+for _ in $(seq 30); do
+    systemctl is-active --quiet "${CUT}.service" || break
+    sleep 1
+done
+tail -n 15 "${WORK}/update-cut.log"
+grep -q "Putting back" "${WORK}/update-cut.log" && fail "the update was not cut short: onExit ran"
+sudo test -f /var/lib/casaos/update/undo/running || fail "an update cut short leaves no mark for the next start"
+[[ "$(systemctl is-enabled casaos-update-undo.service 2>/dev/null)" == enabled ]] || fail "casaos-update-undo.service is not enabled"
+before_units="$(systemctl show -p Before --value casaos-update-undo.service)"
+for unit in "${SERVICES[@]}"; do
+    [[ " ${before_units} " == *" ${unit}.service "* ]] || fail "casaos-update-undo.service does not run before ${unit}: ${before_units}"
+done
+
+# The next start, as systemd runs it: the services are down, the unit runs
+# first, then they start. A real reboot is not done here.
+sudo rm -f "${DROPIN}" "${COUNT}"
+sudo systemctl daemon-reload
+for unit in "${SERVICES[@]}"; do
+    sudo systemctl stop "${unit}.service" >/dev/null 2>&1 || true
+done
+sudo systemctl reset-failed "${FLAKY}" >/dev/null 2>&1 || true
+sudo systemctl start casaos-update-undo.service || fail "casaos-update-undo.service failed: $(sudo journalctl -u casaos-update-undo.service --no-pager | tail -n 20)"
+sudo tail -n 5 /var/log/casaos/upgrade.log
+sudo grep -q "An update was cut short" /var/log/casaos/upgrade.log || fail "the update log does not say what the start did"
+sudo grep -q "Not all of it could be put back" /var/log/casaos/upgrade.log && fail "part of the release could not be put back at start"
+state >"${WORK}/after-cut"
+diff "${WORK}/before" "${WORK}/after-cut" || fail "the box is not as it was before the update cut short"
+sudo test ! -e /var/lib/casaos/update/undo || fail "the copy is still there after the start put it back"
+for unit in "${SERVICES[@]}"; do
+    sudo systemctl start "${unit}.service"
+done
+back_up "after the start that followed an update cut short"
+pass "an update cut short is undone by the next start: ${OLD} runs again, and its account signs in"
 
 ###############################################################################
 # 4. The update, with a service that is slow to start                         #

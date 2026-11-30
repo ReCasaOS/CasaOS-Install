@@ -9,6 +9,10 @@ All notable changes to the CasaOS fork installer are documented here.
 - **A failed update whose copy could not be put back keeps the new release's tag.** The new programs keep running, so the box no longer says it runs the old release, and the same update is not offered again for nothing.
 - **A copy kept aside by an earlier failed update is removed once an update goes through**, instead of staying in `/var/lib/casaos/update/undo.kept` for ever.
 
+### Added
+
+- **An update cut short by a power cut is undone at the next start.** While an update runs, a mark beside its copy of the installed release says so; at the next start, `casaos-update-undo.service` puts that release back before the CasaOS services start, then the update is offered again. The way back is tried once. The uninstaller removes the service.
+
 ## [0.5.229] - 2026-11-30
 
 Components: CasaOS-LocalStorage `v0.4.72` (was `v0.4.71`), CasaOS-UI `v0.4.243` (was `v0.4.242`). Unchanged: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
