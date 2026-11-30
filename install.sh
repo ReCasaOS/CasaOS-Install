@@ -243,6 +243,8 @@ CASA_UNDO_ROOT=""
 UNDO_SAVED=0
 # 1 when Undo_Update had a copy and put nothing of it back: the new programs stay
 UNDO_NOTHING_BACK=0
+# 1 in the script that puts the copy back at start (Write_Undo_At_Boot)
+UNDO_AT_BOOT=0
 # seconds the services have to be running, and to stay so (Check_Service_status)
 SERVICE_WAIT=60
 SERVICE_SETTLE=5
@@ -262,8 +264,6 @@ onCtrlC() {
 # the files this release writes over, the settings and the databases, in
 # archives under CASA_UNDO_DIR. Called with the services stopped, so that no
 # database is copied while it is written. A first install has nothing to keep.
-# shortcut: a copy left by an update that lost power is dropped here, not put
-# back; reading it at the next start is what a power cut would need.
 Save_For_Undo() {
     # $1: the sysroot of the new release
     # A copy an earlier run left is of another release: it is never put back by
@@ -319,15 +319,98 @@ Write_Undo_Copy() {
         # what a way back that did not finish left there is no part of the folder
         ${sudo_cmd} tar -C "${root}${dir}/" --exclude=./.undo-restore -cpf "${CASA_UNDO_DIR}/${dir##*/}.tar" . || return 1
     done
+    Write_Undo_At_Boot || return 1
+    # The copy is on the disk before its marks: after a power cut, a mark over
+    # a copy that was still in memory would put back empty archives.
+    ${sudo_cmd} sync || return 1
     # the mark of a whole copy: Undo_Update puts nothing back without it
     ${sudo_cmd} touch "${CASA_UNDO_DIR}/complete" || return 1
+    # an update under way: only a power cut, or a kill, leaves it behind
+    ${sudo_cmd} touch "${CASA_UNDO_DIR}/running" || return 1
+    ${sudo_cmd} sync
+}
+
+# What puts the copy back when the update died before onExit could: a script
+# kept in the copy, with Undo_Update and what it reads, so that nothing of a
+# release half copied onto / runs it. A unit runs it at the next start, before
+# the services, when the power went; the unit of a detached update runs it
+# with --now when the update was killed and the box kept running. Without the
+# mark it does nothing. The start's unit stays; casaos-uninstall removes it.
+Write_Undo_At_Boot() {
+    local unit="${CASA_UNDO_ROOT}/etc/systemd/system/casaos-update-undo.service" service before="" tagged=0
+    # a box that came from upstream CasaOS has no fork-release to put back
+    [[ ! -f "${CASA_STATE_DIR}/fork-release" ]] || tagged=1
+    {
+        echo "#!/bin/bash"
+        echo "# Written by the CasaOS installer: puts back the release an update cut short was replacing."
+        echo 'sudo_cmd=""'
+        declare -p CASA_UNDO_ROOT CASA_UNDO_DIR CASA_STATE_DIR CASA_SERVICES UNDO_FOLDERS CASAOS_UPDATE_LOG
+        echo "UNDO_TAGGED=${tagged}"
+        echo "UNDO_NOTHING_BACK=0"
+        declare -f Undo_Update
+        cat <<'EOF'
+[[ -f "${CASA_UNDO_DIR}/running" ]] || exit 0
+# at start the services wait for this one, and a stop would cancel their start
+UNDO_AT_BOOT=1
+[[ "${1:-}" != --now ]] || UNDO_AT_BOOT=0
+mkdir -p "$(dirname "${CASAOS_UPDATE_LOG}")"
+{
+    if ((UNDO_AT_BOOT)); then
+        echo "$(date '+%F %T') An update was cut short (a power cut?): putting back the release it was replacing."
+    else
+        echo "$(date '+%F %T') The update was killed: putting back the release it was replacing."
+    fi
+    if Undo_Update; then
+        ((UNDO_TAGGED)) || rm -f "${CASA_STATE_DIR}/fork-release"
+    elif ((UNDO_NOTHING_BACK)); then
+        echo "Nothing could be put back: the release that was being installed stays."
+    else
+        echo "Not all of it could be put back."
+    fi
+    if ((!UNDO_AT_BOOT)); then
+        for service in "${CASA_SERVICES[@]}"; do
+            systemctl start "${service}" || true
+        done
+    fi
+} >>"${CASAOS_UPDATE_LOG}" 2>&1
+sync
+# once only: a copy that could not be put back is not tried at every start
+rm -f "${CASA_UNDO_DIR}/running"
+EOF
+    } | ${sudo_cmd} tee "${CASA_UNDO_DIR}/undo-at-boot.sh" >/dev/null || return 1
+    for service in "${CASA_SERVICES[@]}"; do
+        before+=" ${service}"
+    done
+    ${sudo_cmd} mkdir -p "${unit%/*}" || return 1
+    ${sudo_cmd} tee "${unit}" >/dev/null <<EOF || return 1
+[Unit]
+Description=Put back the CasaOS release an update cut short was replacing
+ConditionPathExists=${CASA_UNDO_DIR}/running
+# its -init runs the new local storage on the settings and the databases, and mounts the merges
+After=casaos-local-storage-first.service
+RequiresMountsFor=${CASA_UNDO_ROOT}/etc/casaos ${CASA_UNDO_ROOT}/var/lib/casaos/db
+Before=${before# }
+
+[Service]
+Type=oneshot
+# a database is copied back whole, but a dead disk must not hold the start for ever
+TimeoutStartSec=1h
+ExecStart=/bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1
+    ${sudo_cmd} systemctl enable casaos-update-undo.service >/dev/null 2>&1 ||
+        Show 3 "casaos-update-undo.service could not be enabled: a power cut during this update would not be undone at the next start."
 }
 
 # Puts back what Save_For_Undo kept, when an update failed after it. Every
-# service is stopped first (some may run the new release), then the files, the
-# settings and the databases return as they were. What the new release left
-# beside them goes too: a journal next to a database it was not written for
-# would be read as that database's.
+# service is stopped first (some may run the new release; at start none runs
+# yet), then the files, the settings and the databases return as they were.
+# What the new release left beside them goes too: a journal next to a database
+# it was not written for would be read as that database's. It runs alone in
+# undo-at-boot.sh too: it calls no other function of this file.
 Undo_Update() {
     local root="${CASA_UNDO_ROOT}/" service dir archive fresh file name kept failed=0
     # through sudo: the copy is root's alone
@@ -352,10 +435,13 @@ Undo_Update() {
         fi
     done
     # only now, so that a release that is not put back keeps every one of its
-    # services running, the ones it added too (onExit starts only the others)
-    for service in "${CASA_SERVICES[@]}"; do
-        ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
-    done
+    # services running, the ones it added too (onExit starts only the others).
+    # At start none runs yet, and a stop would cancel the start they wait for.
+    if ((!UNDO_AT_BOOT)); then
+        for service in "${CASA_SERVICES[@]}"; do
+            ${sudo_cmd} systemctl stop "${service}" >/dev/null 2>&1 || true
+        done
+    fi
     # From here one part that cannot be put back does not keep the others from
     # it. What files/ holds is copied, not files/ itself, whose mode is not the
     # one of /; -f as the installer has it, for a program that is running.
@@ -393,6 +479,8 @@ Undo_Update() {
         fi
     done
     ${sudo_cmd} systemctl daemon-reload >/dev/null 2>&1 || true
+    # what was put back is on the disk before the copy goes
+    ${sudo_cmd} sync
     # the copy stays when something of it could not be put back
     if ((failed)); then
         echo "The copy stays in ${CASA_UNDO_DIR}."
@@ -418,6 +506,8 @@ onExit() {
     # before any service restarts: they restart on what was there before the update
     if ((INSTALL_COMPLETED == 0 && UNDO_SAVED)); then
         Undo_Update || true
+        # done here: nothing is left for the next start
+        ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
     fi
 
     # The copy onto / wrote this release's tag into fork-release, but the run
@@ -544,6 +634,7 @@ Detach_From_CasaOS_Service() {
         --unit="${update_unit}" \
         --property=Type=exec \
         --setenv=CASAOS_INSTALLER_DETACHED=1 \
+        --property="ExecStopPost=-/bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh --now" \
         "${opt_out_env[@]}" \
         /bin/bash -c "${detached_command}"; then
         Show 1 "Failed to detach the in-app update from casaos.service"
@@ -2401,6 +2492,7 @@ DownloadAndInstallCasaOS
 
 # Step 9: Check Service Status
 Check_Service_status
+${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed
 ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
