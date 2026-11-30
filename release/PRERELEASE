@@ -1,0 +1,4 @@
+v0.5.230 is held back as a pre-release: hard disk sleep (CasaOS#213) waits for a test on real spinning disks.
+It is tagged on branch release/v0.5.230, not merged into main.
+Promote it with: gh release edit v0.5.230 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
+then merge the pins into main without this file.

@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.230] - 2026-11-30 (pre-release)
+
+Components: CasaOS-LocalStorage `v0.4.73` (was `v0.4.72`), CasaOS-UI `v0.4.244` (was `v0.4.243`). Unchanged: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+Held back as a pre-release until hard disk sleep has been tried on real spinning disks.
+
+### Added
+
+- **Hard disk sleep**, off by default: a hard disk whose partitions were not read or written for its time (15 to 180 minutes, for all disks or per disk, or never) is put to sleep with `hdparm -y`. SSDs, NVMe and removable devices are left out, disks are known by their `/dev/disk/by-id` name, and nothing sleeps while SnapRAID works. A card under the drives of the Storage manager shows each disk's state. ([ReCasaOS/CasaOS#213](https://github.com/ReCasaOS/CasaOS/issues/213), [ReCasaOS/CasaOS-LocalStorage#42](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/42), [ReCasaOS/CasaOS-UI#265](https://github.com/ReCasaOS/CasaOS-UI/pull/265))
+
+### Changed
+
+- The SMART answer of a sleeping disk is kept 10 minutes instead of a day.
+- The virtual machine windows as cards. ([ReCasaOS/CasaOS-UI#264](https://github.com/ReCasaOS/CasaOS-UI/pull/264))
+
 ## [0.5.229] - 2026-11-30
 
 Components: CasaOS-LocalStorage `v0.4.72` (was `v0.4.71`), CasaOS-UI `v0.4.243` (was `v0.4.242`). Unchanged: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
