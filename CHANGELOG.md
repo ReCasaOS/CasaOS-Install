@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.229] - 2026-11-30
+
+Components: CasaOS-LocalStorage `v0.4.72` (was `v0.4.71`), CasaOS-UI `v0.4.243` (was `v0.4.242`). Unchanged: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **New partitions start at 1 MiB, aligned for the drive**, instead of sector 34, which was misaligned on drives with 4K physical sectors and on SSDs. Partitions that already exist are not touched. ([ReCasaOS/CasaOS#211](https://github.com/ReCasaOS/CasaOS/issues/211), [ReCasaOS/CasaOS-LocalStorage#40](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/40))
+- **SnapRAID: a sync can go past SnapRAID's refusal of a disk that lost all its files.** "Sync anyway" met that refusal again and again; the panel now offers "Sync the emptied disk…", which asks for the disk to be typed again and runs `--force-empty` once. The nightly sync never does. ([ReCasaOS/CasaOS#212](https://github.com/ReCasaOS/CasaOS/issues/212), [ReCasaOS/CasaOS-LocalStorage#41](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/41), [ReCasaOS/CasaOS-UI#263](https://github.com/ReCasaOS/CasaOS-UI/pull/263))
+- **Backup sign-in:** the hint names the address the provider really sends back to. ([ReCasaOS/CasaOS-UI#262](https://github.com/ReCasaOS/CasaOS-UI/pull/262))
+
+### Changed
+
+- **More windows as cards:** the settings windows (accounts, updates, system, modules), the apps windows (store, settings, containers, git, small dialogs) and the storage dialogs (RAID, SnapRAID, merge, learn more). ([ReCasaOS/CasaOS-UI#259](https://github.com/ReCasaOS/CasaOS-UI/pull/259), [#260](https://github.com/ReCasaOS/CasaOS-UI/pull/260), [#261](https://github.com/ReCasaOS/CasaOS-UI/pull/261))
+
 ## [0.5.228] - 2026-11-29
 
 Components: unchanged from v0.5.227: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`. Only the installer changes.
