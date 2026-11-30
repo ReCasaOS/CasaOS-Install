@@ -77,6 +77,7 @@ PREVIOUS_FORK_RELEASE=""
 FORK_RELEASE_REPLACED=0
 POLICY_RC_D_ADDED=""
 UNDO_SAVED=0
+UNDO_NOTHING_BACK=0
 UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 systemctl() { echo "systemctl \$*" >>"$1/calls"; }
 Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
@@ -310,6 +311,8 @@ is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a copy that c
 grep -q "nothing is put back" "${BOX}/out" || fail "nothing says the release was not put back: $(cat "${BOX}/out")"
 is "${BOX}/root/usr/bin/casaos" "new core" "after a copy whose archives could not be put back"
 is "${BOX}/root/var/lib/casaos/casaOS.db" "migrated core db" "after a copy whose archives could not be put back"
+# the tag follows the programs that run: the new ones
+is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.2" "after a copy whose archives could not be put back"
 # the release that stays keeps all its services: onExit starts again only the ones that ran before
 if grep -q "^systemctl stop" "${BOX}/calls" 2>/dev/null; then
     fail "services were stopped though nothing was put back: $(cat "${BOX}/calls")"
@@ -567,8 +570,8 @@ pass "a service that stops right after it started fails the check"
 ###############################################################################
 
 grep -q '^INSTALL_COMPLETED=1$' "${INSTALL_SH}" || fail "install.sh no longer marks the install as complete"
-sed -n '/^INSTALL_COMPLETED=1$/,/^Install_Modules$/p' "${INSTALL_SH}" | grep -q 'rm -rf "${CASA_UNDO_DIR}"' ||
-    fail "an update that succeeded keeps its copy"
-pass "an update that succeeds drops the copy"
+sed -n '/^INSTALL_COMPLETED=1$/,/^Install_Modules$/p' "${INSTALL_SH}" | grep -q 'rm -rf "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"' ||
+    fail "an update that succeeded keeps its copy, or the one kept aside"
+pass "an update that succeeds drops the copy, and the one kept aside"
 
 echo "all good"
