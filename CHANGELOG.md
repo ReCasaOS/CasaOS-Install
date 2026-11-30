@@ -12,6 +12,10 @@ Components: CasaOS-AppManagement `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.25
 - **A second "Run now" no longer hides the first** in the Running tab while that one still runs ([ReCasaOS/CasaOS-AppManagement#107](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/107)).
 - A backup that waits for its app to be free no longer says "folder 0 of 0"; closing the backup window, or leaving the dashboard, no longer leaves a timer asking the box what runs ([ReCasaOS/CasaOS-UI#280](https://github.com/ReCasaOS/CasaOS-UI/pull/280)).
 
+### Proof
+
+The release run 46531591139 passed on its first attempt: the sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. v0.5.240 was not published on its own: this release is the first to bring its Backups card to boxes, as CasaOS-UI `v0.4.252` holds `v0.4.251`. The legs install, back up and rebuild along the path that succeeds; none follows a restic backup to its last second, starts two "Run now" chains at once or closes a window while it waits. Each fix rests on a test of its pull request that failed before the fix and passes after it. Not seen with a real restic run nor on a real box.
+
 ## [0.5.240] - 2026-11-30
 
 Components: CasaOS-UI `v0.4.251` (was `v0.4.250`). Unchanged: CasaOS `v0.4.137`, CasaOS-AppManagement `v0.4.141`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
