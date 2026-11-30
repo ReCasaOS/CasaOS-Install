@@ -15,6 +15,10 @@ Components: CasaOS-UI `v0.4.247` (was `v0.4.246`). Unchanged: CasaOS `v0.4.135`,
 
 - **The cards of an app's settings and of its Repository tab take the width of the window**, instead of a narrow column in the middle of it.
 
+### Proof
+
+The release run 46473203205 passed on its first attempt: the sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. Those legs install and update along the path that succeeds; none opens the settings of an app. The three changes rest on the tests of the pull request and on a mock dashboard in a browser, at 1900×1060, 1280×720 and 375 px wide: one area scrolls, and picking another network then taking the first one back leaves the compose file as it was. The empty Network field and the window that scrolled were seen on a real box; the corrected version has not been seen on one yet.
+
 ## [0.5.233] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.137` (was `v0.4.136`). Unchanged: CasaOS `v0.4.135`, CasaOS-UI `v0.4.246`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
