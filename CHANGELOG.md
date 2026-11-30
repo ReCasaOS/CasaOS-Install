@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.241] - 2026-11-30
+
+Components: CasaOS-AppManagement `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.252` (was `v0.4.251`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
+
+### Fixed
+
+- **A restic backup no longer goes back to "Taking stock" in its last seconds.** restic stops giving the time left once it reaches 0, and the totals and the percent were lost with it; they now stay until the backup ends ([ReCasaOS/CasaOS-AppManagement#107](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/107)).
+- **A second "Run now" no longer hides the first** in the Running tab while that one still runs ([ReCasaOS/CasaOS-AppManagement#107](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/107)).
+- A backup that waits for its app to be free no longer says "folder 0 of 0"; closing the backup window, or leaving the dashboard, no longer leaves a timer asking the box what runs ([ReCasaOS/CasaOS-UI#280](https://github.com/ReCasaOS/CasaOS-UI/pull/280)).
+
 ## [0.5.240] - 2026-11-30
 
 Components: CasaOS-UI `v0.4.251` (was `v0.4.250`). Unchanged: CasaOS `v0.4.137`, CasaOS-AppManagement `v0.4.141`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
