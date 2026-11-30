@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.242] - 2026-12-01 (pre-release)
+
+Components: CasaOS `v0.4.138` (was `v0.4.137`), CasaOS-UI `v0.4.253` (was `v0.4.252`). The others as in v0.5.241.
+
+Held back as a pre-release until the power savings have been tried on real hardware.
+
+### Added
+
+- **Power saving**, in Settings, for the owner: parts of the machine the kernel leaves always on can be allowed to sleep when idle, one switch each, nothing on by default. The USB controller, SATA ports nothing is plugged into, a few chipset parts (audio, SMBus, shared SRAM, LPC, SPI), the NMI watchdog, the writeback interval, and the processor's energy/performance preference where the machine has one. Each is written again at every start and put back as it was when turned off; "Put everything back" undoes all of them. Network cards, disk controllers and USB devices themselves are never touched. If the box stops within two minutes of a setting being tried, the next start turns nothing on again and says so. ([ReCasaOS/CasaOS#221](https://github.com/ReCasaOS/CasaOS/issues/221), [ReCasaOS/CasaOS#222](https://github.com/ReCasaOS/CasaOS/pull/222), [ReCasaOS/CasaOS-UI#281](https://github.com/ReCasaOS/CasaOS-UI/pull/281))
+
 ## [0.5.241] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.252` (was `v0.4.251`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
