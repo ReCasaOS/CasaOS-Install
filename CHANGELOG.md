@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.232] - 2026-11-30
+
+Components: CasaOS `v0.4.135` (was `v0.4.134`), CasaOS-UI `v0.4.246` (was `v0.4.245`). Unchanged: CasaOS-AppManagement `v0.4.136`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+CasaOS-UI `v0.4.246` is the main branch again, with the fix of `v0.4.245` in it. It also carries the hard disk sleep screen of `v0.4.244`, which stays out of sight in this release: the screen shows only with a CasaOS-LocalStorage that has hard disk sleep, still under test in the pre-release v0.5.230.
+
+### Fixed
+
+- **Connecting Google Drive, Dropbox or OneDrive from Files works.** It used the sign-in apps of the original CasaOS, which are not in the open source, so Google answered "OAuth client was not found". It now signs in as the backup destinations do (rclone authorize), and the box adds and mounts the drive. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS#214](https://github.com/ReCasaOS/CasaOS/pull/214), [ReCasaOS/CasaOS-UI#269](https://github.com/ReCasaOS/CasaOS-UI/pull/269))
+
+### Changed
+
+- **The settings of an app and its Repository tab are one column of cards that fold**, instead of two columns. Each card says in one line what it holds, with counts and never the content of a field; the essential cards start open, the others folded. A card that holds a refused field turns red and says how many; Save opens it and goes to it, on the tab of another service too. In the Repository tab, the log of a build opens when a build starts or fails, and the Access card turns red after a refused test. ([ReCasaOS/CasaOS-UI#270](https://github.com/ReCasaOS/CasaOS-UI/pull/270))
+- **More windows and pages as cards:** the virtual machines (the page, the detail of a machine, the creation, the small dialogs), Files (the small dialogs, network storage, sharing a folder), Statistics, Logs, the sign-in and welcome pages, and two Fleet windows. ([ReCasaOS/CasaOS-UI#264](https://github.com/ReCasaOS/CasaOS-UI/pull/264), [#266](https://github.com/ReCasaOS/CasaOS-UI/pull/266), [#268](https://github.com/ReCasaOS/CasaOS-UI/pull/268))
+
 ## [0.5.231] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.136` (was `v0.4.135`), CasaOS-UI `v0.4.245` (was `v0.4.243`). Unchanged: CasaOS `v0.4.134`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
