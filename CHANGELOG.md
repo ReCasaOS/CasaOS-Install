@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.238] - 2026-11-30
+
+Components: CasaOS-AppManagement `v0.4.140` (was `v0.4.139`), CasaOS-UI `v0.4.249` (was `v0.4.248`), rclone `v1.76.0` (was `v1.75.1`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, restic `v0.19.1`.
+
+### Added
+
+- **A backup destination can be changed in place**: "Change…" in its menu opens it with its name and type locked. A blank option keeps what it holds, and the folder, the encryption and its password are not touched. A Google Drive destination can so be given an app of one's own and signed in to again, its schedules and history kept. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS-AppManagement#105](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/105), [ReCasaOS/CasaOS-UI#277](https://github.com/ReCasaOS/CasaOS-UI/pull/277))
+
+### Changed
+
+- **rclone 1.76.0**. It closes a hole in rclone's remote control when it runs without authentication, as the box's daemon does on its socket (GHSA-f8p4-8g4j-q3m2), and is the version OneDrive for Business and SharePoint need before April 1, 2027.
+
 ## [0.5.237] - 2026-11-30
 
 Components: CasaOS `v0.4.137` (was `v0.4.136`), CasaOS-AppManagement `v0.4.139` (was `v0.4.138`), CasaOS-LocalStorage `v0.4.73` (was `v0.4.72`), CasaOS-UI `v0.4.248` (was `v0.4.247`). Unchanged: CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
