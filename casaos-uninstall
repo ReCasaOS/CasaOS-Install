@@ -44,6 +44,7 @@ readonly CASA_SERVICES=(
     "casaos-wsdd.service"
     "casaos-local-storage-first.service"
     "devmon@devmon.service"
+    "casaos-update-undo.service"
 )
 
 readonly CASA_PATH=/casaOS
@@ -392,6 +393,9 @@ Uninstall_Casaos() {
     if [[ -f ${CASA_ADDON2} ]]; then
         ${sudo_cmd} rm -rf ${CASA_ADDON2}
     fi
+
+    # written by an update, outside the release's files: the way back at start
+    ${sudo_cmd} rm -f /etc/systemd/system/casaos-update-undo.service
 
     if [[ -f ${CASA_BIN} ]]; then
         ${sudo_cmd} rm -rf ${CASA_BIN} || Show 1 "Failed to delete CasaOS exec file."
