@@ -34,6 +34,10 @@ Components: CasaOS-AppManagement `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.25
 - **SMB as a backup destination**: a NAS or a Windows computer on the network, with its host, user, password and domain, and its share (and a folder under it) as the place the backups go. A destination without a share is refused, since the top of a server only lists its shares. Its account is told by host, user and port, so a folder sync cannot take the backups of another destination on the same NAS, and a Check on a folder not made yet says the first backup makes it. As a destination, it is also the other side of a folder sync. ([ReCasaOS/CasaOS#153](https://github.com/ReCasaOS/CasaOS/issues/153), [ReCasaOS/CasaOS-AppManagement#106](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/106), [ReCasaOS/CasaOS-UI#278](https://github.com/ReCasaOS/CasaOS-UI/pull/278))
 
 
+### Proof
+
+The release run 46524922562 passed on its second attempt: one install-check leg (amd64, Docker current) stopped because the download of restic failed on the runner, so restic was not installed and its check found no `restic` command; that leg alone was run again and passed. The sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. SMB itself: AppManagement client tests, and rclone v1.76.0 against a real Samba server through the remotes the box makes (a raw `smb` remote and an alias at the share's folder): a file written and listed back, Check giving the share's space, a folder not made yet told, a write without a share refused, a wrong password refused at Check. Not tried: a restic repository on SMB, a folder sync to SMB end to end, a Windows or Synology server.
+
 ## [0.5.238] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.140` (was `v0.4.139`), CasaOS-UI `v0.4.249` (was `v0.4.248`), rclone `v1.76.0` (was `v1.75.1`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, restic `v0.19.1`.
