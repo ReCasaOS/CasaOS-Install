@@ -14,6 +14,10 @@ Components: CasaOS `v0.4.136` (was `v0.4.135`). Unchanged: CasaOS-UI `v0.4.247`,
 
 - The cookie Files sets for a transfer between devices is read by the server alone: it is no longer handed to the scripts of the page, and it is marked for https when the box is reached over https ([ReCasaOS/CasaOS#215](https://github.com/ReCasaOS/CasaOS/pull/215)).
 
+### Proof
+
+The release run 46494841126 passed on its first attempt: the sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. Those legs install and update along the path that succeeds; none connects a cloud drive or opens a transfer between devices. The listing kept 72 hours rests on the test of its pull request and on a real `rclone rcd` 1.75.1 mounting a local remote; it has not been measured on a real Google Drive. The cookie rests on a reading of the code, which the code scanning of the repository then confirmed. Neither has been seen on a real box.
+
 ## [0.5.235] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.138` (was `v0.4.137`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS `v0.4.135`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
