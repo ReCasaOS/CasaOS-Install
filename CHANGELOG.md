@@ -2,7 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [Unreleased]
+## [0.5.231] - 2026-11-30
+
+Components: CasaOS-AppManagement `v0.4.136` (was `v0.4.135`), CasaOS-UI `v0.4.245` (was `v0.4.243`). Unchanged: CasaOS `v0.4.134`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+CasaOS-UI `v0.4.245` is `v0.4.243` plus the one fix below, on a branch of its own: `v0.4.244`, which carries the hard disk sleep screen still under test in the pre-release v0.5.230, is not in this release.
+
+### Fixed
+
+- **An app no longer keeps an "update" badge that its Update button answers "is up to date" to.** Saving the settings of an app pulls its images as an update does, but left the update marked as still offered; the answer is now settled after a save, and an update the app store offers stays offered. The card reads the badges again once the Update button was answered, and shows no "update" chip when no update is offered. ([ReCasaOS/CasaOS-AppManagement#100](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/100), [ReCasaOS/CasaOS-UI#267](https://github.com/ReCasaOS/CasaOS-UI/pull/267))
 
 ### Changed
 
