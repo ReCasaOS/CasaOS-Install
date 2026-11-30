@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.236] - 2026-11-30
+
+Components: CasaOS `v0.4.136` (was `v0.4.135`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS-AppManagement `v0.4.138`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A cloud drive connected from Files no longer asks the provider for a folder's listing every five minutes.** The listing is kept 72 hours; Google Drive, Dropbox and OneDrive tell of a change made elsewhere, which still shows within about a minute. A drive mounted before this takes it at its next mount: the next start of the box, or connecting it again ([ReCasaOS/CasaOS#219](https://github.com/ReCasaOS/CasaOS/pull/219), for [ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176)).
+
+### Security
+
+- The cookie Files sets for a transfer between devices is read by the server alone: it is no longer handed to the scripts of the page, and it is marked for https when the box is reached over https ([ReCasaOS/CasaOS#215](https://github.com/ReCasaOS/CasaOS/pull/215)).
+
 ## [0.5.235] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.138` (was `v0.4.137`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS `v0.4.135`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
