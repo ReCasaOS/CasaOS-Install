@@ -2,6 +2,23 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.237] - 2026-11-30
+
+Components: CasaOS `v0.4.137` (was `v0.4.136`), CasaOS-AppManagement `v0.4.139` (was `v0.4.138`), CasaOS-LocalStorage `v0.4.73` (was `v0.4.72`), CasaOS-UI `v0.4.248` (was `v0.4.247`). Unchanged: CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Added
+
+- **Hard disk sleep**, off by default. A hard disk whose partitions were not read or written for its time (15 to 180 minutes, for all disks or per disk, or never) is put to sleep with `hdparm -y`. SSDs, NVMe and removable devices are left out, disks are known by their `/dev/disk/by-id` name, and nothing sleeps while SnapRAID works. A card under the drives of the Storage manager shows each disk's state, read again every 30 seconds while it is open. Tested by icemanemp on two WD Red Plus disks (data and SnapRAID parity) in the pre-release v0.5.230. ([ReCasaOS/CasaOS#213](https://github.com/ReCasaOS/CasaOS/issues/213), [ReCasaOS/CasaOS-LocalStorage#42](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/42), [ReCasaOS/CasaOS-UI#265](https://github.com/ReCasaOS/CasaOS-UI/pull/265), [#276](https://github.com/ReCasaOS/CasaOS-UI/pull/276))
+- **A Google app of one's own for Google Drive**, in Files and for backup destinations: a client ID and secret, used by the sign-in and saved with the drive. rclone's shared Google app is slowed down by Google and is being retired. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS-AppManagement#104](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/104), [ReCasaOS/CasaOS#220](https://github.com/ReCasaOS/CasaOS/pull/220), [ReCasaOS/CasaOS-UI#275](https://github.com/ReCasaOS/CasaOS-UI/pull/275))
+
+### Fixed
+
+- **The warning of a container's Files tab reads in the dark theme**, and **the rows of the Account panel no longer look selected** under the pointer. ([ReCasaOS/CasaOS#217](https://github.com/ReCasaOS/CasaOS/issues/217), [ReCasaOS/CasaOS#218](https://github.com/ReCasaOS/CasaOS/issues/218), [ReCasaOS/CasaOS-UI#274](https://github.com/ReCasaOS/CasaOS-UI/pull/274))
+
+### Changed
+
+- **Portuguese (Brazil)**: the strings added since the last translation, and six corrected, by kendikaku. ([ReCasaOS/CasaOS-UI#272](https://github.com/ReCasaOS/CasaOS-UI/pull/272))
+
 ## [0.5.236] - 2026-11-30
 
 Components: CasaOS `v0.4.136` (was `v0.4.135`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS-AppManagement `v0.4.138`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
