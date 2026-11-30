@@ -274,16 +274,20 @@ for unit in "${SERVICES[@]}"; do
     sudo systemctl stop "${unit}.service" >/dev/null 2>&1 || true
 done
 sudo systemctl reset-failed "${FLAKY}" >/dev/null 2>&1 || true
-sudo systemctl start casaos-update-undo.service || fail "casaos-update-undo.service failed: $(sudo journalctl -u casaos-update-undo.service --no-pager | tail -n 20)"
+# one transaction, as at start: systemd orders the services after the unit
+sudo systemctl start casaos-update-undo.service "${SERVICES[@]/%/.service}" ||
+    fail "the start after the cut failed: $(sudo journalctl -u casaos-update-undo.service --no-pager | tail -n 20)"
+undo_done="$(systemctl show -p ExecMainExitTimestampMonotonic --value casaos-update-undo.service)"
+for unit in "${SERVICES[@]}"; do
+    started="$(systemctl show -p ExecMainStartTimestampMonotonic --value "${unit}.service")"
+    ((started >= undo_done)) || fail "${unit} started before casaos-update-undo.service had put the release back"
+done
 sudo tail -n 5 /var/log/casaos/upgrade.log
 sudo grep -q "An update was cut short" /var/log/casaos/upgrade.log || fail "the update log does not say what the start did"
 sudo grep -q "Not all of it could be put back" /var/log/casaos/upgrade.log && fail "part of the release could not be put back at start"
 state >"${WORK}/after-cut"
 diff "${WORK}/before" "${WORK}/after-cut" || fail "the box is not as it was before the update cut short"
 sudo test ! -e /var/lib/casaos/update/undo || fail "the copy is still there after the start put it back"
-for unit in "${SERVICES[@]}"; do
-    sudo systemctl start "${unit}.service"
-done
 back_up "after the start that followed an update cut short"
 pass "an update cut short is undone by the next start: ${OLD} runs again, and its account signs in"
 

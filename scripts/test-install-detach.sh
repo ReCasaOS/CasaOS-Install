@@ -69,6 +69,7 @@ MODULES_REQUESTED=""
 CASAOS_INSTALL_RELEASE_TAG=v1.2.3
 CASAOS_UPDATE_LOG="${WORK}/log/upgrade.log"
 CASAOS_DETACHED_INSTALLER="${WORK}/update/install-detached.sh"
+CASA_UNDO_DIR="/var/lib/casaos/update/undo"
 ${body}
 Detach_From_CasaOS_Service
 echo "went on in place"
@@ -91,6 +92,9 @@ grep -qx -- '--setenv=CASAOS_INSTALLER_DETACHED=1' < <(for f in "${WORK}"/sdrun/
     fail "run from a file: the unit is not told it is detached"
 grep -qx -- '--setenv=RECASAOS_TELEMETRY=0' < <(for f in "${WORK}"/sdrun/[0-9]*; do cat "${f}"; echo; done) ||
     fail "run from a file: the opt-out of the statistics is lost"
+# killed outright (out of memory), the update leaves its copy: the unit puts it back at once
+grep -qx -- '--property=ExecStopPost=-/bin/bash /var/lib/casaos/update/undo/undo-at-boot.sh --now' < <(for f in "${WORK}"/sdrun/[0-9]*; do cat "${f}"; echo; done) ||
+    fail "run from a file: an update killed in its unit is not put back"
 last="$(cat "${WORK}/sdrun/$(ls "${WORK}/sdrun" | grep -c '^[0-9]*$')")"
 case "${last}" in
 *"exec /bin/bash ${copy}") ;;

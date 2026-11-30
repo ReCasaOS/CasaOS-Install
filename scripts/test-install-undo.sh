@@ -82,6 +82,7 @@ UNDO_AT_BOOT=0
 UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 CASAOS_UPDATE_LOG="$1/upgrade.log"
 systemctl() { echo "systemctl \$*" >>"$1/calls"; }
+sync() { echo "sync" >>"$1/calls"; }
 Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
 EOF
     take Save_For_Undo
@@ -94,7 +95,7 @@ EOF
 # what the new release and its services do to the box before the failure
 replace() { # <box>
     cat <<EOF
-PREVIOUS_FORK_RELEASE="\$(cat "$1/root/var/lib/casaos/fork-release")"
+PREVIOUS_FORK_RELEASE="\$(cat "$1/root/var/lib/casaos/fork-release" 2>/dev/null || true)"
 FORK_RELEASE_REPLACED=1
 cp -rf "$1/sysroot"/* "$1/root/"
 echo "port=8080" >"$1/root/etc/casaos/gateway.ini"
@@ -164,6 +165,10 @@ first_start="$(grep -n "^systemctl start" "${BOX}/calls" | head -n 1 | cut -d: -
 [[ "$(grep -c "^systemctl start" "${BOX}/calls")" == 2 ]] || fail "not every stopped service was started: $(cat "${BOX}/calls")"
 ((last_stop < first_start)) || fail "a service started before the last one stopped: $(cat "${BOX}/calls")"
 grep -q "daemon-reload" "${BOX}/calls" || fail "systemd was not told the unit files changed back"
+# what was put back is on the disk before the copy goes
+reload_line="$(grep -n "daemon-reload" "${BOX}/calls" | tail -n 1 | cut -d: -f1)"
+sync_line="$(grep -n "^sync$" "${BOX}/calls" | tail -n 1 | cut -d: -f1)"
+((${sync_line:-0} > reload_line)) || fail "the copy is dropped before what was put back is on the disk: $(cat "${BOX}/calls")"
 pass "the services stop, then restart on what was put back"
 
 [[ ! -e "${BOX}/root/var/lib/casaos/update/undo/running" ]] || fail "a failed update leaves its mark for the next start"
@@ -199,7 +204,17 @@ for service in casaos-gateway.service casaos.service; do
     grep -q "^Before=.*\b${service}\b" "${UNIT}" || fail "the service does not run before ${service}: $(cat "${UNIT}")"
 done
 grep -qx "ExecStart=/bin/bash ${UNDO}/undo-at-boot.sh" "${UNIT}" || fail "the service does not run the script: $(cat "${UNIT}")"
+# the new local storage's -init would read the settings and the databases while they are put back
+grep -qx "After=casaos-local-storage-first.service" "${UNIT}" || fail "the service runs beside casaos-local-storage-first: $(cat "${UNIT}")"
+grep -qx "RequiresMountsFor=${BOX}/root/etc/casaos ${BOX}/root/var/lib/casaos/db" "${UNIT}" || fail "the service may run before the disks of the folders: $(cat "${UNIT}")"
+grep -qx "TimeoutStartSec=1h" "${UNIT}" || fail "a way back stuck on a dead disk would hold the start for ever: $(cat "${UNIT}")"
 grep -q "^systemctl enable casaos-update-undo.service" "${BOX}/calls" || fail "the service is not enabled: $(cat "${BOX}/calls")"
+# the copy is on the disk before its marks: a power cut must never find a mark over a copy still in memory
+complete_sync="$(grep -c "^sync$" "${BOX}/calls")"
+((complete_sync >= 2)) || fail "the copy and its marks are not written to the disk: $(cat "${BOX}/calls")"
+sync_at="$(grep -n "^sync$" "${UNDO}/undo-at-boot.sh" | head -n 1 | cut -d: -f1)"
+rm_at="$(grep -n 'rm -f "${CASA_UNDO_DIR}/running"' "${UNDO}/undo-at-boot.sh" | cut -d: -f1)"
+((${sync_at:-99999} < ${rm_at:-0})) || fail "the start drops its mark before what it put back is on the disk"
 is "${BOX}/root/usr/bin/casaos" "new core" "after the power cut"
 # the next start: systemd runs the script with nothing of the installer around it
 : >"${BOX}/calls"
@@ -223,7 +238,49 @@ UNDO="${BOX}/root/var/lib/casaos/update/undo"
 env -i PATH="${PATH}" bash -c "tar() { case \" \$* \" in *\" -xpf \"*) return 2 ;; *) command tar \"\$@\" ;; esac; }; export -f tar; systemctl() { :; }; export -f systemctl; bash \"${UNDO}/undo-at-boot.sh\"" >"${BOX}/boot.out" 2>&1
 [[ ! -e "${UNDO}/running" ]] || fail "a start that could not put the copy back leaves its mark: it would try at every start"
 [[ -f "${UNDO}/complete" ]] || fail "a copy the start could not put back is gone"
+grep -q "Nothing could be put back" "${BOX}/upgrade.log" || fail "the log does not say nothing was put back: $(cat "${BOX}/upgrade.log")"
 pass "a start that cannot put the copy back tries once, and keeps the copy"
+
+# A box that came from upstream CasaOS had no fork-release: put back, it has none again
+BOX="${WORK}/cutupstream"
+cut_run "${BOX}" "rm -f \"${BOX}/root/var/lib/casaos/fork-release\""
+UNDO="${BOX}/root/var/lib/casaos/update/undo"
+is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.2" "after the power cut, on a box from upstream"
+env -i PATH="${PATH}" bash -c "systemctl() { :; }; export -f systemctl; bash \"${UNDO}/undo-at-boot.sh\"" >"${BOX}/boot.out" 2>&1
+is "${BOX}/root/usr/bin/casaos" "old core" "after the start that followed a power cut, on a box from upstream"
+[[ ! -e "${BOX}/root/var/lib/casaos/fork-release" ]] || fail "a box from upstream says it runs $(cat "${BOX}/root/var/lib/casaos/fork-release") once put back"
+pass "a box from upstream CasaOS has no release tag once put back"
+
+# The update is killed while the box keeps running (the kernel out of memory,
+# a stop that timed out): the unit it runs in puts the copy back at once
+# (ExecStopPost, see Detach_From_CasaOS_Service), stopping then starting the services.
+BOX="${WORK}/killed"
+cut_run "${BOX}"
+UNDO="${BOX}/root/var/lib/casaos/update/undo"
+: >"${BOX}/calls"
+env -i PATH="${PATH}" bash -c "systemctl() { echo \"systemctl \$*\" >>\"${BOX}/calls\"; }; export -f systemctl; bash \"${UNDO}/undo-at-boot.sh\" --now" >"${BOX}/boot.out" 2>&1 ||
+    fail "the way back after a kill failed: $(cat "${BOX}/boot.out")"
+is "${BOX}/root/usr/bin/casaos" "old core" "after a kill"
+is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after a kill"
+[[ ! -e "${UNDO}" ]] || fail "the copy is still there after a kill put it back"
+last_stop="$(grep -n "^systemctl stop" "${BOX}/calls" | tail -n 1 | cut -d: -f1)"
+first_start="$(grep -n "^systemctl start" "${BOX}/calls" | head -n 1 | cut -d: -f1)"
+[[ -n "${last_stop}" && -n "${first_start}" ]] && ((last_stop < first_start)) ||
+    fail "after a kill the services are not stopped, then started again: $(cat "${BOX}/calls")"
+[[ "$(grep -c "^systemctl start" "${BOX}/calls")" == 2 ]] || fail "not every service starts again after a kill: $(cat "${BOX}/calls")"
+pass "an update killed while the box runs is put back at once, and its services start again"
+
+# the same, after an update that ended by itself: no mark, nothing to do
+BOX="${WORK}/nomark"
+cut_run "${BOX}"
+UNDO="${BOX}/root/var/lib/casaos/update/undo"
+rm -f "${UNDO}/running"
+: >"${BOX}/calls"
+env -i PATH="${PATH}" bash -c "systemctl() { echo \"systemctl \$*\" >>\"${BOX}/calls\"; }; export -f systemctl; bash \"${UNDO}/undo-at-boot.sh\" --now" >"${BOX}/boot.out" 2>&1 ||
+    fail "the way back without a mark failed: $(cat "${BOX}/boot.out")"
+is "${BOX}/root/usr/bin/casaos" "new core" "after the way back found no mark"
+[[ ! -s "${BOX}/calls" ]] || fail "the way back without a mark touched services: $(cat "${BOX}/calls")"
+pass "without its mark, the way back does nothing"
 
 # the uninstaller takes the unit away with the others
 UNINSTALL_SH="${WORK}/casaos-uninstall"

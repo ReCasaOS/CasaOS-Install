@@ -11,7 +11,7 @@ All notable changes to the CasaOS fork installer are documented here.
 
 ### Added
 
-- **An update cut short by a power cut is undone at the next start.** While an update runs, a mark beside its copy of the installed release says so; at the next start, `casaos-update-undo.service` puts that release back before the CasaOS services start, then the update is offered again. The way back is tried once. The uninstaller removes the service.
+- **An update cut short by a power cut is undone at the next start.** While an update runs, a mark beside its copy of the installed release says so; at the next start, `casaos-update-undo.service` puts that release back before the CasaOS services start, then the update is offered again. The way back is tried once. An update from the dashboard that is killed while the box keeps running (out of memory) is put back at once, and its services start again. The uninstaller removes the service.
 
 ## [0.5.229] - 2026-11-30
 
