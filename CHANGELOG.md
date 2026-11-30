@@ -19,6 +19,10 @@ Components: CasaOS `v0.4.137` (was `v0.4.136`), CasaOS-AppManagement `v0.4.139` 
 
 - **Portuguese (Brazil)**: the strings added since the last translation, and six corrected, by kendikaku. ([ReCasaOS/CasaOS-UI#272](https://github.com/ReCasaOS/CasaOS-UI/pull/272))
 
+### Proof
+
+The release run 46502244632 passed: the sign job was approved by the owner (the release holds third-party work), all 12 install-check legs were green on the first try, and the promote job made the release Latest. Hard disk sleep was tested by icemanemp on a real box in the pre-release v0.5.230 (LocalStorage v0.4.73, the same build): two WD Red Plus disks went to standby after 15 minutes and stayed asleep for hours with the dashboard and the Drive tab open, and a disk woken by hand went back to sleep alone; the SnapRAID pause, settings after a reboot and per-disk times were not tried. The 30-second reading of the card is covered by a spec. A Google app of one's own: the sign-in hands it to a real rclone 1.75.1, whose Google address then names it; covered by unit tests in AppManagement, the core and the dashboard; not tried with a real Google app. The dark-theme warning, the account rows and the Portuguese strings: unit tests and the CSS rules read in a mock dashboard.
+
 ## [0.5.236] - 2026-11-30
 
 Components: CasaOS `v0.4.136` (was `v0.4.135`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS-AppManagement `v0.4.138`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
