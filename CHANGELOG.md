@@ -25,6 +25,10 @@ Components: CasaOS-UI `v0.4.251` (was `v0.4.250`). Unchanged: CasaOS `v0.4.137`,
 - **A failed backup is told with its own date** on that card. One line said "Last:" with the date and the figures of the last good backup, over the error of another day. The figures of the last good backup no longer count the runs that failed beside it.
 - **A first backup that runs no longer shows "Last: Invalid Date"**, and the card no longer says "Running" over "No backup yet": what runs is named, by its app until the box gives its figures.
 
+### Proof
+
+The release run 46531343349 passed on its second attempt: the first stopped in the publish job, on the download of the checksums of the tool that writes the SBOM (GitHub answered HTTP 618, as it had to the dry run for rclone's checksums half an hour before), with nothing published yet; that job alone was run again. The sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. Those legs install and update along the path that succeeds; none opens the dashboard. The card rests on the tests of the pull request and on a mock dashboard in a browser, in French, Brazilian Portuguese and English, at the desktop column and on a 375 px phone, in each of its states and for an account that cannot write. It has not been seen on a real box.
+
 ## [0.5.239] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.250` (was `v0.4.249`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
