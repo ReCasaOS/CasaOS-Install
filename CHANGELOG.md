@@ -2,6 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.235] - 2026-11-30
+
+Components: CasaOS-AppManagement `v0.4.138` (was `v0.4.137`). Unchanged: CasaOS-UI `v0.4.247`, CasaOS `v0.4.135`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **A backup that fails half way no longer stays listed as a backup.** What it had copied to the destination, under its own date and without the file that describes a finished backup, was offered by the restore window, by the rebuild of a box and counted by the retention. Now a backup of an app or of the box that fails after it has started to copy deletes what it wrote, in a restic repository or as a dated copy. Only a folder the backup made itself is deleted, and two backups of one app to one destination in the same second no longer share a folder: the second is refused ([ReCasaOS/CasaOS-AppManagement#103](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/103)).
+- A container port past 65535 in an app's settings is refused instead of being cut to a wrong number ([ReCasaOS/CasaOS-AppManagement#102](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/102)).
+
 ## [0.5.234] - 2026-11-30
 
 Components: CasaOS-UI `v0.4.247` (was `v0.4.246`). Unchanged: CasaOS `v0.4.135`, CasaOS-AppManagement `v0.4.137`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
