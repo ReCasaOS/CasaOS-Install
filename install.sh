@@ -241,6 +241,8 @@ CASA_UNDO_DIR="${CASA_STATE_DIR}/update/undo"
 CASA_UNDO_ROOT=""
 # 1 once Save_For_Undo has run: from there a failure calls Undo_Update
 UNDO_SAVED=0
+# 1 when Undo_Update had a copy and put nothing of it back: the new programs stay
+UNDO_NOTHING_BACK=0
 # seconds the services have to be running, and to stay so (Check_Service_status)
 SERVICE_WAIT=60
 SERVICE_SETTLE=5
@@ -345,6 +347,7 @@ Undo_Update() {
                 ${sudo_cmd} rm -rf "${root}${dir}/.undo-restore"
             done
             echo "${archive} could not be read out: nothing is put back. The copy stays in ${CASA_UNDO_DIR}."
+            UNDO_NOTHING_BACK=1
             return 1
         fi
     done
@@ -412,21 +415,22 @@ onExit() {
     fi
 
     set +e
+    # before any service restarts: they restart on what was there before the update
+    if ((INSTALL_COMPLETED == 0 && UNDO_SAVED)); then
+        Undo_Update || true
+    fi
+
     # The copy onto / wrote this release's tag into fork-release, but the run
     # did not get through the services' check: the previous tag goes back, or
     # none when there was none, before any service restarts. The update is
-    # still offered, and the core counts an automatic one as failed.
-    if ((INSTALL_COMPLETED == 0 && FORK_RELEASE_REPLACED)); then
+    # still offered, and the core counts an automatic one as failed. Not when
+    # the way back put nothing back: the new programs run, and the tag says so.
+    if ((INSTALL_COMPLETED == 0 && FORK_RELEASE_REPLACED && ! UNDO_NOTHING_BACK)); then
         if [[ -n "${PREVIOUS_FORK_RELEASE}" ]]; then
             printf '%s\n' "${PREVIOUS_FORK_RELEASE}" | ${sudo_cmd} tee "${CASA_STATE_DIR}/fork-release" >/dev/null
         else
             ${sudo_cmd} rm -f "${CASA_STATE_DIR}/fork-release"
         fi
-    fi
-
-    # before any service restarts: they restart on what was there before the update
-    if ((INSTALL_COMPLETED == 0 && UNDO_SAVED)); then
-        Undo_Update || true
     fi
 
     if ((INSTALL_COMPLETED == 0 && ${#STOPPED_CASA_SERVICES[@]} > 0)); then
@@ -2398,7 +2402,8 @@ DownloadAndInstallCasaOS
 # Step 9: Check Service Status
 Check_Service_status
 INSTALL_COMPLETED=1
-${sudo_cmd} rm -rf "${CASA_UNDO_DIR}"
+# a release that runs and passed its check: a copy kept aside is no longer needed
+${sudo_cmd} rm -rf "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
 
 # The dashboard's update dialog waits for this line in its log.
 if ! [[ -t 1 ]]; then
