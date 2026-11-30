@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.233] - 2026-11-30
+
+Components: CasaOS-AppManagement `v0.4.137` (was `v0.4.136`). Unchanged: CasaOS `v0.4.135`, CasaOS-UI `v0.4.246`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Security
+
+- **Two libraries CasaOS-AppManagement is built with are raised to their fixed versions:** containerd `2.3.7` ([GHSA-vwhp-8p66-mq4f](https://github.com/advisories/GHSA-vwhp-8p66-mq4f)) and OpenTelemetry `1.47.0` ([GHSA-q7gw-24fr-5p69](https://github.com/advisories/GHSA-q7gw-24fr-5p69)). Both come with Docker Compose, which AppManagement embeds; no code of AppManagement changes. ([ReCasaOS/CasaOS-AppManagement#101](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/101))
+
 ## [0.5.232] - 2026-11-30
 
 Components: CasaOS `v0.4.135` (was `v0.4.134`), CasaOS-UI `v0.4.246` (was `v0.4.245`). Unchanged: CasaOS-AppManagement `v0.4.136`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
