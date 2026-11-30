@@ -16,6 +16,10 @@ Components: CasaOS-LocalStorage `v0.4.72` (was `v0.4.71`), CasaOS-UI `v0.4.243` 
 
 - **More windows as cards:** the settings windows (accounts, updates, system, modules), the apps windows (store, settings, containers, git, small dialogs) and the storage dialogs (RAID, SnapRAID, merge, learn more). ([ReCasaOS/CasaOS-UI#259](https://github.com/ReCasaOS/CasaOS-UI/pull/259), [#260](https://github.com/ReCasaOS/CasaOS-UI/pull/260), [#261](https://github.com/ReCasaOS/CasaOS-UI/pull/261))
 
+### Proof
+
+The release run 46356836831 passed: the sign job was approved, all 12 install-check legs were green on the first try, and the promote job made the release Latest. The alignment was checked with parted 3.6 on Debian 13, on a GPT disk image: the old command starts the partition at sector 34 and fails `align-check optimal`, the new one starts it at 2048 and passes. The SnapRAID change was checked against the real snapraid on tmpfs (a disk synced, emptied, refused, then synced with `force_empty`), and by unit tests on both sides. Neither has been tried on a real drive or a real box yet.
+
 ## [0.5.228] - 2026-11-29
 
 Components: unchanged from v0.5.227: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-UI `v0.4.242`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.71`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`. Only the installer changes.
