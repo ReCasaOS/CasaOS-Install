@@ -21,6 +21,10 @@ CasaOS-UI `v0.4.245` is `v0.4.243` plus the one fix below, on a branch of its ow
 
 - **An update cut short by a power cut is undone at the next start.** While an update runs, a mark beside its copy of the installed release says so; at the next start, `casaos-update-undo.service` puts that release back before the CasaOS services start, then the update is offered again. The way back is tried once. An update from the dashboard that is killed while the box keeps running (out of memory) is put back at once, and its services start again. The uninstaller removes the service.
 
+### Proof
+
+The release run 46441752502 passed on its first attempt: the sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. Those legs install and update along the path that succeeds. The badge fix rests on the tests of the two pull requests and on a mock dashboard in a browser; the update cut short rests on `update-undo-proof` under systemd (run 46378915897). Neither has been seen on a box with apps and data yet, and no real power cut or restart has been tried.
+
 ## [0.5.229] - 2026-11-30
 
 Components: CasaOS-LocalStorage `v0.4.72` (was `v0.4.71`), CasaOS-UI `v0.4.243` (was `v0.4.242`). Unchanged: CasaOS `v0.4.134`, CasaOS-AppManagement `v0.4.135`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
