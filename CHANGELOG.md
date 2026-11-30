@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.234] - 2026-11-30
+
+Components: CasaOS-UI `v0.4.247` (was `v0.4.246`). Unchanged: CasaOS `v0.4.135`, CasaOS-AppManagement `v0.4.137`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
+
+### Fixed
+
+- **The settings window of an app no longer scrolls as a whole.** With the row of tabs of an installed app, the form was taller than the window's frame, so the window scrolled around a form that scrolls too. One area scrolls now, and the Save button stays at the foot. ([ReCasaOS/CasaOS-UI#271](https://github.com/ReCasaOS/CasaOS-UI/pull/271))
+- **The Network field of an app's settings shows the network of the service** when the box does not list it under that name (the `default` network of a compose file): it stayed empty. Picking another network keeps the first one in the list, and going back to it leaves the file as it was.
+
+### Changed
+
+- **The cards of an app's settings and of its Repository tab take the width of the window**, instead of a narrow column in the middle of it.
+
 ## [0.5.233] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.137` (was `v0.4.136`). Unchanged: CasaOS `v0.4.135`, CasaOS-UI `v0.4.246`, CasaOS-LocalStorage `v0.4.72`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.75.1`, restic `v0.19.1`.
