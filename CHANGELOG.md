@@ -14,6 +14,10 @@ Components: CasaOS-AppManagement `v0.4.145` (was `v0.4.144`), CasaOS-UI `v0.4.26
 
 - **A note on the Google Drive backup destination**: like Files' "Connect Google Drive", it recommends a Google app of your own, with a link to the guide that shows how to make one. The app rclone shares with all its users is slowed down by Google, and is being retired. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS-UI#285](https://github.com/ReCasaOS/CasaOS-UI/pull/285))
 
+### Proof
+
+The release run 46694946041 passed on its first attempt: the sign job was approved, the installer was published, the 12 install-check legs were green and the promote job made the release Latest. The legs install the bundle and use it; none measures what the dashboard costs Docker or opens the Google Drive destination. The single list rests on its unit test and on the route tests of ReCasaOS/CasaOS-AppManagement#110, run on Linux; the 10 s pace on the tests of ReCasaOS/CasaOS-UI#288. What it saves on a real box has not been measured yet.
+
 ## [0.5.246] - 2026-12-01
 
 Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.259` (was `v0.4.257`). The others as in v0.5.244.
