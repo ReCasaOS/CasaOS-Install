@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.247] - 2026-12-01
+
+Components: CasaOS-AppManagement `v0.4.145` (was `v0.4.144`), CasaOS-UI `v0.4.260` (was `v0.4.259`). The others as in v0.5.246.
+
+### Changed
+
+- **The dashboard costs Docker less while it is shown.** Each reading of the apps asked Docker, for every app, for a list of its containers and then an inspection of each one. It now lists every app's containers in a single request, and reads their health and exit code from that list. The owner's dashboard now reads the apps every 10 seconds instead of 5, like the other accounts'. It still reads them at once when the page is shown again, and when an app is installed, changed or updated. An app that stops or turns unhealthy outside ReCasaOS can take up to 10 seconds to show it. ([ReCasaOS/CasaOS#223](https://github.com/ReCasaOS/CasaOS/issues/223), [ReCasaOS/CasaOS-AppManagement#110](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/110), [ReCasaOS/CasaOS-UI#288](https://github.com/ReCasaOS/CasaOS-UI/pull/288))
+
+### Added
+
+- **A note on the Google Drive backup destination**: like Files' "Connect Google Drive", it recommends a Google app of your own, with a link to the guide that shows how to make one. The app rclone shares with all its users is slowed down by Google, and is being retired. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS-UI#285](https://github.com/ReCasaOS/CasaOS-UI/pull/285))
+
 ## [0.5.246] - 2026-12-01
 
 Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.259` (was `v0.4.257`). The others as in v0.5.244.
