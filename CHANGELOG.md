@@ -2,6 +2,33 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.246] - 2026-12-01
+
+Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.259` (was `v0.4.257`). The others as in v0.5.244.
+
+The widgets of the new dashboard, and the Power saving of the pre-release v0.5.245, which is described under that version below and comes to every box with this one. Nothing in Power saving is on until the owner turns it on; it has been tried in tests only, not yet on real hardware.
+
+### Added
+
+- **Order and hide the cards from the new dashboard**: a "Widget settings" card under the module cards and the API widgets lists them, with a handle to move each one (or the arrow keys) and a switch to hide it. The order is the one the classic dashboard saves, and its own widgets keep their places in it. ([ReCasaOS/CasaOS#225](https://github.com/ReCasaOS/CasaOS/issues/225), [ReCasaOS/CasaOS-UI#286](https://github.com/ReCasaOS/CasaOS-UI/pull/286))
+- **An API widget as a chip in the top bar** of the new dashboard: in that list, the button "Show in the top bar" takes an API widget out of the column and draws it next to the weather, with its name and its first value. Past three chips, the others are behind a "+N". The module cards stay cards. ([ReCasaOS/CasaOS-UI#287](https://github.com/ReCasaOS/CasaOS-UI/pull/287))
+
+### Fixed
+
+- A switch of the widgets settings no longer hands the dashboard the browser's own event as if it were the list of the widgets.
+
+## [0.5.245] - 2026-12-01 (pre-release)
+
+Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.258` (was `v0.4.257`). The others as in v0.5.244.
+
+v0.5.244 with the Power saving of the pre-release v0.5.242, which a box can no longer be offered now that v0.5.244 is the latest release, and its second part. Held back as a pre-release until the power savings have been tried on real hardware.
+
+### Added
+
+- **Power saving**, in Settings, for the owner: parts of the machine the kernel leaves always on can be allowed to sleep when idle, one switch each, nothing on by default. The USB controller, SATA ports nothing is plugged into, a few chipset parts (audio, SMBus, shared SRAM, LPC, SPI), the NMI watchdog, the writeback interval, and the processor's energy/performance preference where the machine has one. Each is written again at every start and put back as it was when turned off. Network cards, disk controllers and USB devices themselves are never touched. If the box stops within two minutes of a setting being tried, the next start turns nothing on again and says so. ([ReCasaOS/CasaOS#221](https://github.com/ReCasaOS/CasaOS/issues/221), [ReCasaOS/CasaOS#222](https://github.com/ReCasaOS/CasaOS/pull/222), [ReCasaOS/CasaOS-UI#281](https://github.com/ReCasaOS/CasaOS-UI/pull/281))
+- **The processor's governor and turbo**, in the same window, each only where the machine has it, kept and put back like the rest. ([ReCasaOS/CasaOS#224](https://github.com/ReCasaOS/CasaOS/pull/224), [ReCasaOS/CasaOS-UI#284](https://github.com/ReCasaOS/CasaOS-UI/pull/284))
+- **What the machine does**, in the same window: how many of the parts allowed to sleep are asleep now, the processor package's power over the last day, and how long the processor and its cores spent in each idle state over the last minute. The package's own states are read from the kernel's `msr` device and are absent without it.
+
 ## [0.5.244] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.144` (was `v0.4.143`), CasaOS-UI `v0.4.257` (was `v0.4.255`). The others as in v0.5.243.
