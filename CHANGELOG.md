@@ -25,6 +25,10 @@ CasaOS-UI `v0.4.255` is `v0.4.252` with this fix alone. `v0.4.253` and `v0.4.254
 
 - **The dashboard no longer keeps Docker busy.** With the dashboard open, `dockerd` and `containerd` used about 40% of a processor core on Docker 29 with the containerd image store. The app grid asked Docker for the containers of every app twice at each reading: it asks once now. And the dashboard no longer reads the grid while its page is hidden; it reads it at once when shown again. ([ReCasaOS/CasaOS#223](https://github.com/ReCasaOS/CasaOS/issues/223), [ReCasaOS/CasaOS-AppManagement#108](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/108), [ReCasaOS/CasaOS-UI#282](https://github.com/ReCasaOS/CasaOS-UI/pull/282))
 
+### Proof
+
+The release run 46537547122 passed on its second attempt: the sign job was approved, the installer was published, and 11 of the 12 install-check legs were green at once. The twelfth (amd64, Docker current) failed because the download of restic did not go through during the install, which the installer skips with a notice; run again alone, it passed, and the promote job made the release Latest. The legs install the bundle and use it; none measures what Docker costs with the dashboard open. The fix rests on the tests of its two pull requests: the containers of an app are read once per reading of the grid, and the lists are not read while the page is hidden. Not measured on a real box: the 40% reported on ReCasaOS/CasaOS#223 has not been taken again after the update.
+
 ## [0.5.241] - 2026-11-30
 
 Components: CasaOS-AppManagement `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.252` (was `v0.4.251`). Unchanged: CasaOS `v0.4.137`, CasaOS-Gateway `v0.4.43`, CasaOS-UserService `v0.4.42`, CasaOS-LocalStorage `v0.4.73`, CasaOS-MessageBus `v0.4.32`, module `mcp` `v0.2.3`, module `virt` `v0.2.8`, module `vuln-scan` `v0.2.3`, rclone `v1.76.0`, restic `v0.19.1`.
