@@ -909,6 +909,84 @@ jobs:
           test "$(docker inspect -f '{{.State.Running}}' smoke)" = true
           echo "every app at once: smoke is $(jq -r '.data.apps[0].state' <<<"${run}") and running"
 
+      # An update copies the app's own data first (AppManagement feat/copy-before-update): its folders
+      # in /DATA/AppData and its named volumes, its compose file and .env, under
+      # /DATA/.recasaos/before-update/<app>. The owner can go back to that copy. smoke
+      # names nginx:alpine and no catalogue app, so its update is a pull of that tag, which
+      # changes no image unless the registry moved it. A local build under the same tag
+      # is the version before: the forced update pulls the registry's nginx:alpine over it,
+      # and the image changes every run, with no other tag fetched.
+      - name: The update kept a copy before it
+        if: ${{ !matrix.engine_only }}
+        run: |
+          set -euo pipefail
+          trap 'echo "the copy-before-update step stopped at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}"; }
+          base="${CASA_URL}/v2/app_management"
+          marker=/DATA/AppData/smoke/html/before-update.txt
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "${base}/before-update/smoke" -H "Authorization: ${CASA_TOKEN}")"
+          # our services answer 400 to a route they lack
+          if [ "${code}" = 400 ] || [ "${code}" = 404 ]; then echo "this release keeps no copy before an update"; exit 0; fi
+          test "${code}" = 200
+          # idle <label>: waits, up to three minutes, until nothing holds smoke and it is up
+          idle() {
+            local ops
+            for _ in $(seq 1 60); do
+              # an answer that does not come is not "nothing holds it"
+              if ops="$(api "${base}/operations")" \
+                && jq -e '.operations | map(select(.app == "smoke")) | length == 0' <<<"${ops}" >/dev/null \
+                && docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up' >/dev/null; then
+                return 0
+              fi
+              sleep 3
+            done
+            echo "$1: smoke still held or down: $(api "${base}/operations" | jq -c .operations) $(docker ps -a --format '{{.Names}} {{.Status}} {{.Image}}' | grep '^smoke ' || true)"
+            return 1
+          }
+
+          # the version before: a build of its own under the app's tag, smoke started on it
+          printf 'FROM nginx:alpine\nLABEL install-check=before-update\n' | docker build -q -t nginx:alpine - >/dev/null
+          sudo docker compose -p smoke -f /var/lib/casaos/apps/smoke/docker-compose.yml up -d --force-recreate --pull never
+          idle "smoke on the build"
+          old="$(docker image inspect -f '{{.Id}}' nginx:alpine)"
+          test "$(docker inspect -f '{{.Image}}' smoke)" = "${old}" || { echo "smoke does not run the build ${old}"; exit 1; }
+          echo before | sudo tee "${marker}" >/dev/null
+          earlier="$(api "${base}/before-update/smoke" | jq -r '.data.copy.taken_at // ""')"
+          # no room for the copy stops the update: say so here rather than as an image unchanged
+          room="$(api "${base}/before-update/smoke?room=true" | jq -c '.data.room')"
+          jq -e '.fits == true' <<<"${room}" >/dev/null || { echo "no room on this runner for the copy: ${room}"; exit 1; }
+
+          api -X PATCH "${base}/compose/smoke?force=true&skip_scan=true" | jq -c .
+          # the update holds smoke from its answer on: idle waits for its end
+          idle "the update"
+          new="$(docker inspect -f '{{.Image}}' smoke)"
+          test "${new}" != "${old}" || { echo "the update left smoke on the build ${old}"; exit 1; }
+          view="$(api "${base}/before-update/smoke")"
+          echo "copy: $(jq -c '.data.copy' <<<"${view}")"
+          jq -e --arg e "${earlier}" '.data.copy.taken_at != null and .data.copy.taken_at != "" and .data.copy.taken_at != $e' <<<"${view}" >/dev/null \
+            || { echo "the update took no copy before it"; exit 1; }
+          sudo jq -e '.complete == true and .app == "smoke"' /DATA/.recasaos/before-update/smoke/manifest.json >/dev/null \
+            || { echo "/DATA/.recasaos/before-update/smoke/manifest.json is missing or not complete"; exit 1; }
+
+          # the way back: the marker changed after the update comes back as it was before it
+          echo after | sudo tee "${marker}" >/dev/null
+          code="$(curl -sS -o answer.json -w '%{http_code}' -X POST "${base}/before-update/smoke/restore" -H "Authorization: ${CASA_TOKEN}")"
+          echo "restore: ${code} $(cat answer.json)"
+          test "${code}" = 202 || { echo "the go-back was not accepted"; exit 1; }
+          idle "the go-back"
+          test "$(sudo cat "${marker}")" = before || { echo "the go-back left the marker at $(sudo cat "${marker}")"; exit 1; }
+          test "$(docker exec smoke cat /usr/share/nginx/html/before-update.txt)" = before
+          test "$(docker inspect -f '{{.Image}}' smoke)" = "${old}" \
+            || { echo "smoke runs $(docker inspect -f '{{.Image}}' smoke), not the image before the update ${old}"; exit 1; }
+          echo "the update kept a copy before it, and smoke went back to it"
+
+          # leave the box as the next steps expect it: no copy, no marker
+          api -X DELETE "${base}/before-update/smoke" | jq -c .
+          sudo test ! -e /DATA/.recasaos/before-update/smoke || { echo "the copy is still on disk after its delete"; exit 1; }
+          sudo rm -f "${marker}"
+          # the go-back left nginx:alpine on the build: the registry's again for the apps after
+          docker pull -q nginx:alpine >/dev/null
+
       # The same runs and the same restore, kept in a restic repository instead of
       # stamped copies. restic reaches the destination through the rclone remote the
       # daemon already holds, so the `alias` onto a local directory keeps the test on
