@@ -11,6 +11,10 @@ Components: CasaOS-AppManagement `v0.4.144` (was `v0.4.143`), CasaOS-UI `v0.4.25
 - **An app's update checks can be turned off**, from its menu, by the owner: "Do not check for updates". No registry is asked about the app, its update and newer-version badges go at once, and Update all, the nightly updates and its own Check then update button leave it alone and say why. "Check for updates again" puts it back, and an uninstall does too. Not offered on an app built from a repository. ([ReCasaOS/CasaOS#171](https://github.com/ReCasaOS/CasaOS/issues/171), [ReCasaOS/CasaOS-AppManagement#109](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/109), [ReCasaOS/CasaOS-UI#283](https://github.com/ReCasaOS/CasaOS-UI/pull/283))
 
 
+### Proof
+
+The release run 46546006072 passed on its third attempt, each time with only the failed job run again: first the publish job, whose download of the syft installer from GitHub failed (HTTP 618) before anything was published; then one install-check leg (amd64, Docker preinstalled), where the download of restic failed on the runner and its check found no `restic` command. The sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. The update checks switch itself: AppManagement service and route tests and CasaOS-UI card specs, and an independent review whose points were fixed before the merge. Not tried on a box.
+
 ## [0.5.243] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.255` (was `v0.4.252`). The others as in v0.5.241.
