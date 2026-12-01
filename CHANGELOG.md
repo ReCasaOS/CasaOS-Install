@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.245] - 2026-12-01 (pre-release)
+
+Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.258` (was `v0.4.257`). The others as in v0.5.244.
+
+v0.5.244 with the Power saving of the pre-release v0.5.242, which a box can no longer be offered now that v0.5.244 is the latest release, and its second part. Held back as a pre-release until the power savings have been tried on real hardware.
+
+### Added
+
+- **Power saving**, in Settings, for the owner: parts of the machine the kernel leaves always on can be allowed to sleep when idle, one switch each, nothing on by default. The USB controller, SATA ports nothing is plugged into, a few chipset parts (audio, SMBus, shared SRAM, LPC, SPI), the NMI watchdog, the writeback interval, and the processor's energy/performance preference where the machine has one. Each is written again at every start and put back as it was when turned off. Network cards, disk controllers and USB devices themselves are never touched. If the box stops within two minutes of a setting being tried, the next start turns nothing on again and says so. ([ReCasaOS/CasaOS#221](https://github.com/ReCasaOS/CasaOS/issues/221), [ReCasaOS/CasaOS#222](https://github.com/ReCasaOS/CasaOS/pull/222), [ReCasaOS/CasaOS-UI#281](https://github.com/ReCasaOS/CasaOS-UI/pull/281))
+- **The processor's governor and turbo**, in the same window, each only where the machine has it, kept and put back like the rest. ([ReCasaOS/CasaOS#224](https://github.com/ReCasaOS/CasaOS/pull/224), [ReCasaOS/CasaOS-UI#284](https://github.com/ReCasaOS/CasaOS-UI/pull/284))
+- **What the machine does**, in the same window: how many of the parts allowed to sleep are asleep now, the processor package's power over the last day, and how long the processor and its cores spent in each idle state over the last minute. The package's own states are read from the kernel's `msr` device and are absent without it.
+
 ## [0.5.244] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.144` (was `v0.4.143`), CasaOS-UI `v0.4.257` (was `v0.4.255`). The others as in v0.5.243.
