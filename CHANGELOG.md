@@ -2,11 +2,11 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [0.5.246] - 2026-12-01 (pre-release)
+## [0.5.246] - 2026-12-01
 
-Components: CasaOS-UI `v0.4.259` (was `v0.4.258`). The others as in v0.5.245.
+Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.259` (was `v0.4.257`). The others as in v0.5.244.
 
-The pre-release v0.5.245 with the widgets of the new dashboard. Held back as a pre-release for the same reason: the power savings have not been tried on real hardware.
+The widgets of the new dashboard, and the Power saving of the pre-release v0.5.245, which is described under that version below and comes to every box with this one. Nothing in Power saving is on until the owner turns it on; it has been tried in tests only, not yet on real hardware.
 
 ### Added
 
@@ -38,6 +38,10 @@ Components: CasaOS-AppManagement `v0.4.144` (was `v0.4.143`), CasaOS-UI `v0.4.25
 - **An app's update checks can be turned off**, from its menu, by the owner: "Do not check for updates". No registry is asked about the app, its update and newer-version badges go at once, and Update all, the nightly updates and its own Check then update button leave it alone and say why. "Check for updates again" puts it back, and an uninstall does too. Not offered on an app built from a repository. ([ReCasaOS/CasaOS#171](https://github.com/ReCasaOS/CasaOS/issues/171), [ReCasaOS/CasaOS-AppManagement#109](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/109), [ReCasaOS/CasaOS-UI#283](https://github.com/ReCasaOS/CasaOS-UI/pull/283))
 
 
+### Proof
+
+The release run 46546006072 passed on its third attempt, each time with only the failed job run again: first the publish job, whose download of the syft installer from GitHub failed (HTTP 618) before anything was published; then one install-check leg (amd64, Docker preinstalled), where the download of restic failed on the runner and its check found no `restic` command. The sign job was approved, all 12 install-check legs were green, and the promote job made the release Latest. The update checks switch itself: AppManagement service and route tests and CasaOS-UI card specs, and an independent review whose points were fixed before the merge. Not tried on a box.
+
 ## [0.5.243] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.255` (was `v0.4.252`). The others as in v0.5.241.
@@ -47,6 +51,10 @@ CasaOS-UI `v0.4.255` is `v0.4.252` with this fix alone. `v0.4.253` and `v0.4.254
 ### Fixed
 
 - **The dashboard no longer keeps Docker busy.** With the dashboard open, `dockerd` and `containerd` used about 40% of a processor core on Docker 29 with the containerd image store. The app grid asked Docker for the containers of every app twice at each reading: it asks once now. And the dashboard no longer reads the grid while its page is hidden; it reads it at once when shown again. ([ReCasaOS/CasaOS#223](https://github.com/ReCasaOS/CasaOS/issues/223), [ReCasaOS/CasaOS-AppManagement#108](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/108), [ReCasaOS/CasaOS-UI#282](https://github.com/ReCasaOS/CasaOS-UI/pull/282))
+
+### Proof
+
+The release run 46537547122 passed on its second attempt: the sign job was approved, the installer was published, and 11 of the 12 install-check legs were green at once. The twelfth (amd64, Docker current) failed because the download of restic did not go through during the install, which the installer skips with a notice; run again alone, it passed, and the promote job made the release Latest. The legs install the bundle and use it; none measures what Docker costs with the dashboard open. The fix rests on the tests of its two pull requests: the containers of an app are read once per reading of the grid, and the lists are not read while the page is hidden. Not measured on a real box: the 40% reported on ReCasaOS/CasaOS#223 has not been taken again after the update.
 
 ## [0.5.241] - 2026-11-30
 
