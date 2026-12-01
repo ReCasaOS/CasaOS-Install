@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.246] - 2026-12-01 (pre-release)
+
+Components: CasaOS-UI `v0.4.259` (was `v0.4.258`). The others as in v0.5.245.
+
+The pre-release v0.5.245 with the widgets of the new dashboard. Held back as a pre-release for the same reason: the power savings have not been tried on real hardware.
+
+### Added
+
+- **Order and hide the cards from the new dashboard**: a "Widget settings" card under the module cards and the API widgets lists them, with a handle to move each one (or the arrow keys) and a switch to hide it. The order is the one the classic dashboard saves, and its own widgets keep their places in it. ([ReCasaOS/CasaOS#225](https://github.com/ReCasaOS/CasaOS/issues/225), [ReCasaOS/CasaOS-UI#286](https://github.com/ReCasaOS/CasaOS-UI/pull/286))
+- **An API widget as a chip in the top bar** of the new dashboard: in that list, the button "Show in the top bar" takes an API widget out of the column and draws it next to the weather, with its name and its first value. Past three chips, the others are behind a "+N". The module cards stay cards. ([ReCasaOS/CasaOS-UI#287](https://github.com/ReCasaOS/CasaOS-UI/pull/287))
+
+### Fixed
+
+- A switch of the widgets settings no longer hands the dashboard the browser's own event as if it were the list of the widgets.
+
 ## [0.5.245] - 2026-12-01 (pre-release)
 
 Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.258` (was `v0.4.257`). The others as in v0.5.244.

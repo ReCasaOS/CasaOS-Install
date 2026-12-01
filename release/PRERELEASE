@@ -1,3 +1,3 @@
-v0.5.245 is held back as a pre-release: the power savings (CasaOS#221) wait for a test on real hardware.
-It is tagged on branch release/v0.5.245, not merged into main.
+v0.5.246 is held back as a pre-release: the power savings (CasaOS#221) wait for a test on real hardware.
+It is tagged on branch release/v0.5.246, not merged into main.
 Do not promote it once a later release is Latest: pin its components in a new release instead.
