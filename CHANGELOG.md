@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.248] - 2026-12-01
+
+Components: CasaOS-LocalStorage `v0.4.74` (was `v0.4.73`). The others as in v0.5.247.
+
+### Fixed
+
+- **The disks are mounted at start even when the gateway comes up late.** The step that mounts the storages and the merges before Docker starts waited ten seconds for the gateway, which it does not use, then stopped: on a boot where the gateway was later than that, no disk was mounted and the apps were started without them. It no longer needs the gateway. ([ReCasaOS/CasaOS#226](https://github.com/ReCasaOS/CasaOS/issues/226), [ReCasaOS/CasaOS-LocalStorage#44](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/44))
+
+### Changed
+
+- **Docker does not start when the storage could not be mounted.** That step now ends in failure when a storage that is in the box is mounted nowhere, or when a merge is not back although all its disks are, and Docker refuses to start while it has failed: an app started without its disk writes beside it. Docker's journal says so (`journalctl -b -u docker`), and the journal of `casaos-local-storage-first` says which storage. Once it is repaired, restart the box, or run `systemctl restart casaos-local-storage-first && systemctl reset-failed docker.service docker.socket && systemctl start docker`. A storage whose disk is no longer in the box does not hold Docker, as before. The dashboard does not say yet why the apps are stopped. ([ReCasaOS/CasaOS-LocalStorage#45](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/45))
+
 ## [0.5.247] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.145` (was `v0.4.144`), CasaOS-UI `v0.4.260` (was `v0.4.259`). The others as in v0.5.246.
