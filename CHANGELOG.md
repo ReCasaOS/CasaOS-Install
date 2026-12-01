@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.249] - 2026-12-01
+
+Components: CasaOS-LocalStorage `v0.4.75` (was `v0.4.74`), CasaOS-UI `v0.4.261` (was `v0.4.260`). The others as in v0.5.248.
+
+### Added
+
+- **The space an LVM volume group has left shows on the storage, with a button to use it.** Ubuntu Server installs on LVM and gives the system a part of the disk only (half of a 40 GB disk, when we tried): the rest is free in the volume group, and Storage Manager showed a small system on a large disk without saying where the rest was. The storage's card now says how much its volume group has left, and **Use this space** gives it to the volume and grows the filesystem, the storage staying in use. It asks first: this cannot be undone, and the space is no longer there for other volumes or for LVM snapshots. For ext2, ext3 and ext4, and plain volumes only: for anything else (XFS, a thin or mirrored volume, a snapshot, a volume group that is not complete) the space is still shown, with the reason and no button. An extension that stopped halfway is finished by pressing the button again. Nothing changes on a box without LVM. Tried on an Ubuntu Server 24.04 installed from its ISO with the installer's own layout: the system went from 19 to 38 GiB from the dashboard and kept it after a restart. Not tried on thin, snapshot or mirrored volumes, nor on ARM. ([ReCasaOS/CasaOS-LocalStorage#46](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/46), [ReCasaOS/CasaOS-UI#289](https://github.com/ReCasaOS/CasaOS-UI/pull/289))
+
 ## [0.5.248] - 2026-12-01
 
 Components: CasaOS-LocalStorage `v0.4.74` (was `v0.4.73`). The others as in v0.5.247.
