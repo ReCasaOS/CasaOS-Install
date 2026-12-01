@@ -17,6 +17,10 @@ The widgets of the new dashboard, and the Power saving of the pre-release v0.5.2
 
 - A switch of the widgets settings no longer hands the dashboard the browser's own event as if it were the list of the widgets.
 
+### Proof
+
+The release run 46663484372 passed on its third attempt: the sign job was approved, the installer was published, and 9 of the 12 install-check legs were green at once. The three on an Ubuntu base (Ubuntu 24.04, Ubuntu 26.04, Linux Mint 22.3) failed twice because archive.ubuntu.com and security.ubuntu.com did not answer: apt could not fetch `net-tools`, then could not refresh its lists. Run again once the mirrors answered, the three passed, and the promote job made the release Latest. The legs install the bundle and use it; none opens the widgets settings or the Power saving window. The widgets rest on the tests of their two pull requests and on a view in a browser with simulated data; a user then reported the chips working on a real box (ReCasaOS/CasaOS#225). Power saving rests on its tests alone: it has not been tried on real hardware.
+
 ## [0.5.245] - 2026-12-01 (pre-release)
 
 Components: CasaOS `v0.4.139` (was `v0.4.137`), CasaOS-UI `v0.4.258` (was `v0.4.257`). The others as in v0.5.244.
