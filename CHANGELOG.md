@@ -2,6 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.244] - 2026-12-01
+
+Components: CasaOS-AppManagement `v0.4.144` (was `v0.4.143`), CasaOS-UI `v0.4.257` (was `v0.4.255`). The others as in v0.5.243.
+
+### Added
+
+- **An app's update checks can be turned off**, from its menu, by the owner: "Do not check for updates". No registry is asked about the app, its update and newer-version badges go at once, and Update all, the nightly updates and its own Check then update button leave it alone and say why. "Check for updates again" puts it back, and an uninstall does too. Not offered on an app built from a repository. ([ReCasaOS/CasaOS#171](https://github.com/ReCasaOS/CasaOS/issues/171), [ReCasaOS/CasaOS-AppManagement#109](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/109), [ReCasaOS/CasaOS-UI#283](https://github.com/ReCasaOS/CasaOS-UI/pull/283))
+
+
 ## [0.5.243] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.255` (was `v0.4.252`). The others as in v0.5.241.
