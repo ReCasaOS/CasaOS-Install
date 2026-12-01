@@ -14,6 +14,10 @@ Components: CasaOS-LocalStorage `v0.4.74` (was `v0.4.73`). The others as in v0.5
 
 - **Docker does not start when the storage could not be mounted.** That step now ends in failure when a storage that is in the box is mounted nowhere, or when a merge is not back although all its disks are, and Docker refuses to start while it has failed: an app started without its disk writes beside it. Docker's journal says so (`journalctl -b -u docker`), and the journal of `casaos-local-storage-first` says which storage. Once it is repaired, restart the box, or run `systemctl restart casaos-local-storage-first && systemctl reset-failed docker.service docker.socket && systemctl start docker`. A storage whose disk is no longer in the box does not hold Docker, as before. The dashboard does not say yet why the apps are stopped. ([ReCasaOS/CasaOS-LocalStorage#45](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/45))
 
+### Proof
+
+The release run 46728179659 passed on its second attempt: the sign job was approved, the installer was published, and 10 of the 12 install-check legs were green at once. DietPi stopped before installing anything, GitHub answering HTTP 500 to the download of the installer, and Linux Mint 22.3 stopped when the download of a component's package from GitHub failed. Run again, both passed, and the promote job made the release Latest. The legs install the bundle and use it, with the drop-in of Docker in place; none restarts the box, starts the gateway late or makes a mount fail. The mount without the gateway rests on its test and on the binary run in a container with no gateway. Docker held on a failed restore rests on its tests and on a systemd in a container with a stand-in for Docker, then with the real binary and units: it has not been tried on a real box, nor with a real disk that fails to mount.
+
 ## [0.5.247] - 2026-12-01
 
 Components: CasaOS-AppManagement `v0.4.145` (was `v0.4.144`), CasaOS-UI `v0.4.260` (was `v0.4.259`). The others as in v0.5.246.
