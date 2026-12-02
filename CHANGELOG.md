@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.253] - 2026-12-02
+
+Components: CasaOS `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.265` (was `v0.4.264`). The others as in v0.5.252.
+
+### Changed
+
+- **The five cards on top of the new dashboard (beta) show more than a figure.** CPU, Memory, Storage, Network and Backups each have a head with an icon, the figure with its word ("56 GB used"), and a short curve of the last 15 minutes read from the history the machine already keeps, so the curves are full as soon as the home opens. A figure above 90 % gets a word in the head ("High", "Almost full") and not only a colour.
+  - **CPU** has a thin bar per processor, beside the power and the temperature. The core now says the load of each processor.
+  - **Storage** says the health of every drive ("Healthy", or how many have failed and the first one's name), names a data drive that is over 90 % full, and gives the read and write speed of all disks.
+  - **Network** has its two rates with arrows in the colours of their curves.
+  - **Backups** has the seven last days with their initials, what runs now (the app, the destination, how far it is), and the reason of a failure on one line for the accounts that may change things.
+  - The Storage and Backups cards of the left column are no longer shown beside them, as they said the same things; they come back with the compact tiles, which stay in the dashboard's settings. An account that may only read keeps the Storage card of the left column. An open rebuild of the box is now said in "Needs attention".
+  - On a phone the compact tiles are shown whatever the setting.
+- **The Containers tab of an app's settings fits its window.** Eight columns: how long a container has run, or when it stopped and its exit code, sit under its state; the processor is said in cores of those allotted ("2.1 cores of 4"), with a curve of the last 15 minutes; the memory against its limit on one line; the published ports as chips. A total heads an app with several containers. ([ReCasaOS/CasaOS#232](https://github.com/ReCasaOS/CasaOS/issues/232), [ReCasaOS/CasaOS#235](https://github.com/ReCasaOS/CasaOS/pull/235), [ReCasaOS/CasaOS-UI#294](https://github.com/ReCasaOS/CasaOS-UI/pull/294))
+
 ## [0.5.252] - 2026-12-02
 
 Components: CasaOS `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.264` (was `v0.4.263`), modules `virt` `v0.2.9` (was `v0.2.8`), `vuln-scan` `v0.2.5` (was `v0.2.3`), `mcp` `v0.2.4` (was `v0.2.3`). The others as in v0.5.251.
