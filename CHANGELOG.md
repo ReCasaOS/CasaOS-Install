@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.252] - 2026-12-02
+
+Components: CasaOS `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.264` (was `v0.4.263`), modules `virt` `v0.2.9` (was `v0.2.8`), `vuln-scan` `v0.2.5` (was `v0.2.3`), `mcp` `v0.2.4` (was `v0.2.3`). The others as in v0.5.251.
+
+### Changed
+
+- **A machine with modules can take the upgrade of the operating system (beta).** The readiness report refused any machine with a module installed (virtual machines, the vulnerability scan, AI access), and a machine with libvirt, and the only way through was to remove the modules and libvirt by hand. The upgrade now pauses the modules itself.
+  - **Before the hop**, last of its checks, the core asks each module to get ready and stops its service. The virtual machines module shuts every machine down as a press of its power button does, never by force, and keeps the list of the ones that were running.
+  - **After it**, whenever no upgrade holds the machine any more (it succeeded, it was undone, it was called off), the services are started again and the virtual machines that were running are started again.
+  - **A module that is not ready in its time** (three minutes for the virtual machines) refuses the start: nothing is changed, and what was shut down is started again. The page names the module and says why.
+  - **A machine that restarts in the middle of a hop** has its modules paused again before the hop is gone on with.
+  - The readiness report now says which modules will be paused. It still refuses a module that is too old to say what it needs (update it first), and every server software other than the libvirt of the virtual machines module (a database, a mail or directory server).
+  - The modules of this release say what they need; a module installed before it is updated with the release.
+  - Not tried yet on a real machine: an upgrade from Ubuntu 22.04 to 24.04, or from Debian 12 to 13, with virtual machines. ([ReCasaOS/CasaOS#230](https://github.com/ReCasaOS/CasaOS/pull/230), [ReCasaOS/CasaOS-VirtManagement#20](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/20), [ReCasaOS/ReCasaOS-VulnScan#12](https://github.com/ReCasaOS/ReCasaOS-VulnScan/pull/12), [ReCasaOS/ReCasaOS-MCP#14](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/14), [ReCasaOS/CasaOS-UI#291](https://github.com/ReCasaOS/CasaOS-UI/pull/291))
+- **The Security window of an app names each image as its containers do**, with the services that run it, instead of by its digest alone: the vulnerability scan module now says it. ([ReCasaOS/ReCasaOS-VulnScan#13](https://github.com/ReCasaOS/ReCasaOS-VulnScan/pull/13))
+
 ## [0.5.251] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.263` (was `v0.4.262`). The others as in v0.5.250.
