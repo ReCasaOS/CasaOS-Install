@@ -16,6 +16,10 @@ Components: CasaOS `v0.4.140` (was `v0.4.139`), CasaOS-AppManagement `v0.4.146` 
   - Not for git apps, nor for a change of settings.
   - Not tried yet on a real box: the shared copy on btrfs/xfs, `/DATA` on mergerfs, a real power cut. ([ReCasaOS/CasaOS-AppManagement#111](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/111), [ReCasaOS/CasaOS-UI#290](https://github.com/ReCasaOS/CasaOS-UI/pull/290), [ReCasaOS/CasaOS#229](https://github.com/ReCasaOS/CasaOS/pull/229), [ReCasaOS/CasaOS-Install#460](https://github.com/ReCasaOS/CasaOS-Install/pull/460))
 
+### Proof
+
+The release run 46855426914 passed at once: the sign job was approved, the installer was published, the 12 install-check legs were green, and the promote job made the release Latest. On the three legs that install the published bundle and run apps (amd64 with Docker preinstalled, amd64 and arm64 with a current Docker), the new step updated an app, found its copy and its manifest, then went back to the version before from the copy: "the update kept a copy before it, and smoke went back to it". The leg that checks the Docker engine alone skips it, as it skips the other app steps, and the QEMU legs do not run it. The copy that shares its blocks on btrfs or xfs, `/DATA` on mergerfs, the room rule on a full disk and an update cut by a real power cut rest on their tests: none has been tried on a real box.
+
 ## [0.5.249] - 2026-12-01
 
 Components: CasaOS-LocalStorage `v0.4.75` (was `v0.4.74`), CasaOS-UI `v0.4.261` (was `v0.4.260`). The others as in v0.5.248.
