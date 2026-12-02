@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.250] - 2026-12-02
+
+Components: CasaOS `v0.4.140` (was `v0.4.139`), CasaOS-AppManagement `v0.4.146` (was `v0.4.145`), CasaOS-UI `v0.4.262` (was `v0.4.261`). The others as in v0.5.249.
+
+### Added
+
+- **A copy of an app's data before its update, and a way back to it.** A new version can change its database the first time it starts, and the version before may no longer read it: putting the old image back, as a failed update already did, was not enough. Before an update replaces an app, the app is stopped and its own data is copied to `/DATA/.recasaos/before-update/<app>/`: its folders under `/DATA/AppData/<app>` and its named volumes, with the compose file and `.env` it had. Folders it shares (`/DATA/Media`, `/DATA/Downloads`…) are neither copied nor put back, and are named. On btrfs or xfs the copy shares its blocks and takes little room; elsewhere it is a full copy. One copy per app, replaced at the next update, removed with the app.
+  - **A failed update now puts the data back too**, with the old image, compose file and `.env`. An app that starts but is never confirmed healthy keeps its new version, as before.
+  - **Go back to the version before**, in the app's menu (owner only), while the copy is there: what the app wrote since the update is lost, and the confirmation says so. The night then leaves the app alone while the same update is offered. The menu also shows the copy's size, with a button to delete it, and a per-app switch **Update without a copy**.
+  - **Room**: a copy is made only if the disk keeps 10 % free after it. When it would not, the night leaves the app as it is (one alert, the first night), the Update button says no copy will be made and asks, and Update all names those apps once before it starts.
+  - **An update or a go-back cut by a power cut or a restart** is finished at the next start of the service: the app is started again, on its version before when the copy was not complete, and a go-back is done again from the copy. The app's journal says so.
+  - Not for git apps, nor for a change of settings.
+  - Not tried yet on a real box: the shared copy on btrfs/xfs, `/DATA` on mergerfs, a real power cut. ([ReCasaOS/CasaOS-AppManagement#111](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/111), [ReCasaOS/CasaOS-UI#290](https://github.com/ReCasaOS/CasaOS-UI/pull/290), [ReCasaOS/CasaOS#229](https://github.com/ReCasaOS/CasaOS/pull/229), [ReCasaOS/CasaOS-Install#460](https://github.com/ReCasaOS/CasaOS-Install/pull/460))
+
 ## [0.5.249] - 2026-12-01
 
 Components: CasaOS-LocalStorage `v0.4.75` (was `v0.4.74`), CasaOS-UI `v0.4.261` (was `v0.4.260`). The others as in v0.5.248.
