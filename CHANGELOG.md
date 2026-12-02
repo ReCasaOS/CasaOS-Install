@@ -18,6 +18,10 @@ Components: CasaOS `v0.4.141` (was `v0.4.140`), CasaOS-UI `v0.4.264` (was `v0.4.
   - Not tried yet on a real machine: an upgrade from Ubuntu 22.04 to 24.04, or from Debian 12 to 13, with virtual machines. ([ReCasaOS/CasaOS#230](https://github.com/ReCasaOS/CasaOS/pull/230), [ReCasaOS/CasaOS-VirtManagement#20](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/20), [ReCasaOS/ReCasaOS-VulnScan#12](https://github.com/ReCasaOS/ReCasaOS-VulnScan/pull/12), [ReCasaOS/ReCasaOS-MCP#14](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/14), [ReCasaOS/CasaOS-UI#291](https://github.com/ReCasaOS/CasaOS-UI/pull/291))
 - **The Security window of an app names each image as its containers do**, with the services that run it, instead of by its digest alone: the vulnerability scan module now says it. ([ReCasaOS/ReCasaOS-VulnScan#13](https://github.com/ReCasaOS/ReCasaOS-VulnScan/pull/13))
 
+### Proof
+
+The release run 46880898697 passed at once: the sign job was approved, the installer was published, the 12 install-check legs were green, and the promote job made the release Latest. The module catalogue of the release (`modules-catalogue-v0.5.252.json`) names `virt` `v0.2.9`, `vuln-scan` `v0.2.5` and `mcp` `v0.2.4`, each with what it needs around an upgrade of the operating system. No leg of this run upgrades an operating system: the pause of the modules is proven by the tests of the core and of the modules (the virtual machines module against libvirt's test driver), and not yet by a hop on a machine with virtual machines.
+
 ## [0.5.251] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.263` (was `v0.4.262`). The others as in v0.5.250.
