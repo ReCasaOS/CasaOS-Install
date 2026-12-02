@@ -30,6 +30,10 @@ Components: CasaOS-UI `v0.4.263` (was `v0.4.262`). The others as in v0.5.250.
 
 - **The Security window of an app says what to do.** A head card puts it in words ("Update this app", "An update is offered", "Nothing urgent"...), with the counts, the scan dates, "Scan now", and an "Update" that runs the app card's own check then update. Under it, each image lists its vulnerabilities in two folding groups, "To fix first" (critical, or already exploited) and "The others", one line per vulnerability with its packages, the versions, a link and whether it is exploited. An image is named as its containers name it when the scan module says so. ([ReCasaOS/CasaOS-UI#292](https://github.com/ReCasaOS/CasaOS-UI/pull/292))
 
+### Proof
+
+The release run 46874561653 passed on its first attempt: the sign job was approved, the installer was published, the 12 install-check legs were green and the promote job made the release Latest. The legs install the bundle and use it; none opens System packages after a Docker update, nor the Security window of an app. The Docker result rests on the tests of its window (dismissed at the next opening, another run shown again, an overtaken success left out, a failure and a pending restart kept): it was not looked at in a browser. The Security window rests on the tests of ReCasaOS/CasaOS-UI#292 and on a view in the mock stack. CasaOS-UI `v0.4.263` is tagged on the merge of ReCasaOS/CasaOS-UI#293, not on the head of its main branch, which had received ReCasaOS/CasaOS-UI#291 by then: that one is not in this release.
+
 ## [0.5.250] - 2026-12-02
 
 Components: CasaOS `v0.4.140` (was `v0.4.139`), CasaOS-AppManagement `v0.4.146` (was `v0.4.145`), CasaOS-UI `v0.4.262` (was `v0.4.261`). The others as in v0.5.249.
