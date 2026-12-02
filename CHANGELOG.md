@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.251] - 2026-12-02
+
+Components: CasaOS-UI `v0.4.263` (was `v0.4.262`). The others as in v0.5.250.
+
+### Fixed
+
+- **An old Docker update result no longer comes back each time System packages is opened.** The window showed the result of the last Docker update at every opening: "Docker was updated to 29.9.3" above a Docker that was 29.10.1 by then, and Dismiss lasted until the window was closed. Dismiss is now kept in the browser, and a success that a newer Docker has overtaken is not shown. A failure, and a restart still to do, stay until they are dismissed. ([ReCasaOS/CasaOS#231](https://github.com/ReCasaOS/CasaOS/issues/231), [ReCasaOS/CasaOS-UI#293](https://github.com/ReCasaOS/CasaOS-UI/pull/293))
+
+### Changed
+
+- **The Security window of an app says what to do.** A head card puts it in words ("Update this app", "An update is offered", "Nothing urgent"...), with the counts, the scan dates, "Scan now", and an "Update" that runs the app card's own check then update. Under it, each image lists its vulnerabilities in two folding groups, "To fix first" (critical, or already exploited) and "The others", one line per vulnerability with its packages, the versions, a link and whether it is exploited. An image is named as its containers name it when the scan module says so. ([ReCasaOS/CasaOS-UI#292](https://github.com/ReCasaOS/CasaOS-UI/pull/292))
+
 ## [0.5.250] - 2026-12-02
 
 Components: CasaOS `v0.4.140` (was `v0.4.139`), CasaOS-AppManagement `v0.4.146` (was `v0.4.145`), CasaOS-UI `v0.4.262` (was `v0.4.261`). The others as in v0.5.249.
