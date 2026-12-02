@@ -2,6 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.254] - 2026-12-02
+
+Components: CasaOS-UI `v0.4.266` (was `v0.4.265`). The others as in v0.5.253.
+
+### Added
+
+- **Each account arranges the new dashboard (beta).** A button beside the bell opens **Customize the dashboard**: the cards listed by zone, with a row per card to choose its zone, move it up or down, or hide it. Nothing changes before **Save**; **Reset to the default layout** goes back to the dashboard of before any choice. ([ReCasaOS/CasaOS#234](https://github.com/ReCasaOS/CasaOS/issues/234), [ReCasaOS/CasaOS-UI#295](https://github.com/ReCasaOS/CasaOS-UI/pull/295))
+  - **Every card can be hidden**, the five on top included (CPU, Memory, Storage, Network, Backups), and the fleet. "Needs attention" can be moved, not hidden.
+  - **Three zones**: the row on top, for the five measures; the left column; and a new row under the apps, in as many columns as the width gives. An API widget can still be a chip in the top bar, now chosen from the same window.
+  - **A card takes the form of its zone**: out of the top row, Storage and Backups are their panels (the drives, the thread of backups, their buttons) and CPU, Memory and Network are their cards. With no card in the left column, the apps take the whole width.
+  - The layout is each account's own, kept with the order of the widgets that the classic dashboard already shares with the new one; the classic dashboard shows none of the new cards and no longer rewrites that list without them.
+  - Untouched, the dashboard is the one of v0.5.253.
+
+### Changed
+
+- **The Widgets Settings card leaves the new dashboard**: its list, its search bar switch and the chip button of an API widget are in the Customize window. The classic dashboard keeps its card.
+
+### Known limits
+
+- The row on top takes the five measures only, and the window has buttons, no drag and drop.
+- A browser tab left open on an older interface, or an update that is put back, rewrites the shared list without the layout: the dashboard is then the default one again, and nothing else is lost.
+
 ## [0.5.253] - 2026-12-02
 
 Components: CasaOS `v0.4.142` (was `v0.4.141`), CasaOS-UI `v0.4.265` (was `v0.4.264`). The others as in v0.5.252.
