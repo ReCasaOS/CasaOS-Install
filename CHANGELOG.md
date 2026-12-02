@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.255] - 2026-12-02
+
+Components: CasaOS-UI `v0.4.267` (was `v0.4.266`). The others as in v0.5.254.
+
+### Fixed
+
+- **The layout of the new dashboard (beta) is kept for every account.** An account that is not the administrator could arrange its dashboard and save, and found the default one again at the next opening: its saved layout was not read when the page opened. ([ReCasaOS/CasaOS-UI#296](https://github.com/ReCasaOS/CasaOS-UI/pull/296))
+
+### Changed
+
+- **Storage and Backups are the same cards in every zone of the new dashboard.** Moved to the left column or under the apps, they turned back into the panels of before the cards. They are now the cards they are on top, wherever they stand; the list of the drives, **Manage storage**, **Back up** and **Manage** are one click away, behind the card. Two cases keep a panel: an account that may only read keeps the panel of the drives, since its card opens nothing, and the two panels still stand beside the compact tiles.
+
 ## [0.5.254] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.266` (was `v0.4.265`). The others as in v0.5.253.
