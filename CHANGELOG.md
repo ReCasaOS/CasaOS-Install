@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.256] - 2026-12-02
+
+Components: CasaOS-UI `v0.4.268` (was `v0.4.267`). The others as in v0.5.255.
+
+### Changed
+
+- **The Containers tab of an app is drawn as cards.** It was a table of eight columns. Each container is now a card: its name, state and health on top with its actions, the image on its own line, and four tiles (processor with its curve of the last 15 minutes, memory with its bar against the limit, published ports, how long it has been running or stopped). Past two containers the cards arrive folded on one line, so that an app of five containers still fits the window; a container that is stopped, one whose health check fails and one past 90 % of its processor or memory arrive open. Under a tenth of a core the processor reads "less than 0.1 core" instead of "0 core". After a sketch from a user, kendikaku. ([ReCasaOS/CasaOS-UI#297](https://github.com/ReCasaOS/CasaOS-UI/pull/297))
+
+### Added
+
+- **A way to the Containers tab from the card of an app.** The menu of the card has a **Containers** entry under **Setting**. On the new dashboard (beta), the state under the name of the app ("Running") is a link to the tab; past one container, its hint says how many there are. The rest of the card still opens the app. Both are for an account that may change the app.
+
 ## [0.5.255] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.267` (was `v0.4.266`). The others as in v0.5.254.
