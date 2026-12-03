@@ -1,12 +1,14 @@
 # Modules
 
-A **module** is an optional component of ReCasaOS that lives in a repository of its own, ships its own releases, and is installed on a box only when the person who runs the box asks for it. A box without a module downloads none of it and shows nothing of it. The first one planned is `virt` (virtual machines, [CasaOS-VirtManagement](https://github.com/ReCasaOS/CasaOS-VirtManagement)); the design is written for any module that is a service behind the gateway.
+A **module** is an optional component of ReCasaOS that lives in a repository of its own, ships its own releases, and is installed on a box only when the person who runs the box asks for it. A box without a module downloads none of it and shows nothing of it. Four exist today: `virt` (virtual machines, [CasaOS-VirtManagement](https://github.com/ReCasaOS/CasaOS-VirtManagement)), `vuln-scan` (vulnerability scan) and `mcp` (AI access), maintained by ReCasaOS, and `wake-on-lan`, the example kept in its author's own repository ([inkly/recasaos-wake-on-lan](https://github.com/inkly/recasaos-wake-on-lan)). The design is written for any module that is a service behind the gateway.
+
+Writing a module of your own? Start with the walk-through at [recasaos.org/build](https://recasaos.org/build/), then come back here for the rules.
 
 This page is the contract between a module and ReCasaOS, and what ReCasaOS does with it. The last section says what is built and what is not.
 
 ## What a module is
 
-- A service with a systemd unit and a route registered with CasaOS-Gateway, in a repository of the ReCasaOS organisation, released from a `v<number>.<number>.<number>` tag.
+- A service with a systemd unit and a route registered with CasaOS-Gateway, in a public GitHub repository of the ReCasaOS organisation or of its author (see *Schema 3*), released from a `v<number>.<number>.<number>` tag.
 - Its release publishes, for both architectures, `linux-amd64-casaos-<stem>-<tag>.tar.gz` and `linux-arm64-casaos-<stem>-<tag>.tar.gz` (`<stem>` is lower case letters and hyphens, the same in both), and a `checksums.txt` with the SHA-256 of each (`<digest>  <file name>`, as GoReleaser writes it).
 - An archive holds `module.json` at its root (exactly that name, and the same bytes in the two archives), a `build/sysroot/` tree (what the install puts on the box, see *What an archive may write*), and may hold `LICENSE` and `NOTICE`.
 - It never changes how ReCasaOS itself installs or starts, and a failed module install never fails ReCasaOS.
@@ -43,7 +45,7 @@ This page is the contract between a module and ReCasaOS, and what ReCasaOS does 
 | `name` | `[a-z][a-z0-9-]{0,31}`: the module's id on the box (`/etc/casaos/modules/<name>.json`, `casaos module install <name>`). |
 | `title` | 1 to 60 printable characters (no control character, no mark that turns the text round), with at least one letter, number, punctuation mark or symbol that shows. English; the dashboard shows it as text. |
 | `description` | optional, at most 300 printable characters; shown as text. What a person should know before installing (for `virt`: USB passthrough and its own firewall chains) is said here, and nowhere else. |
-| `component` | `[A-Za-z][A-Za-z0-9._-]{0,63}`: the repository, under `github.com/ReCasaOS`. |
+| `component` | `[A-Za-z][A-Za-z0-9._-]{0,63}`: the repository's name. Its owner is ReCasaOS unless the catalogue names another (`MODULE_<NAME>_OWNER`, below). |
 | `unit` | a systemd service, `[A-Za-z0-9][A-Za-z0-9:_.@-]{0,63}.service`: what the install enables and starts, and the remove stops. It is not a unit of the box: `casaos.service`, `casaos-gateway.service`, `casaos-user-service.service`, `casaos-message-bus.service`, `casaos-local-storage.service`, `casaos-app-management.service`, `casaos-update.service`, `casaos-package-update.service`, `casaos-docker-update.service`, `casaos-os-upgrade.service`, `casaos-os-upgrade-measure.service`, `rclone.service`, `casaos-wsdd.service`, `casaos-update-modules.service`, `apt-daily.service` and `apt-daily-upgrade.service` are refused, and so is any unit that starts with `casaos-module-` (the units of the jobs of the modules), `casaos-update-modules-` (the units of the installer's update of each module) or `usb-mount@` (the instances of the unit that mounts a USB disk). The refusals of `casaos-update-modules.service` and of `casaos-update-modules-` are those of the core from `v0.4.126` on. |
 | `gateway_route` | `/v<digits>/<name>`, lower case, digits and underscores, the name at most 40 characters, and not a name that the core or a service of the distribution answers on, under any version (`sys`, `users`, `usb`, `disks`, `storage`, `cloud`, `recover`, `other`, `zt`, `samba`, `file`, `folder`, `image`, `notify`, `gateway`, `casaos`, `app_management`, `message_bus`, `local_storage`, `port`, `driver`, `batch`, `test`, `health`, `apps`, `container`). The dashboard treats the module as running when the gateway answers on it. |
 | `packages` | `common`, `amd64`, `arm64`: Debian package names (lower case, two to 64 characters, not ending in `-`, `+` or `.deb`, none twice in a list), at most 32 to a list and 40 in all. Installed by apt, without recommends, from the box's own sources: `common` and the list of the box's architecture. |
@@ -60,7 +62,7 @@ A box installs only what a **catalogue** names, at the tag it names, from the ar
 A box has two catalogues (from the core `v0.4.126` on; an older core reads only the first):
 
 - the catalogue of its release, `/usr/share/casaos/modules/catalogue.json`, with the module versions the release has been tested with, which the installer puts in place (schema 1, below);
-- the catalogue it fetches by itself, `/var/lib/casaos/modules/catalogue.json`, published by the repository `ReCasaOS/modules` at `https://github.com/ReCasaOS/modules/releases/latest/download/catalogue-2.json` (schema 2: the same modules, with a serial and the date it was generated; see the end of *How a release carries it*). It is how a module gets a new version without a new release of ReCasaOS.
+- the catalogue it fetches by itself, `/var/lib/casaos/modules/catalogue.json`, published by the repository `ReCasaOS/modules` at `https://github.com/ReCasaOS/modules/releases/latest/download/catalogue-3.json` (schema 3: the modules of ReCasaOS and those of other owners, with a serial and the date it was generated; see *Schema 3*). A core older than `v0.4.127` fetches `catalogue-2.json` beside it (schema 2, the modules of ReCasaOS only). It is how a module gets a new version without a new release of ReCasaOS.
 
 The box shows one list made from both: for each module, the entry with the highest tag that this system accepts (its operating system, architecture and ReCasaOS version); when the system accepts neither, the one with the highest tag; on the same tag, the release's entry. An online catalogue that is missing, cannot be read or does not pass every rule counts for nothing, and the list is the release's alone; a fetch that is not kept leaves the file the box had in place. The fetch is turned off with `OnlineCatalogue = false` in the `[modules]` section of `/etc/casaos/casaos.conf`: the online file is then not read at all.
 
@@ -90,7 +92,7 @@ An entry carries the `component` (the repository) and the full `manifest`, which
 |---|---|
 | `name` | as in the manifest, once in the catalogue. |
 | `component` | as in the manifest. |
-| `tier` | `core` (maintained here and proven on a real machine) or `community` (proven in CI against a test double, and said so before the install). |
+| `tier` | `core` (maintained here and proven on a real machine) or `community` (written outside ReCasaOS, reviewed when it enters the catalogue and not tested by ReCasaOS, which the box says before the install). |
 | `tag` | `v<number>.<number>.<number>`. |
 | `commit` | 40 lower-case hexadecimal digits: the commit that tag names. |
 | `assets` | `amd64` and `arm64`, at least one for a reader (the release build requires both); each has a `url` and a `sha256` (64 lower-case hexadecimal digits). The `url` is exactly `https://github.com/ReCasaOS/<component>/releases/download/<tag>/linux-<arch>-casaos-<stem>-<tag>.tar.gz` (no port, no user, no query, no other host, no other organisation) and at most 512 characters. |
@@ -327,7 +329,6 @@ Updates of a module are built. With the core `v0.4.126` or later, a module is up
 Not done:
 
 - **The proof on a real guest.** A QEMU run, in CI, that installs `virt` on Debian 12 and Ubuntu 24.04 against libvirt's test driver (no KVM), goes through the dirty cases (a corrupted archive, a path that goes up, a unit of the same name, the package lock held, a full disk, a killed install), removes it, and checks that nothing the module does not own changed. It has not been written or run.
-- **The first entry.** `release/modules.env` holds only comments: no release carries a catalogue, `--module` is refused, and the core says there is no catalogue. `virt` enters it with its repository at `ReCasaOS/CasaOS-VirtManagement`, a release (`v0.1.1`) cut after the proof, and its tag and commit pinned.
 - **A provenance attestation of the archive.** For a module of another owner, each archive carries a GitHub provenance attestation bound to the module's repository, its tag and the pinned commit, which the catalogue repository checks on every pull request (see *What binds an archive to its source*). The archives of the modules of ReCasaOS are bound to the SHA-256 their release publishes, to the pinned commit and to the allow-list of what they may write.
-- **`os_upgrade`.** The upgrade of the operating system does not make the calls yet: its readiness report refuses a machine with any module installed, and names the module, so that a machine whose virtual machines are running is not upgraded under them.
+- **`os_upgrade` on a real machine.** From release `v0.5.252` the upgrade of the operating system pauses the installed modules itself and resumes them, with the calls the manifest declares; its readiness report says which modules will be paused, and still refuses a module too old to say what it needs. This is proven by the tests of the core and of the modules, and not yet by an upgrade of a machine that runs virtual machines.
 - **What an update of a module does not do.** No uninstall of packages, no dependencies between modules, no signature beyond the pinned SHA-256.
