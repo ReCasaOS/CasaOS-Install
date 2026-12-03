@@ -25,6 +25,10 @@ Components: CasaOS-UI `v0.4.273` (was `v0.4.269`), CasaOS-LocalStorage `v0.4.77`
 - **The window to make a virtual machine offers "Start it when this machine starts" only when the VM module can do it** (v0.2.4 and later), as the detail page already did. ([ReCasaOS/CasaOS-UI#300](https://github.com/ReCasaOS/CasaOS-UI/pull/300))
 - **A box running CasaMOD keeps the new dashboard after an update.** CasaMOD put back, at each start, the page it saved at its first one, which still loaded the old dashboard. Once an update is kept, its saved page becomes the new one and CasaMOD is restarted, so its mods land on it. ([ReCasaOS/CasaOS-Install#476](https://github.com/ReCasaOS/CasaOS-Install/pull/476), refs [ReCasaOS/CasaOS#82](https://github.com/ReCasaOS/CasaOS/issues/82))
 
+### Proof
+
+The release run 47159905209 signed and published the installer on 2026-12-03; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 17:49Z. No leg opens the Logs page on a phone, reads a ZFS pool or runs CasaMOD: the phone layout and the time choice are proven by the interface's own tests and a mock dev server, the ZFS I/O by LocalStorage's tests on outputs captured from OpenZFS 2.1, 2.2 and 2.3 in virtual machines, the lost-line fix by AppManagement's own tests, and the CasaMOD refresh by the installer's shell test, not yet on a box with real disks or a real CasaMOD.
+
 ## [0.5.257] - 2026-12-03
 
 Components: CasaOS-LocalStorage `v0.4.76` (was `v0.4.75`), CasaOS-UI `v0.4.269` (was `v0.4.268`). The others as in v0.5.256.
