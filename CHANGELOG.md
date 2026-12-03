@@ -10,6 +10,10 @@ Components: CasaOS-LocalStorage `v0.4.76` (was `v0.4.75`), CasaOS-UI `v0.4.269` 
 
 - **A Btrfs mirror beside the mdadm RAID.** **Create a RAID** offers a Btrfs mirror (RAID1, data and metadata on two copies) first, and takes it by default when exactly two blank disks are offered. Its panel adds a disk, replaces one, takes one out (its data moves to the other disks first, and the panel says when it may be unplugged) and deletes the mirror. A monthly check reads every copy at an hour you choose and repairs from the other copy what it can; you may also start or stop one by hand. A mirror that started with a disk missing is put back on two copies once the disk is back or replaced. **Needs attention** names a lost disk by its model and serial, with its old name as a hint, and says what the last check repaired or could not. btrfs-progs is installed when the first mirror is made. A Btrfs filesystem made by hand is shown and may be checked, not changed. One disk of a mirror can no longer be formatted alone. Only mirrors: no other Btrfs RAID level, no snapshots. ([ReCasaOS/CasaOS-LocalStorage#47](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/47), [ReCasaOS/CasaOS-UI#298](https://github.com/ReCasaOS/CasaOS-UI/pull/298), refs [ReCasaOS/CasaOS#67](https://github.com/ReCasaOS/CasaOS/issues/67))
 
+### Proof
+
+The release run 47077946479 signed and published the installer on 2026-12-03; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 09:51Z. No leg makes a RAID: the Btrfs mirror is proven by LocalStorage's own tests, by a whole cycle on a real kernel with loop disks (create, lose a disk, start degraded, replace, back to two copies), and by the interface's own tests, not yet on a box with real disks.
+
 ## [0.5.256] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.268` (was `v0.4.267`). The others as in v0.5.255.
