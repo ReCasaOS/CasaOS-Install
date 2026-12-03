@@ -14,6 +14,10 @@ Components: CasaOS-UI `v0.4.268` (was `v0.4.267`). The others as in v0.5.255.
 
 - **A way to the Containers tab from the card of an app.** The menu of the card has a **Containers** entry under **Setting**. On the new dashboard (beta), the state under the name of the app ("Running") is a link to the tab; past one container, its hint says how many there are. The rest of the card still opens the app. Both are for an account that may change the app.
 
+### Proof
+
+The release run 46984606030 signed and published the installer on 2026-12-02, and 11 of the 12 install-check legs were green. The twelfth, Armbian, could not download its cloud image: Armbian's server (`dl.armbian.com`) answered 502 that whole evening, and the release stayed a pre-release. The leg was run again on 2026-12-03, once the server answered: the 12 legs are green and the promote job made the release Latest. No leg opens the settings of an app: the Containers tab is proven by the interface's own tests and by the local mock, not yet seen on a box.
+
 ## [0.5.255] - 2026-12-02
 
 Components: CasaOS-UI `v0.4.267` (was `v0.4.266`). The others as in v0.5.254.
@@ -25,6 +29,10 @@ Components: CasaOS-UI `v0.4.267` (was `v0.4.266`). The others as in v0.5.254.
 ### Changed
 
 - **Storage and Backups are the same cards in every zone of the new dashboard.** Moved to the left column or under the apps, they turned back into the panels of before the cards. They are now the cards they are on top, wherever they stand; the list of the drives, **Manage storage**, **Back up** and **Manage** are one click away, behind the card. Two cases keep a panel: an account that may only read keeps the panel of the drives, since its card opens nothing, and the two panels still stand beside the compact tiles.
+
+### Proof
+
+The release run 46980158459 signed and published the installer on 2026-12-02, and 11 of the 12 install-check legs were green. The twelfth, Armbian, could not download its cloud image (`dl.armbian.com` answered 502), and the release stayed a pre-release. The leg was run again on 2026-12-03: the 12 legs are green, and the promote job made the release Latest until v0.5.256 followed it a few minutes later. No leg opens the dashboard's layout: the two fixes are proven by the interface's own tests and by the local mock.
 
 ## [0.5.254] - 2026-12-02
 
@@ -47,6 +55,10 @@ Components: CasaOS-UI `v0.4.266` (was `v0.4.265`). The others as in v0.5.253.
 
 - The row on top takes the five measures only, and the window has buttons, no drag and drop.
 - A browser tab left open on an older interface, or an update that is put back, rewrites the shared list without the layout: the dashboard is then the default one again, and nothing else is lost.
+
+### Proof
+
+The release run 46957065167 signed and published the installer on 2026-12-02, and 11 of the 12 install-check legs were green. The twelfth, Armbian, could not download its cloud image (`dl.armbian.com` answered 502), and the release stayed a pre-release. The leg was run again on 2026-12-03: the 12 legs are green, and the promote job made the release Latest until v0.5.255 followed it a few minutes later. No leg opens the dashboard's layout: it is proven by the interface's own tests and by the local mock, not yet seen on a box.
 
 ## [0.5.253] - 2026-12-02
 
