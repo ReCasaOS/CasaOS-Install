@@ -3063,20 +3063,22 @@ if not os.environ.get("REPORT_ONLY"):
         cells = json.loads(f.read())
     with open(os.path.join(HERE, "os-upgrade-measure-legs.json"), newline="") as f:
         measured = json.loads(f.read())
-    check("the one leg is d11, the name the guest and the report know", [c["leg"] for c in cells] == ["d11"] and "d11" in report_text_ and 'd11' in guest_text)
+    check("the legs are d11 and d12, the names the guest and the report know", [c["leg"] for c in cells] == ["d11", "d12"] and all('"%s"' % x in report_text_ and x in guest_text for x in ("d11", "d12")))
+    # the system and the hop of each leg, as the report's LEGS has them (LEG above is d11's, the leg of the cases)
+    SYSTEMS = {"d11": ("debian", "11", "bullseye", "12", "bookworm"), "d12": ("debian", "12", "bookworm", "13", "trixie")}
     for c in cells:
         twin = next((m for m in measured if (m["id"], m["version"]) == (c["id"], c["version"])), None)
-        check("the image and the sums of %s %s are the ones the OS upgrade measurement boots" % (c["id"], c["version"]), twin is not None and all(c.get(k) == twin.get(k) for k in ("base", "image", "sums", "algo", "args", "docker_from")), (c, twin))
-        check("the %s leg is the system the report expects" % c["leg"], (c["id"], c["version"]) == (LEG["family"], LEG["version"]) and "%s-%s-" % (c["id"], c["version"]) in c["image"])
+        check("the image and the sums of %s %s are the ones the OS upgrade measurement boots" % (c["id"], c["version"]), twin is not None and all(c.get(k) == twin.get(k) for k in ("base", "image", "sums", "algo", "args")) and all(c[k] == twin[k] for k in ("docker_from",) if k in twin), (c, twin))
+        check("the %s leg is the system the report expects" % c["leg"], (c["id"], c["version"]) == SYSTEMS.get(c["leg"], ())[:2] and "%s-%s-" % (c["id"], c["version"]) in c["image"])
     d11 = cells[0]
     check("the Debian 11 leg is the owner's box: the archive's security line and Docker 28.0.4", d11.get("args") == "--use-debian-archive" and d11.get("docker_from") == "28.0.4")
-    if have_bash():
+    for leg_, system_ in SYSTEMS.items() if have_bash() else ():
         count[0] += 1
-        p_ = subprocess.run([BASH, "-c", 'source "$1"; leg_facts "$2"', "_", SCRIPT.replace("\\", "/"), "d11"], capture_output=True, text=True, env=dict(ENV, READINESS_LIB=READINESS.replace("\\", "/")))
-        if p_.stdout.split() == [LEG["family"], LEG["version"], LEG["codename"], LEG["to_version"], LEG["to_codename"]]:
-            print("ok: the guest's leg table is the report's")
+        p_ = subprocess.run([BASH, "-c", 'source "$1"; leg_facts "$2"', "_", SCRIPT.replace("\\", "/"), leg_], capture_output=True, text=True, env=dict(ENV, READINESS_LIB=READINESS.replace("\\", "/")))
+        if p_.stdout.split() == list(system_):
+            print("ok: the guest's leg table is the report's for %s" % leg_)
         else:
-            failures.append("the guest's leg_facts and the report's LEGS differ: %r" % p_.stdout)
+            failures.append("the guest's leg_facts and the report's LEGS differ for %s: %r" % (leg_, p_.stdout))
 
     # the plan job, run against the file of the legs
     plan_step_text = wf_runs.get("plan:The legs this run proves", "")
@@ -3101,7 +3103,8 @@ if not os.environ.get("REPORT_ONLY"):
             else:
                 print("ok: " + label)
 
-    plan_case("the plan for `all` is the Debian 11 leg", "all", 0, ["d11"])
+    plan_case("the plan for `all` is the Debian 11 and 12 legs", "all", 0, ["d11", "d12"])
+    plan_case("the plan for d12 is the Debian 12 leg alone", "d12", 0, ["d12"])
     plan_case("the plan for d11 is the Debian 11 leg alone", "d11", 0, ["d11"])
     plan_case("the plan for a leg that is none (u22: the readiness proof's, not this one) stops the run before any machine is booted", "u22", 1, None)
 
@@ -3165,7 +3168,7 @@ if not os.environ.get("REPORT_ONLY"):
         runs_yaml["plan:" + [s for s in doc["jobs"]["plan"]["steps"] if "run" in s][0]["name"]] = [s for s in doc["jobs"]["plan"]["steps"] if "run" in s][0]["run"]
         check("PyYAML reads the workflow, with the run blocks the plain parser found, dispatch-only, the inputs and the matrix of the plan job",
               doc.get("permissions") == {"contents": "read"} and list(doc[True]) == ["workflow_dispatch"] and set(doc[True]["workflow_dispatch"]["inputs"]) == {"tag", "legs"}
-              and doc[True]["workflow_dispatch"]["inputs"]["legs"]["options"] == ["all", "d11"] and runs_yaml == wf_runs and doc["jobs"]["vm"]["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}"
+              and doc[True]["workflow_dispatch"]["inputs"]["legs"]["options"] == ["all", "d11", "d12"] and runs_yaml == wf_runs and doc["jobs"]["vm"]["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}"
               and doc["jobs"]["vm"]["needs"] == "plan" and doc["jobs"]["vm"]["timeout-minutes"] == 90, "the two readings differ")
 
 if failures:

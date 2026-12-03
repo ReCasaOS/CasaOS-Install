@@ -25,7 +25,7 @@ What the guest did (os-plan-proof.sh), in this order, on a fresh Debian 11 cloud
   - the runbook of that plan (every block read by sh -n on the guest; its tree against what this report computes itself from the box's real sources);
   - a second plan at once (same plan_id), a plan with a hold on base-files (another plan_id, blocked by dist_kept_back, no runbook: a plan that does not keep the held
     package back lost it, and is a FAIL, never NOT TESTABLE), the DIRTY matrix
-    (a .sources file, a cdrom line, an alias, a line already at bookworm, a mixed file, a mirror that does not resolve, dpkg's lock held, a small tmpfs
+    (a .sources file, a cdrom line, an alias, a line already at the release the hop goes to, a mixed file, a mirror that does not resolve, dpkg's lock held, a small tmpfs
     over /var/tmp: each asks the plan, asserts the exact code (the failed update also has to carry, in its data, the list of the files that the sandbox left out of apt's configuration,
     the plan's own), undoes the dirt, and looks for a sandbox directory left behind; and three CANARIES, a
     fragment of apt's configuration with a real hook of `apt-get update` in it that a filter of the text does not see (a comment spliced into a word, an
@@ -57,15 +57,19 @@ if len(sys.argv) != 3:
     sys.exit(2)
 out_dir, leg = sys.argv[1], sys.argv[2]
 
-LEGS = {"d11": dict(family="debian", version="11", codename="bullseye", to_version="12", to_codename="bookworm", hop="debian-11-12")}
+LEGS = {"d11": dict(family="debian", version="11", codename="bullseye", to_version="12", to_codename="bookworm", hop="debian-11-12"),
+        "d12": dict(family="debian", version="12", codename="bookworm", to_version="13", to_codename="trixie", hop="debian-12-13")}
 PHASES = ("sources", "update", "upgrade", "dist-upgrade", "estimate", "parse")
 VERDICTS = ("ok", "needs_acceptance", "blocked")
 # the problems of a plan and their severity (the contract: pkg/osplan/plan.go)
 PROBLEMS = {"removal_protected": "blocked", "removal_essential": "blocked", "removal_manual": "needs_acceptance", "dist_kept_back": "blocked",
             "disk_short": "blocked", "downgrade": "blocked", "docker_held": "info"}
 BLOCKS = ("verify", "timers", "snapshot", "sources", "download", "minimal", "full", "prereboot", "after")
-EXPECTED_REMOVALS = ("fuse", "libsemanage1")                      # the measured removals of the Debian 11 to 12 plan (os-upgrade-measure-d11-12)
-MEASURED = {"dist_upgrade": dict(upgraded=384, new=75, removed=2, kept_back=0), "upgrade": dict(upgraded=274, new=0, removed=0, kept_back=111)}
+# the measured removals and counts of each leg's plan (d11: os-upgrade-measure-d11-12; d12: the first run of this leg, 2026-12-03)
+MEASURED_BY_LEG = {
+    "d11": dict(removals=("fuse", "libsemanage1"), dist_upgrade=dict(upgraded=384, new=75, removed=2, kept_back=0), upgrade=dict(upgraded=274, new=0, removed=0, kept_back=111)),
+    "d12": dict(removals=(), dist_upgrade=dict(upgraded=0, new=0, removed=0, kept_back=0), upgrade=dict(upgraded=0, new=0, removed=0, kept_back=0)),   # TO MEASURE
+}
 TOLERANCE = 0.15
 DOWNLOAD_MIN, DOWNLOAD_MAX = 100 * 10 ** 6, 2 * 10 ** 9           # plausible, and nothing more (the numbers re-tare the floors of the plan)
 EXTRA_MAX = 8 * 10 ** 9
@@ -116,7 +120,7 @@ STEPS = [
     Step("format", "a .sources (deb822) file in sources.list.d", "job", "sources_format", phase="sources", needle="osp-deb822.sources"),
     Step("cdrom", "a cdrom: line", "job", "sources_cdrom", phase="sources", needle="osp-cdrom.list"),
     Step("alias", "a suite that is an alias (stable)", "job", "sources_alias", phase="sources", needle="osp-alias.list"),
-    Step("target", "a line that is already at bookworm", "job", "sources_target", phase="sources", needle="osp-target.list"),
+    Step("target", "a line that is already at the release the hop goes to", "job", "sources_target", phase="sources", needle="osp-target.list"),
     Step("mixed", "a file with a line of the distribution and one of another repository", "job", "sources_mixed_file", phase="sources", needle="osp-mixed.list"),
     Step("busy", "dpkg's lock held by another process", "refused", "busy"),
     Step("noroom", "a small tmpfs over /var/tmp", "refused", "no_room", data={"path": "/var/tmp", "need": 671088640}),   # 671088640 = 640 MiB, what /var/tmp has to have free (SANDBOX_FLOOR)
@@ -279,9 +283,11 @@ def strings(x, limit=MAX_LISTED):
 
 try:
     if leg not in LEGS:
-        invalid("the leg is d11, not %r" % leg)
+        invalid("the leg is %s, not %r" % (" or ".join(sorted(LEGS)), leg))
         finish()
     L = LEGS[leg]
+    MEASURED = MEASURED_BY_LEG[leg]
+    EXPECTED_REMOVALS = MEASURED["removals"]
 
 
     # ---- the guest and what it recorded of itself ----------------------------------------------------------------------------------------

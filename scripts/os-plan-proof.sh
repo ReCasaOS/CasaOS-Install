@@ -8,6 +8,7 @@
 # the dashboard does: through the gateway, with the loopback secret (Authorization: Internal <secret>) the services use among themselves.
 #
 #   os-plan-proof.sh d11   Debian 11 (installed with --use-debian-archive): the plan of the hop to Debian 12
+#   os-plan-proof.sh d12   Debian 12: the plan of the hop to Debian 13
 #
 # In this order:
 #   0. the machine as the readiness proof prepares it (timers off, the installer, Docker 28.0.4, the four witness containers that come back by themselves, PackageKit
@@ -270,7 +271,7 @@ undone_target() { src_undone osp-target.list; }
 
 # a file that cannot be put aside as a file and rewritten as a file: a line of the distribution and one of another repository (Docker's own: a third party by its host name, which the
 # plan decides without a Release file; a host that is not Debian's archive and has none in apt's lists is "undecided" for the plan, which refuses it for that and not for this)
-dirty_mixed() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'deb http://deb.debian.org/debian %s main\ndeb https://download.docker.com/linux/debian bullseye stable\n' "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-mixed.list"; }
+dirty_mixed() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'deb http://deb.debian.org/debian %s main\ndeb https://download.docker.com/linux/debian %s stable\n' "${FROM_CODENAME}" "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-mixed.list"; }
 undo_mixed() { src_undo osp-mixed.list; }
 undone_mixed() { src_undone osp-mixed.list; }
 
@@ -396,8 +397,8 @@ main() {
     set -euo pipefail
     LEG="${1:-}"
     local facts
-    [ "${LEG}" = d11 ] || { echo "usage: $0 d11" >&2; exit 2; }
-    facts="$(leg_facts "${LEG}")" || { echo "usage: $0 d11" >&2; exit 2; }
+    case "${LEG}" in d11 | d12) ;; *) echo "usage: $0 d11|d12" >&2; exit 2 ;; esac
+    facts="$(leg_facts "${LEG}")" || { echo "usage: $0 d11|d12" >&2; exit 2; }
     read -r FAMILY FROM_VERSION FROM_CODENAME TO_VERSION TO_CODENAME <<<"${facts}"
     [[ "${PLAN_DISPOSABLE:-}" == 1 ]] ||
         { echo "This installs Docker, holds dpkg's lock, mounts over /var/tmp, puts a package on hold and plans an upgrade: run it on a disposable machine (PLAN_DISPOSABLE=1)." >&2; exit 2; }
