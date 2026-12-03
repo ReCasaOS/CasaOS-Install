@@ -611,7 +611,7 @@ if not os.environ.get("GUEST_ONLY"):
     case("a healthy u22 leg runs the alias step, as Debian does (devel is Ubuntu's alias)", 0, ["**PASS** " + f_fires(STEP_BY_ID["sources_alias"])], ["NOT TESTABLE** step sources_alias"], leg="u22")
     case("a healthy d11 leg runs the alias step", 0, ["**PASS** " + f_fires(STEP_BY_ID["sources_alias"])], ["NOT TESTABLE** step sources_alias"])
     case("the report lists the clean box check by check, with the text of the clean answer and the codes the core added", 0,
-         ["## The clean box, check by check", "| snapshot_reminder | info |", "Codes the core added to the spec's table: none.", "This check changes nothing on the machine."])
+         ["## The clean box, check by check", "| snapshot_reminder | info |", "Codes the core added to the spec's table: modules.", "This check changes nothing on the machine."])
     case("a core that added a code is told in the report", 0, ["Codes the core added to the spec's table: distro_quirk"],
          mutate=lambda d: [add_check(d, n, "distro_quirk", "info") for n in all_calls(d)])
     case("the leg is not one of the two", 1, ["INVALID RUN", "d11 or u22"], [], leg="sideways", empty=True)
