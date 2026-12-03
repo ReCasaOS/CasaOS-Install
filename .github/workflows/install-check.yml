@@ -3242,6 +3242,9 @@ jobs:
     name: Install on ${{ matrix.name }} (amd64, QEMU)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # A leg marked optional is run and shown like the others, red when it fails, and does not hold the release back:
+    # the check passes without it. For a system whose image comes from a server that has been down for hours.
+    continue-on-error: ${{ matrix.optional == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -3299,6 +3302,9 @@ jobs:
           # partition, and has no cloud-init: the user is written into the disk.
           # The link follows Armbian's newest release; its sums sit next to the
           # file it redirects to, as <file>.sha.
+          # Optional: dl.armbian.com answered 502 for a whole evening (2026-12-02)
+          # and kept three releases from being offered. A failure of this leg is
+          # still to be read: it may be the installer's.
           - name: Armbian (x86, Trixie)
             id: debian
             version: '13'
@@ -3307,6 +3313,7 @@ jobs:
             uefi: true
             seed: customize
             variant: armbian
+            optional: true
           # DietPi's VM image, the plain BIOS one. It keeps Debian's os-release and
           # has no cloud-init: the user is written into the disk, and DietPi then
           # sets itself up on first boot from /boot/dietpi.txt. The file is rebuilt

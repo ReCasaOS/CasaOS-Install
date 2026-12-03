@@ -145,9 +145,17 @@ unpinned="$(grep -HE '^ +(- )?uses: ' "${workflow}" "${install_check}" | grep -v
 [ -z "${unpinned}" ] || fail "actions that are not named by their commit:
 ${unpinned}"
 
+# one leg of the install check, and one only, may fail without holding the release back: Armbian's, whose image
+# comes from a server that was down for hours
+grep -qxF '    continue-on-error: ${{ matrix.optional == true }}' "${install_check}" ||
+    fail "the legs of the install check do not read which of them is optional"
+[ "$(grep -cE '^ +continue-on-error:' "${install_check}")" = 1 ] || fail "more than one place of the install check lets a failure pass"
+optional="$(awk '/^          - name: /{name=$0} /^            optional: true$/{print name}' "${install_check}" | sed 's/^ *- name: //')"
+[ "${optional}" = "Armbian (x86, Trixie)" ] || fail "the optional legs of the install check are not Armbian alone: ${optional}"
+
 checkouts="$(grep -cE 'uses: actions/checkout@' "${workflow}" || true)"
 without_token="$(grep -cE '^ +persist-credentials: false$' "${workflow}" || true)"
 [ "${checkouts}" -gt 0 ] && [ "${checkouts}" = "${without_token}" ] ||
     fail "${checkouts} checkouts, ${without_token} of them leave no token behind"
 
-echo "ok: release.yml signs install.sh in release-signing, publishes a pre-release with its signature, promotes it after the install check, and names its actions by commit"
+echo "ok: release.yml signs install.sh in release-signing, publishes a pre-release with its signature, promotes it after the install check, which Armbian alone may fail, and names its actions by commit"
