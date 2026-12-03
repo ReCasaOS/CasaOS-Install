@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.259] - 2026-12-03
+
+Components: CasaOS `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.274` (was `v0.4.273`). The others as in v0.5.258.
+
+### Fixed
+
+- **An upgrade of the system is refused before it starts when GRUB is set to be written to something that is not a disk.** On a machine that starts in BIOS mode, the package of GRUB keeps the list of the devices it writes itself to. When that list names a RAID array (some hosting images do, with `/boot` on an array), the update of GRUB ended in error in the middle of the upgrade, after the point of no return, and the upgrade stopped there. The readiness report now refuses such a machine, names what kind of device is in the list, and says how to set the disks again (`sudo dpkg-reconfigure grub-pc`); the plan's first block stops on it as well, and on a device that is gone. A disk or a partition passes. ([ReCasaOS/CasaOS#239](https://github.com/ReCasaOS/CasaOS/pull/239), [ReCasaOS/CasaOS-UI#305](https://github.com/ReCasaOS/CasaOS-UI/pull/305), [ReCasaOS/CasaOS-UI#308](https://github.com/ReCasaOS/CasaOS-UI/pull/308))
+
 ## [0.5.258] - 2026-12-03
 
 Components: CasaOS-UI `v0.4.273` (was `v0.4.269`), CasaOS-LocalStorage `v0.4.77` (was `v0.4.76`), CasaOS-AppManagement `v0.4.147` (was `v0.4.146`). The others as in v0.5.257.
