@@ -84,6 +84,8 @@ func proofBox(t *testing.T, l proofLeg, step string) *fakeProbe {
 		f.installed(pkg("grub-pc", "2.06-2ubuntu7")+pkg("grub-efi-amd64-signed", "1.187.9+2.06-2ubuntu14.4"), bootloaderPackages...)
 		f.set("/var/cache/debconf/config.dat", "Name: grub-pc/install_devices\nTemplate: grub-pc/install_devices\nValue: /dev/vda\nFlags: seen\n")
 		f.set("/dev/vda", "")
+		// the core asks what kind of device GRUB is set on: a whole disk here
+		f.on(lsblkOf("/dev/vda:disk"), 0, argvLsblk("/dev/vda")...)
 	}
 	// Docker from Docker's repository, and the witnesses
 	f.installed(pkg("docker-ce", l.dockerInst), "docker-ce", "docker.io")
