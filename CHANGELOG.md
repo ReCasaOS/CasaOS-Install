@@ -2,6 +2,29 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.258] - 2026-12-03
+
+Components: CasaOS-UI `v0.4.273` (was `v0.4.269`), CasaOS-LocalStorage `v0.4.77` (was `v0.4.76`), CasaOS-AppManagement `v0.4.147` (was `v0.4.146`). The others as in v0.5.257.
+
+### Added
+
+- **The Logs page on a phone.** Under 768 px, the filters card gives way to one line of tools: the search, **Filters** (with the number of filters set) and an actions button. The filters set show as chips, each taken away by its cross. **Filters** opens a sheet from the bottom (range, level and output as segments, the box on a master, regex); the actions button opens another one (Pause, Now, Download, Clear, the time, and Restart and Stop for one app the account may change). With one app read, its name is left out of each line. ([ReCasaOS/CasaOS-UI#302](https://github.com/ReCasaOS/CasaOS-UI/pull/302))
+- **The time of a log line, to choose.** Full, short (hours and minutes) or not shown: a phone shows it short and a wider screen in full, until this browser chooses, from the sheet or from a select beside the actions.
+
+### Changed
+
+- **A warning or an error in the logs carries a badge** after the time (WARN, ERROR) instead of a tinted row; an ordinary line has none.
+
+### Fixed
+
+- **Scrolling up in the logs no longer stops at 20 000 lines.** Older pages are read past it, the newest lines go instead, and **Now** reads the live end again. ([ReCasaOS/CasaOS-UI#301](https://github.com/ReCasaOS/CasaOS-UI/pull/301))
+- **Clear stays cleared on a fleet box.** The lines a fleet box sends again at each poll no longer come back after **Clear**.
+- **No line of the logs is lost when the size cap removes today's file.** A read that went on from a line of that file found nothing, then began in the middle of a line, once the file was made again; and a line written during the removal went with it. ([ReCasaOS/CasaOS-AppManagement#112](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/112))
+- **The live I/O of the ZFS tab shows on OpenZFS 2.1 to 2.3.** It read a counter these versions do not have; it now adds up the counters of the pool's datasets (volumes are not counted). The parsers are now tested on outputs captured on OpenZFS 2.1, 2.2 and 2.3. ([ReCasaOS/CasaOS-LocalStorage#48](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/48))
+- **Create Storage and Create RAID sit above the tabs of the Storage manager on a phone**, no longer over them. ([ReCasaOS/CasaOS-UI#299](https://github.com/ReCasaOS/CasaOS-UI/pull/299))
+- **The window to make a virtual machine offers "Start it when this machine starts" only when the VM module can do it** (v0.2.4 and later), as the detail page already did. ([ReCasaOS/CasaOS-UI#300](https://github.com/ReCasaOS/CasaOS-UI/pull/300))
+- **A box running CasaMOD keeps the new dashboard after an update.** CasaMOD put back, at each start, the page it saved at its first one, which still loaded the old dashboard. Once an update is kept, its saved page becomes the new one and CasaMOD is restarted, so its mods land on it. ([ReCasaOS/CasaOS-Install#476](https://github.com/ReCasaOS/CasaOS-Install/pull/476), refs [ReCasaOS/CasaOS#82](https://github.com/ReCasaOS/CasaOS/issues/82))
+
 ## [0.5.257] - 2026-12-03
 
 Components: CasaOS-LocalStorage `v0.4.76` (was `v0.4.75`), CasaOS-UI `v0.4.269` (was `v0.4.268`). The others as in v0.5.256.
