@@ -10,6 +10,10 @@ Components: CasaOS `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.274` (was `v0.4.
 
 - **An upgrade of the system is refused before it starts when GRUB is set to be written to something that is not a disk.** On a machine that starts in BIOS mode, the package of GRUB keeps the list of the devices it writes itself to. When that list names a RAID array (some hosting images do, with `/boot` on an array), the update of GRUB ended in error in the middle of the upgrade, after the point of no return, and the upgrade stopped there. The readiness report now refuses such a machine, names what kind of device is in the list, and says how to set the disks again (`sudo dpkg-reconfigure grub-pc`); the plan's first block stops on it as well, and on a device that is gone. A disk or a partition passes. ([ReCasaOS/CasaOS#239](https://github.com/ReCasaOS/CasaOS/pull/239), [ReCasaOS/CasaOS-UI#305](https://github.com/ReCasaOS/CasaOS-UI/pull/305), [ReCasaOS/CasaOS-UI#308](https://github.com/ReCasaOS/CasaOS-UI/pull/308))
 
+### Proof
+
+The release run 47169103635 signed and published the installer on 2026-12-03; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 18:40Z. No leg has GRUB set to be written to a RAID array, and none upgrades the system: the refusal is proven by the core's own tests (the readiness check on a fake machine, the plan's first block on fake commands) and by the interface's tests of its sentence. The machine the upgrade stopped on was mended by hand and finished its upgrade; the refusal itself is not yet seen on a real box.
+
 ## [0.5.258] - 2026-12-03
 
 Components: CasaOS-UI `v0.4.273` (was `v0.4.269`), CasaOS-LocalStorage `v0.4.77` (was `v0.4.76`), CasaOS-AppManagement `v0.4.147` (was `v0.4.146`). The others as in v0.5.257.
