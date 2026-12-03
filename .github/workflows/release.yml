@@ -99,6 +99,9 @@ jobs:
       - name: Check the installer and the uninstaller on boxes that are not the usual one
         run: bash scripts/test-install-hard-cases.sh
 
+      - name: Check what the installer does for CasaMOD's copy of the dashboard
+        run: bash scripts/test-install-casamod.sh
+
       - name: Check that an update that fails puts the box back as it was
         timeout-minutes: 5
         run: bash scripts/test-install-undo.sh
