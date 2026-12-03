@@ -1782,6 +1782,27 @@ DownloadAndInstallCasaOS() {
     done
 }
 
+# CasaMOD, a community app that injects mods into the dashboard, keeps
+# index.html.bak from its first start and copies it back over index.html at
+# every start: after an update it would bring the old dashboard back. The new
+# page becomes its backup, and CasaMOD is restarted so its mods land on it.
+# Only once the update is kept for good: an undo puts the old page back.
+Refresh_CasaMOD_Backup() {
+    local www="${CASA_WWW_DIR:-/var/lib/casaos/www}"
+    [[ -f "${www}/index.html.bak" && -f "${www}/index.html" ]] || return 0
+    if ! ${sudo_cmd} cp -f "${www}/index.html" "${www}/index.html.bak"; then
+        Show 3 "Could not refresh the dashboard copy CasaMOD keeps: restart CasaMOD after the next update."
+        return 0
+    fi
+    command -v docker >/dev/null 2>&1 || return 0
+    local name
+    # by its name or its image: a container someone renamed is still CasaMOD
+    for name in $(${sudo_cmd} docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk 'tolower($0) ~ /casamod/ {print $1}'); do
+        Show 2 "Restarting ${name}, so that its mods come back on the new dashboard..."
+        ${sudo_cmd} docker restart "${name}" >/dev/null || Show 3 "Could not restart ${name}: restart it to see its mods again."
+    done
+}
+
 Clean_Temp_Files() {
     Show 2 "Clean temporary files..."
     ${sudo_cmd} rm -rf "${TMP_DIR}" || Show 1 "Failed to clean temporary files"
@@ -2496,6 +2517,7 @@ ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed
 ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
+Refresh_CasaMOD_Backup
 
 # The dashboard's update dialog waits for this line in its log.
 if ! [[ -t 1 ]]; then
