@@ -772,11 +772,20 @@ Distribution_Variant() {
     done
 }
 
+# Red Hat family with dnf (Rocky, AlmaLinux, Fedora, CentOS, RHEL).
+Is_RHEL_Family() {
+    command -v dnf >/dev/null 2>&1 && [[ " ${ID:-} ${ID_LIKE:-} " == *" rhel "* || " ${ID:-} ${ID_LIKE:-} " == *" fedora "* ]]
+}
+
+Is_Rocky_Or_Alma() {
+    [[ "${ID:-}" == rocky || "${ID:-}" == almalinux ]]
+}
+
 # 2 Check Distribution
 Check_Distribution() {
     sType=0
     notice=""
-    local variant refusal="" name="${DIST}" base=""
+    local variant refusal="" name="${DIST}" base="" rhel_major="" rhel_known=0
     variant="$(Distribution_Variant)"
     case "${variant}" in
     proxmox)
@@ -798,6 +807,14 @@ Check_Distribution() {
     esac
     if [[ "${ID:-}" == devuan ]]; then
         refusal="Devuan runs without systemd, which every ReCasaOS service needs."
+    fi
+    if Is_Rocky_Or_Alma; then
+        rhel_major="${VERSION_ID:-}"
+        rhel_major="${rhel_major%%.*}"
+        case "${rhel_major}" in
+        9 | 10) rhel_known=1 ;;
+        [0-8]) refusal="Rocky Linux and AlmaLinux 8 and older are not supported: ReCasaOS needs release 9 or 10." ;;
+        esac
     fi
     if [[ -n "${refusal}" ]]; then
         if [[ "$(Previous_Release)" == new ]]; then
@@ -838,11 +855,17 @@ Check_Distribution() {
     *trisquel*) ;;
 
     *)
-        sType=3
-        notice="We have not tested it on this system and it may fail to install."
+        # An 8 or older Rocky/Alma was refused above (an existing install goes on): no second notice.
+        if ! Is_Rocky_Or_Alma || [[ ${rhel_known} == 0 && -z "${refusal}" ]]; then
+            sType=3
+            notice="We have not tested it on this system and it may fail to install."
+        fi
         ;;
     esac
     Show ${sType} "Your Linux Distribution is : ${name} ${notice}"
+    if [[ ${rhel_known} == 1 ]]; then
+        Show 2 "On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, Docker and system updates, system upgrades and USB auto-mount: see the README."
+    fi
 
     if [[ ${sType} == 1 ]]; then
         select yn in "Yes" "No"; do
