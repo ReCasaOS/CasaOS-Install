@@ -1,6 +1,5 @@
 {
- "source": "the core's answer on the d12 leg's guest, run 47290495093 of os-plan-proof (2026-12-04): Debian's cloud image of Debian 12 after the installer, core of installer main",
- "mirrors_note": "the guest of that run did not copy /etc/apt/mirrors: these are the two lists of Debian's cloud image as the core decided them (both Debian's), to be replaced by the copy of the next run",
+ "source": "the core's answer on the d12 leg's guest, run 47290495093 of os-plan-proof (2026-12-04): Debian's cloud image of Debian 12 after the installer, core of installer main. The two lists of mirrors are the ones the guest of run 47298534818 copied from /etc/apt/mirrors (the same image)",
  "files": {
   "sources.list": "# See /etc/apt/sources.list.d/debian.sources\n",
   "sources.list.d/debian.sources": "Types: deb deb-src\nURIs: mirror+file:///etc/apt/mirrors/debian.list\nSuites: bookworm bookworm-updates bookworm-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\nTypes: deb deb-src\nURIs: mirror+file:///etc/apt/mirrors/debian-security.list\nSuites: bookworm-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n",
