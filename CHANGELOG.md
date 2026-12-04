@@ -10,6 +10,10 @@ Components: CasaOS `v0.4.146` (was `v0.4.145`), CasaOS-AppManagement `v0.4.148` 
 
 - **The box watches the addresses you name, and says when one stops answering.** *Settings* has an *Address monitoring* line, for the owner of the box: up to twenty addresses, an app of the box by its address on the network, a site, another machine. The box asks each one every minute, dashboard open or not. An address answers when its status is 2xx or 3xx; after three failed reads in a row it is down, and an alert is sent in a new category, on by default, then another when the address answers again. The new home has an *Addresses* card that says how many answer, with the status and the time of the last read of each, and an address that is down is listed in *Needs attention*. `localhost` is refused: an app of the box is watched by the address of the box on the network. Nothing is read in the five minutes after the box starts, nor while an update of Docker or an upgrade of the system holds the apps down. The list is part of the backup of the box. ([ReCasaOS/CasaOS#242](https://github.com/ReCasaOS/CasaOS/pull/242), [ReCasaOS/CasaOS-AppManagement#115](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/115), [ReCasaOS/CasaOS-UI#313](https://github.com/ReCasaOS/CasaOS-UI/pull/313))
 
+### Proof
+
+The release run 47382174978 signed and published the installer on 2026-12-04; the 14 install-check legs were green, the two of Armbian and the one of Raspberry Pi OS included, and the promote job made the release Latest at 17:31Z. The lock file of the release (`components.lock`) names CasaOS `v0.4.146`, CasaOS-AppManagement `v0.4.148` and CasaOS-UI `v0.4.278`. No leg watches an address: the reads, the outage after three failures and the alert are proven by the tests of the core, the window and the card by the dashboard's own tests and a look in a browser against the development stub. No address has been watched on a real box yet, and no alert of this kind was ever sent.
+
 ## [0.5.265] - 2026-12-04
 
 Components: CasaOS-UI `v0.4.277` (was `v0.4.276`). The others as in v0.5.264.
