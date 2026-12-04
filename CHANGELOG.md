@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.265] - 2026-12-04
+
+Components: CasaOS-UI `v0.4.277` (was `v0.4.276`). The others as in v0.5.264.
+
+### Added
+
+- **The global variables have a screen.** The variables given to every app of the box, an API key for example, could only be set through the API. *Settings* now has a *Global variables* line, for the owner of the box: it lists the variables with their values hidden, shows one value on request, and adds, edits or deletes one variable at a time. Each change brings the running apps up again to take it: the screen says so before it is made, with how many apps restart, and asks nothing when no app runs. A name takes letters, digits and `_`, and no digit first. ([ReCasaOS/CasaOS-UI#311](https://github.com/ReCasaOS/CasaOS-UI/pull/311))
+
 ## [0.5.264] - 2026-12-04
 
 Components: CasaOS-UI `v0.4.276` (was `v0.4.274`). The others as in v0.5.263.
