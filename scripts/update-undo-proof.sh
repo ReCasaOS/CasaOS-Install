@@ -66,11 +66,20 @@ fetch "${OLD}" "${WORK}/old.sh"
 fetch "${NEW}" "${WORK}/new.sh"
 
 # The installer of this checkout with the pins of ${NEW}: each placeholder takes
-# the value the published installer has on the line of the same variable.
+# the value the published installer has on the line of the same variable. A pull
+# request that adds a pin has no published line yet: that variable is new in this
+# checkout and takes its value from release/components.env, or a fixed word when
+# it is not there either (the proof runs on Debian and never uses such a pin);
+# the log says so, the candidate is then not purely the published pins.
 tr -d '\r' <"${ROOT}/install.sh" >"${WORK}/candidate.sh"
 while IFS='=' read -r var placeholder; do
-    value="$(sed -n "s/^readonly ${var}=\"\\(.*\\)\"\$/\\1/p" "${WORK}/new.sh")"
-    grep -q "^readonly ${var}=\"" "${WORK}/new.sh" || fail "the installer of ${NEW} has no ${var}"
+    if grep -q "^readonly ${var}=\"" "${WORK}/new.sh"; then
+        value="$(sed -n "s/^readonly ${var}=\"\\(.*\\)\"\$/\\1/p" "${WORK}/new.sh")"
+    else
+        value="$(sed -n "s/^${var}=//p" "${ROOT}/release/components.env" | tr -d '\r' | head -n 1)"
+        value="${value:-not-in-the-published-release}"
+        echo "new in this checkout, not in ${NEW}: ${var}=${value}"
+    fi
     sed -i "s|${placeholder}|${value}|g" "${WORK}/candidate.sh"
 done < <(sed -n 's/^readonly \([A-Z0-9_]*\)="\(__[A-Z0-9_]*__\)"$/\1=\2/p' "${WORK}/candidate.sh")
 if grep -n '__[A-Z][A-Z0-9_]*__' "${WORK}/candidate.sh"; then
