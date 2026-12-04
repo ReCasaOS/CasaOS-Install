@@ -62,7 +62,9 @@ A pre-release: it stays one until the work for Rocky Linux and AlmaLinux below i
 
 - **The installer's part of the work for Rocky Linux and AlmaLinux 9 and 10** (a reduced box: no modules, no Docker or system updates from the dashboard, no system upgrade, no USB auto-mount): packages with `dnf -y`, EPEL where a package comes from it, mergerfs from its project at a pinned version with its digest checked, Docker through get.docker.com, the dashboard's ports and Samba opened in firewalld and two SELinux booleans turned on, once and written down for the uninstaller. It has not run on those systems yet, and the services this release pins do not have their setup for that family. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-Install#514](https://github.com/ReCasaOS/CasaOS-Install/pull/514))
 
-install check: result added after the check
+### Proof
+
+The release run 47429622749 signed and published the installer on 2026-12-04 as a pre-release; the 15 install-check legs were green in the end, and the promote job did not run (`release/PRERELEASE`). The first try of the Armbian x86 leg stopped while downloading its image (10 minutes, 306 of 932 MB): the installer never ran there; the leg was run again and passed. The lock file of the release (`components.lock`) names CasaOS `v0.4.149`. On Debian 13, Raspberry Pi OS and Armbian x86 (Trixie) the installer said `E: Package 'wsdd' has no installation candidate` and installed `wsdd2`; on Debian 12 and Ubuntu 24.04 it installed `wsdd`; no unit had failed after the Debian 13 install. No leg asks the box for Windows discovery: that is proven in Debian 13 and Debian 12 containers running systemd ([ReCasaOS/CasaOS#247](https://github.com/ReCasaOS/CasaOS/pull/247)), not yet from a real Windows.
 
 ## [0.5.267] - 2026-12-04
 
