@@ -2,5 +2,5 @@ This release is held as a pre-release (owner's decision, 2026-12-04): it carries
 Rocky Linux and AlmaLinux, the installer's (#514) and, from this release, every pinned service's
 setup for that family, and none of it has run on those systems yet. It is promoted once the
 install-check legs for Rocky Linux and AlmaLinux are green against it.
-Promote it with: gh release edit v0.5.273 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
+Promote it with: gh release edit v0.5.274 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
 then delete this file in the next commit (or promote the later release that carries those pins).
