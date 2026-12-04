@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.260] - 2026-12-04
+
+Components: CasaOS `v0.4.144` (was `v0.4.143`). The others as in v0.5.259.
+
+### Fixed
+
+- **Tailscale's package source is put back after an upgrade of the system.** The installer writes Tailscale's apt source in a file of its own. An upgrade of the system put that file aside with the other vendors' sources and never put it back, so Tailscale had no source left to update from. The last block of the upgrade now writes it again for the new release, the way it does for Docker's; when Tailscale's repository does not answer, the file stays aside and the commands to put it back by hand are printed. The readiness report says it as a note with Docker's, where it warned on every box. A source of Tailscale's that shares its file with another vendor, or sits in `sources.list`, stays aside as before. ([ReCasaOS/CasaOS#240](https://github.com/ReCasaOS/CasaOS/pull/240))
+
 ## [0.5.259] - 2026-12-03
 
 Components: CasaOS `v0.4.143` (was `v0.4.142`), CasaOS-UI `v0.4.274` (was `v0.4.273`). The others as in v0.5.258.
