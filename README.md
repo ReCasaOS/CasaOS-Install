@@ -196,7 +196,7 @@ A ReCasaOS box sends anonymous statistics, so that the maintainers know how many
 <details>
 <summary>The two events of a failure</summary>
 
-`update_failed` comes from `/var/lib/casaos/update-failed`, which the installer writes when a run fails (the last failure wins) and the core deletes once sent, or unsent when the statistics are off:
+`update_failed` comes from `/var/lib/casaos/update-failed`, which the installer writes when a run fails (the last failure wins) and the core deletes once sent, or unsent when the statistics are off. A run with `--no-telemetry`, a run stopped with Ctrl-C, a mistyped option and a machine the installer's checks refuse leave none:
 
 | Property | Example | Source |
 |---|---|---|

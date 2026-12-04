@@ -235,8 +235,9 @@ PREVIOUS_FORK_RELEASE=""
 FORK_RELEASE_REPLACED=0
 # what this run replaces, as Write_Telemetry_Markers found it
 PREVIOUS_RELEASE=""
-# the step the run is at, for update-failed (Write_Update_Failed_Marker)
-INSTALL_STAGE=start
+# the step the run is at, for update-failed (Write_Update_Failed_Marker): empty
+# until the install begins, so that a mistyped option leaves nothing
+INSTALL_STAGE=""
 # What an update is about to change is kept here until the services' check has
 # passed (Save_For_Undo), and put back if the update fails (Undo_Update). Under
 # the folder of the checked installers, which a box backup leaves out.
@@ -540,8 +541,9 @@ onExit() {
         fi
     fi
 
-    # for the anonymous statistics: where the run stopped and what came back
-    if ((INSTALL_COMPLETED == 0)); then
+    # for the anonymous statistics: where the run stopped and what came back;
+    # not after Ctrl-C (130), the person's choice and not a failure of the release
+    if ((INSTALL_COMPLETED == 0 && exit_code != 130)); then
         Write_Update_Failed_Marker "${INSTALL_STAGE}" "${undo}"
     fi
 
@@ -1666,6 +1668,18 @@ Write_Telemetry_Markers() {
 # statistics are off. One that cannot be written changes nothing of the run.
 Write_Update_Failed_Marker() {
     local previous="${PREVIOUS_RELEASE:-}" marker="${CASA_STATE_DIR}/update-failed"
+    # not for a run that said --no-telemetry (it may stop before telemetry-off
+    # is written), nor for one that ended before the install began
+    if ((${NO_TELEMETRY:-0})) || [[ -z "$1" ]]; then
+        return 0
+    fi
+    # the checks of the machine refuse systems ReCasaOS is never installed on:
+    # nothing is made there, only a box's own update leaves its marker
+    case "$1" in
+    start | arch | os | distribution | requirements)
+        [[ -d "${CASA_STATE_DIR}" ]] || return 0
+        ;;
+    esac
     [[ -n "${previous}" ]] || previous="$(Previous_Release)"
     {
         ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" &&
@@ -2537,6 +2551,7 @@ while getopts ":p:h-:" arg; do
     esac
 done
 Validate_Module_Request
+INSTALL_STAGE=start
 
 # Existing CasaOS releases start this installer inside casaos.service. Move the
 # real update into its own systemd unit before the installer stops CasaOS.
