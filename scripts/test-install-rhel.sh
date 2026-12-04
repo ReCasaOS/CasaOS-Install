@@ -326,10 +326,11 @@ for f in Open_Firewall_For_Dashboard_And_Samba Let_Samba_Share_Data_Under_SELinu
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
+eval "$(sed -n "/^Record_Machine_Setting() {$/,/^}$/p" "${INSTALL_SH}")"
 CASA_STATE_DIR="${WORK}/state"
 STATE_FILE="${CASA_STATE_DIR}/machine-settings"
 Get_Gateway_Port() { echo "${GW_PORT:-80}"; }
-for tool in install tee; do ln -sf "$(command -v "${tool}")" "${BIN}/${tool}"; done
+for tool in install tee mv; do ln -sf "$(command -v "${tool}")" "${BIN}/${tool}"; done
 ln -sf "$(command -v mkdir)" "${BIN}/mkdir"
 for tool in firewall-cmd getenforce getsebool setsebool ip; do ln -sf stub "${BIN}/${tool}"; done
 
@@ -337,8 +338,8 @@ for tool in firewall-cmd getenforce getsebool setsebool ip; do ln -sf stub "${BI
 # route in internal), SELinux off, no smb.service; each case changes what it needs.
 msetup() {
     fresh
-    unset FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SMB_ABSENT SMB_FAIL GW_PORT
-    export FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SMB_ABSENT SMB_FAIL GW_PORT
+    unset FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL FW_RELOADFAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SE_GETFAIL SMB_ABSENT SMB_FAIL GW_PORT
+    export FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL FW_RELOADFAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SE_GETFAIL SMB_ABSENT SMB_FAIL GW_PORT
     SE_MODE=Disabled SMB_ABSENT=1
     rm -rf "${CASA_STATE_DIR}"
     for tool in firewall-cmd getenforce getsebool setsebool ip; do ln -sf stub "${BIN}/${tool}"; done
@@ -347,11 +348,12 @@ msetup() {
   --get-default-zone) echo "${FW_DEFAULT-public}" ;;
   --get-zone-of-interface=*) [[ -z "${FW_IFFAIL-}" ]] || exit 1; echo "${FW_IFZONE-internal}" ;;
   *--query-*) case "$*" in *"${FW_OPEN:-NOTHING}"*) echo yes ;; *) echo no; exit 1 ;; esac ;;
+  --reload) [[ -z "${FW_RELOADFAIL-}" ]] || exit 1 ;;
   *--add-*) case "$*" in *"${FW_FAIL:-NOTHING}"*) exit 1 ;; esac ;;
 esac'
     hook ip 'echo "${IP_ROUTE-default via 10.0.0.1 dev eth0 proto dhcp metric 100}"'
     hook getenforce 'echo "${SE_MODE}"'
-    hook getsebool 'case " ${SE_ON-} " in *" $1 "*) echo "$1 --> on" ;; *) echo "$1 --> off" ;; esac'
+    hook getsebool '[[ "$1" == "${SE_GETFAIL:-NOTHING}" ]] && exit 1; case " ${SE_ON-} " in *" $1 "*) echo "$1 --> on" ;; *) echo "$1 --> off" ;; esac'
     hook setsebool '[[ "$2" == "${SE_FAIL:-NOTHING}" ]] && exit 1 || true'
     hook systemctl 'if [[ "$1" == list-unit-files && -n "${SMB_ABSENT-}" ]]; then exit 1; fi; if [[ "$1" == enable && -n "${SMB_FAIL-}" ]]; then exit 1; fi'
 }
@@ -512,5 +514,86 @@ for pair in "debian 13" "fedora 43"; do
     apply ${pair}
     [[ "${status}" -eq 0 && ! -s "${CALLS}" && ! -e "${STATE_FILE}" && -z "${out}" ]] || fail "${pair}: something was done: $(calls) ${out}"
 done
+
+# --- the same functions as a process of their own, under errexit -------------------
+# run() above puts the call in a command substitution followed by ||, where set -e does
+# nothing. Here the extracted functions go to a script that bash -e runs as a child.
+PARTIAL_FILE="${STATE_FILE}.partial"
+EXERRS="${WORK}/errexit.sh"
+errexit_run() {
+    {
+        echo 'set -e'
+        declare -f Show Is_Rocky_Or_Alma Get_Gateway_Port Open_Firewall_For_Dashboard_And_Samba Let_Samba_Share_Data_Under_SELinux Start_Samba_If_Installed Apply_Machine_Settings
+        declare -f Record_Machine_Setting || true
+        printf 'sudo_cmd=""\nCASA_STATE_DIR=%q\nID=rocky\nVERSION_ID=9.5\nID_LIKE="rhel centos fedora"\nPATH=%q\n' "${CASA_STATE_DIR}" "${BIN}"
+        echo 'Apply_Machine_Settings'
+        echo 'echo reached-the-end'
+    } >"${EXERRS}"
+    set +e
+    { bash -e "${EXERRS}" >"${WORK}/errexit.out" 2>&1; } 2>/dev/null
+    status=$?
+    set -e
+    out="$(<"${WORK}/errexit.out")"
+}
+
+msetup
+SE_MODE=Enforcing SMB_ABSENT=''
+errexit_run
+[[ "${status}" -eq 0 && "${out}" == *reached-the-end ]] || fail "errexit, nominal: status ${status}: ${out}"
+[[ "$(adds)" == "${P}=public --add-port=80/tcp|${P}=public --add-port=443/tcp|${P}=public --add-service=samba|${P}=internal --add-port=80/tcp|${P}=internal --add-port=443/tcp|${P}=internal --add-service=samba|setsebool -P samba_export_all_rw on|setsebool -P samba_share_fusefs on|systemctl enable --now smb|" ]] || fail "errexit, nominal: adds: $(adds)"
+[[ "$(state)" == "firewall-port=public 80/tcp|firewall-port=public 443/tcp|firewall-service=public samba|firewall-port=internal 80/tcp|firewall-port=internal 443/tcp|firewall-service=internal samba|sebool=samba_export_all_rw|sebool=samba_share_fusefs|" && ! -e "${PARTIAL_FILE}" ]] || fail "errexit, nominal: state: $(state)"
+[[ "$(stat -c %a "${STATE_FILE}")" == 644 ]] || fail "errexit, nominal: mode"
+
+# every kind of command failing, one after the other and all at once
+for variant in 'FW_FAIL=--add-' 'FW_FAIL=80/tcp FW_RELOADFAIL=1' 'FW_IFFAIL=1' 'SE_GETFAIL=samba_export_all_rw' 'SE_FAIL=samba_share_fusefs' 'SMB_FAIL=1' 'NO_IP=1' 'FW_FAIL=80/tcp FW_RELOADFAIL=1 FW_IFFAIL=1 SE_GETFAIL=samba_export_all_rw SE_FAIL=samba_share_fusefs SMB_FAIL=1'; do
+    msetup
+    SE_MODE=Enforcing SMB_ABSENT=''
+    for kv in ${variant}; do
+        if [[ "${kv}" == NO_IP=1 ]]; then rm -f "${BIN}/ip"; else export "${kv}"; fi
+    done
+    errexit_run
+    [[ "${status}" -eq 0 && "${out}" == *reached-the-end && -f "${STATE_FILE}" && ! -e "${PARTIAL_FILE}" ]] || fail "errexit, ${variant}: status ${status}, state file missing or .partial left: ${out}"
+done
+msetup
+FW_FAIL=--add- SE_MODE=Enforcing SE_FAIL=samba_export_all_rw SE_GETFAIL=samba_share_fusefs SMB_ABSENT='' SMB_FAIL=1
+errexit_run
+[[ "${out}" == *"[3] Could not open 80/tcp"* && "${out}" == *"[3] Could not let SELinux allow samba_export_all_rw"* && "${out}" == *"[3] Could not start Samba"* && ! -s "${STATE_FILE}" ]] || fail "errexit, all failing: notices or state: ${out}"
+rm -f "${BIN}/ip"
+ln -sf stub "${BIN}/ip"
+
+# --- each change is written down as soon as it is made -----------------------------
+# killed after the first boolean: no final file, the partial one holds what was made
+msetup
+SE_MODE=Enforcing
+hook setsebool 'if [[ "$2" == samba_share_fusefs ]]; then kill -9 $PPID; fi'
+errexit_run
+[[ "${status}" -ne 0 && ! -e "${STATE_FILE}" ]] || fail "killed run: status ${status}, final file there"
+[[ "$(tr '\n' '|' <"${PARTIAL_FILE}")" == "firewall-port=public 80/tcp|firewall-port=public 443/tcp|firewall-service=public samba|firewall-port=internal 80/tcp|firewall-port=internal 443/tcp|firewall-service=internal samba|sebool=samba_export_all_rw|" ]] || fail "killed run: partial: $(tr '\n' '|' <"${PARTIAL_FILE}")"
+[[ "$(stat -c %a "${PARTIAL_FILE}")" == 644 ]] || fail "killed run: partial mode"
+# the next run: what was made answers yes or on, what was not reached is made now; each line once
+: >"${CALLS}"
+FW_OPEN='--query-' SE_ON=samba_export_all_rw
+hook setsebool '[[ "$2" == "${SE_FAIL:-NOTHING}" ]] && exit 1 || true'
+errexit_run
+[[ "${status}" -eq 0 && "${out}" == *reached-the-end ]] || fail "second run: status ${status}: ${out}"
+[[ "$(adds)" == "setsebool -P samba_share_fusefs on|" ]] || fail "second run: repeated or missed: $(adds)"
+[[ "$(state)" == "firewall-port=public 80/tcp|firewall-port=public 443/tcp|firewall-service=public samba|firewall-port=internal 80/tcp|firewall-port=internal 443/tcp|firewall-service=internal samba|sebool=samba_export_all_rw|sebool=samba_share_fusefs|" ]] || fail "second run: state: $(state)"
+[[ ! -e "${PARTIAL_FILE}" && "$(stat -c %a "${STATE_FILE}")" == 644 ]] || fail "second run: .partial left or wrong mode"
+# a third one finds the file and does nothing at all
+: >"${CALLS}"
+errexit_run
+[[ "${status}" -eq 0 && ! -s "${CALLS}" ]] || fail "third run: a command was run: $(calls)"
+
+# an append that fails: the notice, the status 0, the install goes on
+msetup
+SE_MODE=Enforcing
+rm -f "${BIN}/firewall-cmd"
+ln -sf stub "${BIN}/tee"
+hook tee 'while read -r _; do :; done; exit 1'
+errexit_run
+ln -sf "$(command -v tee)" "${BIN}/tee"
+[[ "${status}" -eq 0 && "${out}" == *reached-the-end ]] || fail "failing append: status ${status}: ${out}"
+grep -qF "[3] Could not write down 'sebool=samba_export_all_rw' in ${PARTIAL_FILE}" <<<"${out}" || fail "failing append: no notice: ${out}"
+[[ "$(adds)" == "setsebool -P samba_export_all_rw on|setsebool -P samba_share_fusefs on|" ]] || fail "failing append: the go-on: $(adds)"
 
 echo "test-install-rhel.sh: all cases passed"

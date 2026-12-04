@@ -1992,8 +1992,17 @@ Get_Gateway_Port() {
 }
 
 # The machine settings the installer changed, one line each, as the uninstaller
-# reads them back (see Apply_Machine_Settings).
-MACHINE_SETTINGS=""
+# reads them back (see Apply_Machine_Settings). Each line goes to this file the
+# moment its command has succeeded, so a run that is killed half way has not
+# lost what it made.
+MACHINE_SETTINGS_PARTIAL=""
+
+Record_Machine_Setting() {
+    if ! printf '%s
+' "$1" | ${sudo_cmd} tee -a "${MACHINE_SETTINGS_PARTIAL}" >/dev/null; then
+        Show 3 "Could not write down '$1' in ${MACHINE_SETTINGS_PARTIAL}: the change was made, but the uninstaller will not know about it."
+    fi
+}
 
 # On Rocky Linux and AlmaLinux with firewalld running: the dashboard's port, 443
 # and Samba are let in, in the default zone and in the zone of the interface that
@@ -2044,7 +2053,7 @@ Open_Firewall_For_Dashboard_And_Samba() {
             answer=$(${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${query}" 2>/dev/null) || answer=""
             if [[ "${answer}" == yes ]]; then continue; fi
             if ${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${add}" >/dev/null 2>&1; then
-                MACHINE_SETTINGS+="${line}"$'\n'
+                Record_Machine_Setting "${line}"
                 added=1
                 if [[ "${item}" == samba ]]; then
                     samba_added=1
@@ -2099,7 +2108,7 @@ Let_Samba_Share_Data_Under_SELinux() {
         current=$(${sudo_cmd} getsebool "${name}" 2>/dev/null) || current=""
         [[ "${current}" == *"--> off" ]] || continue
         if ${sudo_cmd} setsebool -P "${name}" on >/dev/null 2>&1; then
-            MACHINE_SETTINGS+="sebool=${name}"$'\n'
+            Record_Machine_Setting "sebool=${name}"
             set_any=1
         else
             Show 3 "Could not let SELinux allow ${name}. To do it yourself: sudo setsebool -P ${name} on"
@@ -2129,16 +2138,18 @@ Apply_Machine_Settings() {
     Is_Rocky_Or_Alma || return 0
     local state_file="${CASA_STATE_DIR}/machine-settings"
     if [[ -e "${state_file}" ]]; then return 0; fi
-    MACHINE_SETTINGS=""
+    MACHINE_SETTINGS_PARTIAL="${state_file}.partial"
+    # a .partial left by an interrupted run is kept: what it lists was made and stays noted
+    if ! { ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" && { [[ -e "${MACHINE_SETTINGS_PARTIAL}" ]] || ${sudo_cmd} install -m 0644 /dev/null "${MACHINE_SETTINGS_PARTIAL}"; }; }; then
+        Show 3 "Could not create ${MACHINE_SETTINGS_PARTIAL}: the settings made now will not be written down for the uninstaller."
+    fi
 
     Open_Firewall_For_Dashboard_And_Samba
     Let_Samba_Share_Data_Under_SELinux
     Start_Samba_If_Installed
 
-    if ! { ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" &&
-        ${sudo_cmd} install -m 0644 /dev/null "${state_file}" &&
-        printf '%s' "${MACHINE_SETTINGS}" | ${sudo_cmd} tee "${state_file}" >/dev/null; }; then
-        Show 3 "Could not write ${state_file}: the settings above were made, but the uninstaller will not know about them."
+    if ! ${sudo_cmd} mv -f "${MACHINE_SETTINGS_PARTIAL}" "${state_file}"; then
+        Show 3 "Could not write ${state_file}: the settings above were made, but the uninstaller may not know about them."
     fi
     return 0
 }
