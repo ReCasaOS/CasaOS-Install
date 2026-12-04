@@ -2568,7 +2568,8 @@ class Workflow(unittest.TestCase):
         for path in (BUILD_SCRIPT, os.path.join(HERE, "lib-fetch.sh"), os.path.join(HERE, "stage-modules.sh")):
             with open(path, encoding="utf-8") as f:
                 calls += [line for line in f if re.match(r"\s*(\S+=\"\$\()?curl ", line)]
-        self.assertEqual(len(calls), 3, calls)
+        # a new download changes this count, so its retry is looked at: the 4th is mergerfs's rpm for Rocky Linux and AlmaLinux (#514)
+        self.assertEqual(len(calls), 4, calls)
         for line in calls:
             self.assertIn("--retry 5", line)
 
