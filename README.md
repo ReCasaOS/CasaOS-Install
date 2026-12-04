@@ -148,15 +148,15 @@ Since v0.5.19 the dashboard's *System packages* update leaves Docker out and sho
 
 ## Anonymous statistics
 
-A ReCasaOS box sends anonymous statistics, so that the maintainers know how many boxes are running, which release they run, how fast they update after a release, and on what hardware: what GitHub's download counters cannot tell. They are **on by default**, and they say so: at the end of every install and upgrade, in a notice the dashboard shows once, and here. Any one of the three ways below turns them off.
+A ReCasaOS box sends anonymous statistics, so that the maintainers know how many boxes are running, which release they run, how fast they update after a release, whether updates fail, which modules run, and on what hardware: what GitHub's download counters cannot tell. They are **on by default**, and they say so: at the end of every install and upgrade, in a notice the dashboard shows once, and here. Any one of the three ways below turns them off.
 
 **Who receives them.** [PostHog](https://posthog.com) Cloud, in its EU region. The CasaOS core posts them to `https://eu.i.posthog.com/i/v0/e/`; the dashboard sends nothing.
 
-**When.** Two events: `heartbeat`, at most once every three hours, which counts the boxes running, and `version_changed`, once after an install or an upgrade, which measures how fast boxes update. A failed send waits for the next hourly check; nothing is queued.
+**When.** Four events: `heartbeat`, at most once every three hours, which counts the boxes running; `version_changed`, once after an install or an upgrade, which measures how fast boxes update; `update_failed`, once after a run of the installer that failed; and `module_failed`, once after a module's install, update or removal that failed. A failed send waits for the next hourly check; nothing is queued.
 
 **Which box.** A random UUID, made on first use and kept in `/var/lib/casaos/telemetry.json` (root only). It derives from nothing on the machine; a reinstall that removes `/var/lib/casaos` makes a new one.
 
-**What is sent.** These properties, on both events, `previous_distribution` on `version_changed` only. *See what is sent*, in the dashboard's settings, shows the values this box would send, built by the code that sends them.
+**What is sent.** These properties, on every event, `previous_distribution` on `version_changed` and `update_failed` only, and the few of their own that the two events of a failure add (below). *See what is sent*, in the dashboard's settings, shows the values this box would send, built by the code that sends them.
 
 <details>
 <summary>The properties, one by one</summary>
@@ -178,12 +178,50 @@ A ReCasaOS box sends anonymous statistics, so that the maintainers know how many
 | `disks` | `3` | entries of `/sys/block` whose resolved path is not under `/sys/devices/virtual/`, excluding `sr*` and `mmcblk*boot*` |
 | `storage_tb` | `4-8` | sum of those disks' sizes (`/sys/block/<d>/size` × 512 bytes), bucketed: `<0.5`, `0.5-1`, `1-2`, `2-4`, `4-8`, `8-16`, `16-32`, `32+` (TB, 10^12 bytes) |
 | `raid` | `true` | `/proc/mdstat` lists an active `md` array |
+| `update_channel` | `release`, `prerelease` | `/var/lib/casaos/update-channel`: `prerelease` when it says so, `release` otherwise |
+| `auto_update` | `true` | the switch of the night's automatic update, in `/var/lib/casaos/autoupdate.json`; `false` when the file is absent, `unknown` if unreadable |
+| `module_<name>` | `module_virt: "v0.2.5"` | one per installed module that a catalogue lists, with its version (`unknown` if unreadable); no such property when none is installed |
+| `modules_catalogue` | `17`, `off`, `none`, `image` | the serial of the online catalogue of the modules the box read, or why it read none (`off`, `none`, `unreadable`, `invalid`; `image` on a box built as an image); `unknown` if the list cannot be read |
+| `data_fs` | `ext4`, `btrfs`, `zfs`, `mergerfs` | the type of the filesystem that holds `/DATA` (through a link if it is one), from `/proc/mounts`; `fuse` for any other FUSE filesystem; `unknown` if unreadable |
+| `zfs` | `true` | a ZFS pool is imported (`/proc/spl/kstat/zfs/<pool>/state`) |
+| `btrfs_mirror` | `true` | a mounted Btrfs filesystem keeps its data as `raid1`, `raid1c3`, `raid1c4` or `raid10` (`/sys/fs/btrfs/<fsid>/allocation/data/`) |
+| `mergerfs` | `true` | a `fuse.mergerfs` mount is in `/proc/mounts` |
+| `lvm` | `true` | a device-mapper device is an LVM volume (`/sys/block/dm-*/dm/uuid` starts with `LVM-`) |
+| `cpu_model` | `Intel(R) N100`, `brcm,bcm2712` | an ARM board's SoC, the last entry of `/proc/device-tree/compatible`; else the first `model name` of `/proc/cpuinfo`; printable ASCII, 64 characters max; `unknown` otherwise |
+| `gpu` | `8086:46d1`, `10de:2504+8086:46d1`, `brcm,2712-v3d`, `none` | each PCI device of class `0x03` as `vendor:device`, and a board's own graphics device by the first entry of its device-tree node; sorted, joined by `+` |
+| `gpu_name` | `Alder Lake-N [UHD Graphics]` | the names of the PCI ones in `pci.ids` (pciutils or hwdata), in the order of `gpu`; absent when the box has no `pci.ids` or no PCI graphics device |
+
+</details>
+
+<details>
+<summary>The two events of a failure</summary>
+
+`update_failed` comes from `/var/lib/casaos/update-failed`, which the installer writes when a run fails (the last failure wins) and the core deletes once sent, or unsent when the statistics are off. A run with `--no-telemetry`, a run stopped with Ctrl-C and a mistyped option leave none, nor does a machine without ReCasaOS that the installer's first checks refuse (a box's own update that they stop does leave one):
+
+| Property | Example | Source |
+|---|---|---|
+| `target_distribution` | `v0.5.267` | the release the run was installing |
+| `previous_distribution` | `v0.5.266`, `new`, `upstream` | the release it was replacing, as in `version_changed` |
+| `stage` | `migrations` | the step it stopped at: `start`, `arch`, `os`, `distribution`, `requirements`, `depends`, `docker`, `addons`, `download`, `stop_services`, `keep_copy`, `migrations`, `install`, `services`; `interrupted` when the run was cut short (a power cut) and the next start put the release back |
+| `undo` | `put_back` | what came back: `none` (nothing had been changed yet, or a first install), `put_back`, `partly`, `nothing_back` |
+
+`module_failed` comes from `/var/lib/casaos/module-failed/<name>`, which a module's job writes when it fails; it is deleted unsent when no catalogue lists that module:
+
+| Property | Example | Source |
+|---|---|---|
+| `module` | `mcp` | the module's name |
+| `kind` | `install`, `update`, `remove` | what the job was |
+| `from_version`, `to_version` | `v0.4.0`, `v0.5.0`, `none` | the version before the job and the one it was installing (`unknown` on a box built as an image) |
+| `step` | `rollback_units` | the step the job failed at |
+| `undo` | `rolled_back` | what the job undid: `rolled_back`, `rolled_back_with_left`, `rollback_incomplete`, `none` |
+
+Any value that is not of the shape these tables give is sent as `unknown`.
 
 </details>
 
 Every event also carries `$process_person_profile: false`, so PostHog makes no person profile, and `$lib: "recasaos-core"`. PostHog derives the **country** from the address the event comes from: the project discards that address, and keeps the country and the continent only, every finer location being dropped before anything is stored.
 
-**Never sent:** IP address (discarded by the project setting), hostname, MAC address, serial numbers, disk names, labels or paths, installed apps, user accounts, anything about the local network.
+**Never sent:** IP address (discarded by the project setting), hostname, MAC address, serial numbers, disk names, labels or paths, installed apps, user accounts, anything about the local network, error messages or logs.
 
 ### Turning them off
 
