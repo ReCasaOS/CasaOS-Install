@@ -3522,14 +3522,45 @@ jobs:
           go -C tools/installer-sign build -o "${RUNNER_TEMP}/installer-sign" .
           "${RUNNER_TEMP}/installer-sign" verify --pub release/installer-signing.pub published/install.sh
 
+      # Armbian's link answers with a mirror of its choosing, and the one the runners get has sent the x86 image too
+      # slowly for the bound below (305 MB of 932 in ten minutes: v0.5.267, v0.5.273). vm-image-cache.yml keeps the
+      # newest image of each Armbian link in the cache, from main, where a release's run can read it. These two steps
+      # ask the link which file is the newest and take it from the cache when it is there; the next step checks its
+      # sum like a download's, and downloads it when it is not there.
+      - name: Which image the link gives
+        id: image
+        if: matrix.variant == 'armbian'
+        run: |
+          set -euo pipefail
+          url="$(curl -fsSIL --max-time 60 -o /dev/null -w '%{url_effective}' "${URL}")"
+          echo "${url}"
+          echo "url=${url}" >>"${GITHUB_OUTPUT}"
+          echo "file=${url##*/}" >>"${GITHUB_OUTPUT}"
+
+      - name: The image kept in the cache
+        if: matrix.variant == 'armbian'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: disk.img
+          key: vm-image-${{ steps.image.outputs.file }}
+
       - name: The distribution's cloud image
         # twenty seconds on a good day; curl gives up first, this is for whatever it does not bound
         timeout-minutes: 12
+        env:
+          RESOLVED: ${{ steps.image.outputs.url }}
         run: |
           set -euo pipefail
           if [ -n "${URL}" ]; then
             # Check the file the link redirected to, not whatever it points at a moment later
-            IMAGE_URL="$(curl -fsSL --max-time 600 -o disk.img -w '%{url_effective}' "${URL}")"
+            IMAGE_URL="${RESOLVED}"
+            if [ -z "${IMAGE_URL}" ]; then
+              IMAGE_URL="$(curl -fsSL --max-time 600 -o disk.img -w '%{url_effective}' "${URL}")"
+            elif [ -s disk.img ]; then
+              echo "taken from the cache"
+            else
+              curl -fsSL --max-time 600 -o disk.img "${IMAGE_URL}"
+            fi
             IMAGE="${IMAGE_URL##*/}"
             # Armbian puts the sum in <file>.sha, Raspberry Pi in <file>.sha256
             SUMS_URL="${IMAGE_URL}${SUMS:-.sha}"

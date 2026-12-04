@@ -164,8 +164,21 @@ grep -A1 -xF "      - name: The distribution's cloud image" <<<"${vm_job}" | gre
     fail "the download of a leg's image has no bound of its own"
 grep -A2 -xF '      - name: Boot it' <<<"${vm_job}" | grep -qxF '        timeout-minutes: ${{ matrix.timeout && 45 || 20 }}' ||
     fail "the boot of a leg has no bound of its own"
-[ "$(grep -cE 'curl -fsSL --max-time (600|60) ' <<<"${vm_job}")" = 3 ] && ! grep -qE 'curl -fsSL (-o disk\.img|"\$\{SUMS_URL\}")' <<<"${vm_job}" ||
+[ "$(grep -cE 'curl -fsSI?L --max-time (600|60) ' <<<"${vm_job}")" = 5 ] && ! grep -qE 'curl -fsSI?L (-o |"\$\{(SUMS_URL|URL)\}")' <<<"${vm_job}" ||
     fail "a download of a leg's image may wait for ever"
+# an Armbian image comes from the cache when vm-image-cache.yml has put it there: that workflow keeps the images of
+# the same links, saves one only after its sum is checked, and names its actions by their commit
+image_cache="${3:-$(dirname "${workflow}")/vm-image-cache.yml}"
+links() { grep -oE 'url: https://dl\.armbian\.com/[^ ]+' "$1" | tr -d '\r' | sort; }
+[ -n "$(links "${install_check}")" ] && [ "$(links "${install_check}")" = "$(links "${image_cache}")" ] ||
+    fail "vm-image-cache.yml does not keep the images of the Armbian links the install check boots"
+[ "$(grep -cF 'key: vm-image-${{ steps.image.outputs.file }}' "${install_check}" "${image_cache}" | awk -F: '{print $NF}' | paste -sd' ')" = "1 2" ] ||
+    fail "the install check and vm-image-cache.yml do not name a cached image the same way"
+awk '/sha256sum --check/{sum=NR} /uses: actions\/cache\/save@/{save=NR} END{exit !(sum && save && sum < save)}' "${image_cache}" ||
+    fail "vm-image-cache.yml may save an image whose sum it has not checked"
+unpinned="$(grep -HE '^ +(- )?uses: ' "${image_cache}" | grep -vE 'uses: (\./|[^@ ]+@[0-9a-f]{40}( |$))' || true)"
+[ -z "${unpinned}" ] || fail "actions that are not named by their commit:
+${unpinned}"
 
 checkouts="$(grep -cE 'uses: actions/checkout@' "${workflow}" || true)"
 without_token="$(grep -cE '^ +persist-credentials: false$' "${workflow}" || true)"

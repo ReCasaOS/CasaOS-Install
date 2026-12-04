@@ -1,0 +1,84 @@
+name: vm-image-cache
+
+# Keeps the newest Armbian images in the cache, for the install check.
+#
+# Armbian's download link answers with a mirror of its choosing, and the one
+# the runners get has sent the x86 image at half a megabyte a second: 305 MB of
+# 932 when the install check's ten minutes ran out, release after release. That
+# leg may fail without holding a release back, so nothing was blocked, and
+# nothing was tested on Armbian either.
+#
+# Here the same download has an hour. The file is saved under its own name once
+# its sum is checked, and the install check takes it from the cache instead of
+# the mirror (install-check.yml, "The image kept in the cache"). A cache saved
+# by a run on main can be read by a release's run; one saved by a release's run
+# cannot be read by the next release's, which is why this is a workflow of its
+# own, run every night and by hand. When Armbian publishes a new image the link
+# gives a new name, and the next night keeps that one.
+#
+# What it does not do: the install check still asks the link which file is the
+# newest, so a link that does not answer fails that leg as before.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-image-cache
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    name: Keep the image of ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the links of install-check.yml's Armbian legs: scripts/test-release-workflow.sh holds the two lists equal
+          - name: Armbian (x86, Trixie)
+            url: https://dl.armbian.com/uefi-x86/Trixie_cloud_minimal-qcow2
+          - name: Armbian (arm64, Trixie)
+            url: https://dl.armbian.com/uefi-arm64/Trixie_cloud_minimal-qcow2
+    env:
+      URL: ${{ matrix.url }}
+    steps:
+      - name: Which image the link gives
+        id: image
+        run: |
+          set -euo pipefail
+          url="$(curl -fsSIL --max-time 60 -o /dev/null -w '%{url_effective}' "${URL}")"
+          echo "${url}"
+          echo "url=${url}" >>"${GITHUB_OUTPUT}"
+          echo "file=${url##*/}" >>"${GITHUB_OUTPUT}"
+
+      - name: Is it kept already
+        id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: disk.img
+          key: vm-image-${{ steps.image.outputs.file }}
+          lookup-only: true
+
+      - name: Fetch it and check its sum
+        if: steps.kept.outputs.cache-hit != 'true'
+        timeout-minutes: 65
+        env:
+          IMAGE_URL: ${{ steps.image.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 3600 -o disk.img "${IMAGE_URL}"
+          # Armbian puts the sum in <file>.sha, as "<sum> name"
+          curl -fsSL --max-time 60 "${IMAGE_URL}.sha" | awk -v f="${IMAGE_URL##*/}" '$2 == f {print $1 "  disk.img"}' | sha256sum --check
+
+      - name: Keep it
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: disk.img
+          key: vm-image-${{ steps.image.outputs.file }}
