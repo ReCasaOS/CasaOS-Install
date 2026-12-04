@@ -136,27 +136,27 @@ A virtual machine can have a whole graphics card to itself, for example to run C
 
 Open a virtual machine managed by the dashboard, then its **Graphics card** tab. Each card of the box has a line. **Reserve for virtual machines** hands the card over to virtual machines.
 
-- **The apps lose the card.** From then on no app sees it. An app that asks for it starts without it, and its settings read `Reserved for virtual machines`.
+- **The apps lose the card.** From then on no app sees it. An app that asks for it starts without it, and its settings read `Kept for virtual machines`.
 - **The box does not stop anything for you.** If a running app uses the card, the window lists it and the button stays blocked until you stop that app yourself.
-- **The box does not restart.** Reserving and giving back both happen while it runs.
+- **The box does not restart.** Reserving and giving back do not restart the box.
 - **The box remembers.** When it starts again, it tries to take the card again. If it cannot, the tab says why.
 
-To get the card back, press **Give back to the box** on the card's line. It is refused while a running virtual machine holds the card.
+To end the reservation, press **Give back to the box** on the card's line. It is refused while a running virtual machine holds the card. Virtual machines that had the card keep it in their settings, and do not start until the card is reserved again.
 
-Then switch the card on for a virtual machine that is turned off. The machine sees it as a PCI device. If the card has an audio function (HDMI audio, for instance), it goes along with the card.
+Then switch the card on for a virtual machine that is turned off. The machine sees it as a graphics card plugged into it. If the card has its own sound output (HDMI audio, for instance), that goes along with the card.
 
 ### What the box must have
 
-The tab says, for each card, whether it can be given to a virtual machine, and if not, why. Two things have to be true first.
+The tab says, for each card, whether it can be given to a virtual machine, and if not, why. Two things have to be true on the box itself. If either is missing, the tab refuses the card and says so.
 
 1. **VT-d (Intel) or AMD-Vi (AMD) is on in the BIOS.** It is sometimes called IOMMU or virtualization for I/O, and is separate from the plain virtualization switch.
-2. **The kernel uses it.** Some kernels leave the IOMMU off on Intel. Ubuntu 22.04 does: add `intel_iommu=on` to the kernel's command line (in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`), run `sudo update-grub` and reboot. The dashboard does not write this line for you, and it reads the real state of the box rather than guess it from the version.
+2. **The kernel uses it.** Some kernels leave the IOMMU off on Intel. Ubuntu 22.04 does. On a box that boots with GRUB, as Debian and Ubuntu do by default: add `intel_iommu=on` to the kernel's command line (in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`), run `sudo update-grub` and reboot. The dashboard does not write this line for you, and it reads the real state of the box rather than guess it from the version.
 
 ### A group shared with other devices
 
-The IOMMU puts devices in groups, and a group goes to a virtual machine as a whole. When the card's group holds something else, such as a disk controller or a network card, the tab refuses it and names the group.
+The IOMMU puts devices in groups, and a group goes to a virtual machine as a whole. When the card's group holds something else, such as a disk controller or a network card, the tab refuses it and says why.
 
-The box does not work around this. Kernel options that force the groups apart weaken the wall between the virtual machine and the box, so the dashboard does not offer them. On some boards another slot gives the card a group of its own: your board's manual says which.
+The box does not work around this. Kernel options that force the groups apart weaken the wall between the virtual machine and the box, so the dashboard does not offer them. On some boards, a different slot puts the card in a group of its own.
 
 ### The driver goes inside the virtual machine
 
@@ -165,10 +165,10 @@ The box installs nothing for this. Install the card's driver inside the virtual 
 ### What it does not do
 
 - It does not share a card between the box and a virtual machine. A reserved card belongs to virtual machines.
-- It refuses the only graphics card of a box. The box needs one for itself.
-- It needs a virtual machine started in UEFI mode. A machine in BIOS mode is refused.
+- It refuses the only graphics card of a box: that card stays with the box.
+- It needs a virtual machine that uses UEFI firmware. A machine that uses BIOS is refused.
 - It does not connect or remove a card while the machine runs. Turn the machine off first.
-- It does not take a live snapshot or pause a machine that holds a card. A snapshot of a machine that is off works.
-- The machine's memory is locked while it holds a card, so memory ballooning has no effect.
+- It does not take a live snapshot or pause a machine that holds a card. A snapshot of a machine that is off is still allowed.
+- While a machine holds a card, all of its memory is kept for it while it runs.
 - It does not manage a virtual machine created outside the dashboard: if one of those holds the card, the dashboard does not see it.
-- It does not install a driver, on the box or in the machine, and it does not change how the box starts.
+- It does not install a driver, on the box or in the machine, and it writes nothing to the box's boot configuration.
