@@ -3239,9 +3239,9 @@ jobs:
   # boxes run. Independent of the legs above, like they are of each other.
   vm:
     if: ${{ inputs.docker_version == '' }}
-    name: Install on ${{ matrix.name }} (amd64, QEMU)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    name: Install on ${{ matrix.name }} (${{ matrix.arch || 'amd64' }}, QEMU)
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    timeout-minutes: ${{ matrix.timeout || 45 }}
     # A leg marked optional is run and shown like the others, red when it fails, and does not hold the release back:
     # the check passes without it. For a system whose image comes from a server that has been down for hours.
     continue-on-error: ${{ matrix.optional == true }}
@@ -3314,6 +3314,24 @@ jobs:
             seed: customize
             variant: armbian
             optional: true
+          # The same Armbian, built for arm64 machines that boot by UEFI: the
+          # nearest thing CI has to the boards people run it on. It proves the
+          # installer and the box on Armbian's arm64 userland and generic kernel,
+          # not a board's own kernel (Rockchip, MediaTek). The guest runs on an
+          # arm64 runner, with KVM if the runner has it and emulated if not,
+          # hence the longer limit. Optional like the x86 one: same server.
+          - name: Armbian (arm64, Trixie)
+            id: debian
+            version: '13'
+            url: https://dl.armbian.com/uefi-arm64/Trixie_cloud_minimal-qcow2
+            algo: sha256sum
+            uefi: true
+            seed: customize
+            variant: armbian
+            optional: true
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            timeout: 90
           # DietPi's VM image, the plain BIOS one. It keeps Debian's os-release and
           # has no cloud-init: the user is written into the disk, and DietPi then
           # sets itself up on first boot from /boot/dietpi.txt. The file is rebuilt
@@ -3341,6 +3359,7 @@ jobs:
       DISGUISE: ${{ matrix.disguise }}
       URL: ${{ matrix.url }}
       UEFI: ${{ matrix.uefi }}
+      ARCH: ${{ matrix.arch }}
       SEED: ${{ matrix.seed }}
       VARIANT: ${{ matrix.variant }}
     steps:
@@ -3406,8 +3425,13 @@ jobs:
       - name: Boot it
         run: |
           set -euo pipefail
-          pkgs="qemu-system-x86 qemu-utils cloud-image-utils"
-          [ "${UEFI}" != true ] || pkgs="${pkgs} ovmf"
+          if [ "${ARCH}" = arm64 ]; then
+            pkgs="qemu-system-arm qemu-utils cloud-image-utils"
+            [ "${UEFI}" != true ] || pkgs="${pkgs} qemu-efi-aarch64"
+          else
+            pkgs="qemu-system-x86 qemu-utils cloud-image-utils"
+            [ "${UEFI}" != true ] || pkgs="${pkgs} ovmf"
+          fi
           [ "${SEED}" != customize ] || pkgs="${pkgs} libguestfs-tools"
           # The runner's apt sometimes stalls without a word (it has taken a whole job
           # before): a few bounded tries, for that and for nothing else. The download
@@ -3421,7 +3445,8 @@ jobs:
           done
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          # udevadm fails on a device that is not there, and the arm64 runners have no kvm
+          [ ! -e /dev/kvm ] || sudo udevadm trigger --name-match=kvm
           ssh-keygen -q -t ed25519 -N '' -f vm_key
           drives=()
           if [ "${SEED}" = customize ]; then
@@ -3456,7 +3481,13 @@ jobs:
             cloud-localds seed.img user-data
             drives+=(-drive file=seed.img,if=virtio,format=raw)
           fi
-          if [ "${UEFI}" = true ]; then
+          if [ "${UEFI}" = true ] && [ "${ARCH}" = arm64 ]; then
+            # The arm64 firmware, the same two files under another name; the one
+            # without Secure Boot, as on x86
+            cp /usr/share/AAVMF/AAVMF_VARS.fd efivars.fd
+            drives+=(-drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd
+                     -drive if=pflash,format=raw,unit=1,file=efivars.fd)
+          elif [ "${UEFI}" = true ]; then
             # Noble's ovmf ships the 4M firmware as code and variables in two files:
             # the code read-only, the variables a copy the guest may write.
             cp /usr/share/OVMF/OVMF_VARS_4M.fd efivars.fd
@@ -3475,11 +3506,28 @@ jobs:
             LogLevel ERROR
             ServerAliveInterval 30
           EOF
-          qemu-system-x86_64 -enable-kvm -cpu host -m 6144 -smp 4 -display none -daemonize \
+          if [ "${ARCH}" = arm64 ]; then
+            # KVM when the runner gives it, emulated when it does not: say which,
+            # the time the leg takes hangs on it
+            if [ -w /dev/kvm ]; then
+              echo "accelerator: kvm"
+              qemu=(qemu-system-aarch64 -M virt,gic-version=max -accel kvm -cpu host)
+            else
+              # A plain server core: the first try, on "max", loaded the kernel
+              # and said nothing more for an hour
+              echo "::warning::No /dev/kvm on this runner: the guest is emulated"
+              qemu=(qemu-system-aarch64 -M virt -accel tcg,thread=multi -cpu neoverse-n1)
+            fi
+            boots=180
+          else
+            qemu=(qemu-system-x86_64 -enable-kvm -cpu host)
+            boots=90
+          fi
+          "${qemu[@]}" -m 6144 -smp 4 -display none -daemonize \
             -drive file=disk.img,if=virtio,format=qcow2 "${drives[@]}" \
             -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=n0 \
             -serial file:serial.log
-          for _ in $(seq 1 90); do
+          for _ in $(seq 1 "${boots}"); do
             ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
             sleep 5
           done
@@ -3493,6 +3541,13 @@ jobs:
         if: matrix.variant == 'armbian'
         run: |
           set -euo pipefail
+          # Armbian's first boot makes new SSH host keys and restarts sshd. An
+          # emulated guest is still at it when the first connection gets through,
+          # and the ones after it are refused: wait for the boot to be over.
+          for _ in $(seq 1 60); do
+            ssh -F ssh_config -o ConnectTimeout=5 vm 'timeout 600 systemctl is-system-running --wait >/dev/null; true' 2>/dev/null && break
+            sleep 5
+          done
           ssh -F ssh_config vm 'date -u; timedatectl; sudo dmesg | grep -iE "rtc|clock" || true; ls -l /etc/fake-hwclock.data /var/lib/systemd/timesync/clock 2>&1; grep -v "^#" /etc/default/fake-hwclock 2>&1 || true'
           for _ in $(seq 1 24); do
             [ "$(ssh -F ssh_config vm timedatectl show -p NTPSynchronized --value)" = yes ] && break
@@ -3568,7 +3623,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: install-check-${{ inputs.tag }}-${{ matrix.id }}-${{ matrix.version }}${{ matrix.variant && format('-{0}', matrix.variant) || '' }}
+          name: install-check-${{ inputs.tag }}-${{ matrix.id }}-${{ matrix.version }}${{ matrix.variant && format('-{0}', matrix.variant) || '' }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}
           path: |
             install.log
             serial.log
