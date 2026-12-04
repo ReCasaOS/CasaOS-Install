@@ -1,6 +1,6 @@
 # GPU for apps
 
-Each service of an app has a switch, **Use the GPU**. When it is on, the box gives that service your graphics card as the app's containers are created. Intel and AMD graphics, and boards such as a Raspberry Pi, need nothing installed. An NVIDIA card needs two things on the box first: its driver and the NVIDIA Container Toolkit. The box does not install either in this version. If no GPU can be used, the app starts anyway, without it, and the settings say why.
+Each service of an app has a switch, **Use the GPU**. When it is on, the box gives that service your graphics card as the app's containers are created. Intel and AMD graphics, and boards such as a Raspberry Pi, need nothing installed. An NVIDIA card needs two things on the box first: its driver and the NVIDIA Container Toolkit. The box does not install the driver. It can install the toolkit for you, with a button on the dashboard. If no GPU can be used, the app starts anyway, without it, and the settings say why.
 
 ## The switch
 
@@ -58,7 +58,35 @@ The page also installs the matching `nvidia-utils-<version>-server` package. See
 
 ### 2. The NVIDIA Container Toolkit
 
-Follow NVIDIA's page, [Installing the NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and not a copy of it: the commands and the version change. It comes down to three steps:
+Two ways: the button on the dashboard, or by hand.
+
+**From the dashboard.** In an app's settings, under **Use the GPU**, the line `NVIDIA — the container toolkit is missing.` (or `NVIDIA — Docker is not set up for it yet.`) has an **Install** button. It is for the owner of the box. The box then:
+
+1. checks that the driver answers (`nvidia-smi`);
+2. adds NVIDIA's package source, and accepts its signing key only if the key's fingerprint is the one ReCasaOS expects;
+3. installs the `nvidia-container-toolkit` package and the three packages it is made of, and nothing else;
+4. waits for Docker to see the card.
+
+**Docker is not restarted: your apps keep running.** When the window says `Done. Restart the app to use the card.`, restart the app from its menu.
+
+It works on Debian and Ubuntu systems, on amd64 and arm64. It refuses, and says why, when:
+
+- the driver does not answer;
+- another update is running on the box, or an app is busy;
+- Docker did not answer, or is too old to find the card by itself (update Docker from the dashboard first);
+- the box lacks `gpg` or `curl` (install them: `sudo apt install gnupg curl`);
+- the toolkit is already there.
+
+The button installs the version NVIDIA publishes as stable that day. The box's normal package updates keep it current.
+
+**If the installation fails.** The window shows one of these:
+
+- `The key of NVIDIA's package source did not match the one expected. Nothing was installed.` Do not go on. Report it.
+- A failure adding the package source, or downloading NVIDIA's key (no Internet, a captive portal, a wrong clock): check that the box can reach `nvidia.github.io` and that its clock is right.
+- A failure installing: the log in the window says why. NVIDIA's source is removed again if nothing was installed. If the log says `dpkg was interrupted` (the box or the installation was stopped while a package was being unpacked), run `sudo dpkg --configure -a` on the box, then press **Install** again.
+- `Installed, but Docker does not see the card yet.` Wait a minute and press **Install** again. If it stays, restart the box. Or restart Docker, if you accept that it stops every app for a moment.
+
+**By hand.** Follow NVIDIA's page, [Installing the NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and not a copy of it: the commands and the version change. It comes down to three steps:
 
 1. add NVIDIA's package repository;
 2. install the `nvidia-container-toolkit` package;
@@ -66,7 +94,7 @@ Follow NVIDIA's page, [Installing the NVIDIA Container Toolkit](https://docs.nvi
 
 NVIDIA's [list of tested platforms](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/supported-platforms.html) names, among others, Debian 11, Ubuntu 22.04, Ubuntu 24.04 and Ubuntu 26.04. Debian 12 and 13 are not on that list. NVIDIA says releases "can work on more platforms" than it lists, so they may work, but NVIDIA does not promise it.
 
-**Restarting Docker stops every app for a moment.** Do it when nobody uses the box.
+**Restarting Docker stops every app for a moment.** Do it when nobody uses the box. With the dashboard's button no restart is needed, because the box asks for the card in the way a running Docker can serve. If you install by hand and use `docker run --gpus` or your own compose files outside ReCasaOS, follow NVIDIA's page, which includes restarting Docker.
 
 ### 3. Check that Docker can use the card
 
@@ -87,14 +115,14 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 | `No GPU on this box` | The box sees no card. The app runs without it. |
 | `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
 | `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
-| `NVIDIA — the container toolkit is missing.` | Install the toolkit (step 2). |
-| `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
+| `NVIDIA — the container toolkit is missing.` | Press **Install** next to the line (step 2). |
+| `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Press **Install** next to the line. Or, by hand, follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
 
 ## What the switch does not do
 
 - It does not set up the app itself. Hardware transcoding must still be turned on inside Jellyfin, Plex, Immich and the like.
 - It does not choose one card among several. A service that asks gets every usable GPU.
-- It does not install or repair a driver.
+- It does not install or repair a driver. The button installs the toolkit only.
 
 ## After an operating system upgrade
 

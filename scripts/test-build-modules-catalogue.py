@@ -1038,7 +1038,7 @@ class Units(Base):
 
     def test_a_unit_that_is_one_of_the_box(self):
         bare = without_upgrade(GOOD_MANIFEST)
-        self.assertEqual(len(builder.RESERVED_UNITS), 16)
+        self.assertEqual(len(builder.RESERVED_UNITS), 17)
         for unit in builder.RESERVED_UNITS + (
             "casaos-update-modules.service", "casaos-module-virt.service", "casaos-module-.service", "casaos-update-modules-virt-1764000000.service",
             "casaos-update-modules-.service", "usb-mount@sdb1.service", "usb-mount@.service",

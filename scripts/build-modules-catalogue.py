@@ -108,7 +108,7 @@ BLANKS = "\u2800\u115f\u1160\u3164\uffa0"
 # the units of the box that a module's unit cannot be, and the prefixes of those that cannot either (pkg/osmodule reservedUnits and reservedUnitPrefixes)
 RESERVED_UNITS = (
     "casaos-update.service", "casaos-package-update.service", "casaos-docker-update.service", "casaos-os-upgrade.service", "casaos-os-upgrade-measure.service",
-    "casaos-update-modules.service",
+    "casaos-update-modules.service", "casaos-nvidia-toolkit.service",
     "casaos.service", "casaos-gateway.service", "casaos-user-service.service", "casaos-message-bus.service", "casaos-local-storage.service", "casaos-app-management.service",
     "rclone.service", "casaos-wsdd.service",
     "apt-daily.service", "apt-daily-upgrade.service",
