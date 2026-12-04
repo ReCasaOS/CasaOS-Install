@@ -2,6 +2,23 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.268] - 2026-12-04
+
+Components: CasaOS `v0.4.149` (was `v0.4.148`). The others as in v0.5.267.
+
+A pre-release: it stays one until the work for Rocky Linux and AlmaLinux below is released with its own components and proven on those systems.
+
+### Fixed
+
+- **Windows sees the box again on Debian 13.** Debian 13 has no `wsdd` package, so the installer went on without it (`E: Package 'wsdd' has no installation candidate`) and the box no longer showed in the Network view of Windows Explorer; its shares still opened by `\\name`. The installer now installs `wsdd`, and `wsdd2` only where `wsdd` cannot be installed (Debian 14 has `wsdd` again and no `wsdd2`); the box's discovery service runs `wsdd` when it is there and `wsdd2` otherwise, for Windows discovery only, on the same interface. Where a firewall is on, the port `wsdd2` answers on (3702/tcp) is opened. ([ReCasaOS/CasaOS-Install#515](https://github.com/ReCasaOS/CasaOS-Install/pull/515), [ReCasaOS/CasaOS#247](https://github.com/ReCasaOS/CasaOS/pull/247), reported in [ReCasaOS/CasaOS-UI#312](https://github.com/ReCasaOS/CasaOS-UI/pull/312))
+- **One discovery service, not two.** The `wsdd` package of Debian 12 and Ubuntu 22.04, and the `wsdd2` package, start a service of their own beside the box's. On those boxes the box's own service could not take its port (`Address already in use`), so the setting of the interfaces in `/etc/casaos/smb-discovery.conf` had no effect. The packages' services are now turned off and the box's own one answers alone. ([ReCasaOS/CasaOS#247](https://github.com/ReCasaOS/CasaOS/pull/247))
+
+### Added
+
+- **The installer's part of the work for Rocky Linux and AlmaLinux 9 and 10** (a reduced box: no modules, no Docker or system updates from the dashboard, no system upgrade, no USB auto-mount): packages with `dnf -y`, EPEL where a package comes from it, mergerfs from its project at a pinned version with its digest checked, Docker through get.docker.com, the dashboard's ports and Samba opened in firewalld and two SELinux booleans turned on, once and written down for the uninstaller. It has not run on those systems yet, and the services this release pins do not have their setup for that family. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-Install#514](https://github.com/ReCasaOS/CasaOS-Install/pull/514))
+
+install check: result added after the check
+
 ## [0.5.267] - 2026-12-04
 
 Components: CasaOS `v0.4.148` (was `v0.4.146`). The others as in v0.5.266.
