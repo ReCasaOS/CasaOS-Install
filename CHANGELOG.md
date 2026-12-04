@@ -2,9 +2,11 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [0.5.272] - 2026-12-04
+## [0.5.273] - 2026-12-04
 
 Components: CasaOS `v0.4.152` (was `v0.4.151`). The others as in v0.5.271.
+
+v0.5.272 was tagged but never published: its build stopped at the test of the optional packages, which expected `setfacl` to be missing, and the build machine has it. This release is v0.5.272 with that test fixed.
 
 A pre-release, like v0.5.271: it is held with the work for Rocky Linux and AlmaLinux, and goes out with it.
 
