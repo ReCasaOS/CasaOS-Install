@@ -17,13 +17,13 @@ A pre-release, like v0.5.268: it stays one until the work for Rocky Linux and Al
 
 ### Changed
 
-- **The dashboard is built with Vite 8** instead of Vue CLI 5, with CodeMirror 6, xterm 6 and newer libraries under it. Nothing is meant to look different; the first page weighs less (its entry file goes from 864 kB to 130 kB). The work of @nochilli, finished here. ([ReCasaOS/CasaOS-UI#319](https://github.com/ReCasaOS/CasaOS-UI/pull/319), from [#312](https://github.com/ReCasaOS/CasaOS-UI/pull/312))
+- **The dashboard is built with Vite 8** instead of Vue CLI 5, with CodeMirror 6, xterm 6 and newer libraries under it. Nothing is meant to look different; the first page weighs less (its entry file goes from 864 kB to 130 kB). The work of nochilli, finished here. ([ReCasaOS/CasaOS-UI#319](https://github.com/ReCasaOS/CasaOS-UI/pull/319), from [#312](https://github.com/ReCasaOS/CasaOS-UI/pull/312))
 - CasaOS-AppManagement `v0.4.153` also carries its part of the work for Rocky Linux and AlmaLinux: a `rhel` folder for its setup script. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-AppManagement#119](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/119))
 - The installer leaves a marker when an install or an update fails (the step it had reached and what was put back), for the anonymous statistics. No pinned service reads it yet: nothing is sent until the core that does is released. None is left with `--no-telemetry`. ([ReCasaOS/CasaOS-Install#520](https://github.com/ReCasaOS/CasaOS-Install/pull/520))
 
 ### Fixed
 
-- **"Update every app" asks the registries again.** The window said it was asking every image's registry and asked none: its list came from the last check the box had kept, so an update published since was missing. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
+- **"Update every app" no longer says it asks the registries.** The window said it was asking every image's registry and asked none: its list comes from the last check the box kept, and still does. It now says "Loading…", and the plan gets five minutes instead of one, for a box that measures every app's data for the copy before the update. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
 - **The question about room for the copy before an update is asked.** Updating one app never asked "Not enough room for the copy before the update. Update without a copy?": the update started and the box refused it. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
 - **An app that refuses to open in a frame says so**, with a link to open it in a new tab, instead of an empty frame. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
 - **A login of Docker Hub is used for the images of Docker Hub.** It was looked for under the first part of the image's name, where `docker login` files it under Docker Hub's own address, so it was never found. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117))
