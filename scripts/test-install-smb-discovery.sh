@@ -135,8 +135,9 @@ check=$(grep -n '^Check_Dependency_Installation$' "${INSTALL_SH}" | cut -d: -f1)
 acl=$(grep -n '^Install_Optional_SMB_Discovery_Package acl setfacl share ||$' "${INSTALL_SH}" | cut -d: -f1)
 [[ -n "${acl}" && "${acl}" -gt "${check}" ]] || fail "install.sh does not install acl as an optional dependency after the required ones"
 ! grep -Eq "^readonly CASA_DEPANDS_(PACKAGE|COMMAND)=.*'(acl|setfacl)'" "${INSTALL_SH}" || fail "acl is a required dependency"
+# a command no machine has (a build machine may have setfacl): the package that cannot be installed lets the install go on
 run_case "avahi-daemon wsdd" ""
-out="$(PATH="${STUB_DIR}:/usr/bin:/bin" APT_LOG="${APT_LOG}" STUB_DIR="${STUB_DIR}" INSTALLABLE="" bash -c 'set -e; sudo_cmd=""; Show() { echo "[$1] $2"; }; GreyStart() { :; }; ColorReset() { :; }; . "'"${FUNCS}"'"; Install_Optional_SMB_Discovery_Package acl setfacl share || echo unavailable' 2>&1)"
+out="$(PATH="${STUB_DIR}:/usr/bin:/bin" APT_LOG="${APT_LOG}" STUB_DIR="${STUB_DIR}" INSTALLABLE="" bash -c 'set -e; sudo_cmd=""; Show() { echo "[$1] $2"; }; GreyStart() { :; }; ColorReset() { :; }; . "'"${FUNCS}"'"; Install_Optional_SMB_Discovery_Package acl no-such-setfacl share || echo unavailable' 2>&1)"
 grep -q '^\[2\] Install optional share dependency: ' <<<"${out}" && grep -qx unavailable <<<"${out}" || fail "acl not installable: ${out}"
 
 echo "ok: the installer installs wsdd, or wsdd2 where wsdd cannot be installed"
