@@ -35,7 +35,9 @@ A pre-release, like v0.5.269: it stays one until the work for Rocky Linux and Al
 
 - The install check's capture leg also checks the new properties of `heartbeat`, and sends an `update_failed` from a marker it leaves, end to end.
 
-install check: result added after the check
+### Proof
+
+The release run 47434765937 signed and published the installer on 2026-12-04 as a pre-release; the 15 install-check legs were green at the first try, the two of Armbian and the two of Raspberry Pi OS included, and the promote job did not run (`release/PRERELEASE`). The lock file of the release (`components.lock`) names CasaOS `v0.4.151`. In the four Docker legs the local capture server got a `heartbeat` carrying the new properties, the `version_changed`, and one `update_failed` sent from the marker the leg left, with its four values; the marker was gone after it. No leg runs a module job that fails: `module_failed` is proven by the core's tests alone. No leg has ZFS, a Btrfs mirror, mergerfs, LVM, a graphics card or `pci.ids`: those values are proven by the core's tests, and the CPU and the graphics device were read once on a real x86 machine.
 
 ## [0.5.269] - 2026-12-04
 
