@@ -19,6 +19,7 @@ A pre-release, like v0.5.268: it stays one until the work for Rocky Linux and Al
 
 - **The dashboard is built with Vite 8** instead of Vue CLI 5, with CodeMirror 6, xterm 6 and newer libraries under it. Nothing is meant to look different; the first page weighs less (its entry file goes from 864 kB to 130 kB). The work of @nochilli, finished here. ([ReCasaOS/CasaOS-UI#319](https://github.com/ReCasaOS/CasaOS-UI/pull/319), from [#312](https://github.com/ReCasaOS/CasaOS-UI/pull/312))
 - CasaOS-AppManagement `v0.4.153` also carries its part of the work for Rocky Linux and AlmaLinux: a `rhel` folder for its setup script. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-AppManagement#119](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/119))
+- The installer leaves a marker when an install or an update fails (the step it had reached and what was put back), for the anonymous statistics. No pinned service reads it yet: nothing is sent until the core that does is released. None is left with `--no-telemetry`. ([ReCasaOS/CasaOS-Install#520](https://github.com/ReCasaOS/CasaOS-Install/pull/520))
 
 ### Fixed
 
