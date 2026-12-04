@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.266] - 2026-12-04
+
+Components: CasaOS `v0.4.146` (was `v0.4.145`), CasaOS-AppManagement `v0.4.148` (was `v0.4.147`), CasaOS-UI `v0.4.278` (was `v0.4.277`). The others as in v0.5.265.
+
+### Added
+
+- **The box watches the addresses you name, and says when one stops answering.** *Settings* has an *Address monitoring* line, for the owner of the box: up to twenty addresses, an app of the box by its address on the network, a site, another machine. The box asks each one every minute, dashboard open or not. An address answers when its status is 2xx or 3xx; after three failed reads in a row it is down, and an alert is sent in a new category, on by default, then another when the address answers again. The new home has an *Addresses* card that says how many answer, with the status and the time of the last read of each, and an address that is down is listed in *Needs attention*. `localhost` is refused: an app of the box is watched by the address of the box on the network. Nothing is read in the five minutes after the box starts, nor while an update of Docker or an upgrade of the system holds the apps down. The list is part of the backup of the box. ([ReCasaOS/CasaOS#242](https://github.com/ReCasaOS/CasaOS/pull/242), [ReCasaOS/CasaOS-AppManagement#115](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/115), [ReCasaOS/CasaOS-UI#313](https://github.com/ReCasaOS/CasaOS-UI/pull/313))
+
 ## [0.5.265] - 2026-12-04
 
 Components: CasaOS-UI `v0.4.277` (was `v0.4.276`). The others as in v0.5.264.
