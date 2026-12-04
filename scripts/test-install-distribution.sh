@@ -27,7 +27,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Docker_Base_Repo Install_Docker_From_Repo Install_Docker Distribution_Variant Check_Distribution Previous_Release; do
+for f in Docker_Base_Repo Install_Docker_From_Repo Docker_Blocked_By_Podman Install_Docker Distribution_Variant Is_RHEL_Family Is_Rocky_Or_Alma Check_Distribution Previous_Release; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
@@ -301,6 +301,62 @@ done
     fresh
     ID=linuxmint ID_LIKE="ubuntu debian" PRETTY_NAME="Linux Mint 22.3" UBUNTU_CODENAME=noble
     check mint-name 0 "Linux Mint 22.3 (based on Ubuntu noble)"
+)
+# Rocky Linux and AlmaLinux: 9 and 10 are known, 8 and older are not, the rest of the family is untested.
+RHEL_LINE="On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, without Docker and system updates from the dashboard, without system upgrades and without USB auto-mount: see the README."
+OLD_LINE="Rocky Linux and AlmaLinux 8 and older are not supported: ReCasaOS needs release 9 or 10."
+for pair in "rocky:9.5" "almalinux:10.0" "almalinux:9"; do
+    (
+        fresh
+        ID="${pair%%:*}" VERSION_ID="${pair#*:}" ID_LIKE="rhel centos fedora"
+        check "rhel-${pair}" 0 "${RHEL_LINE}" "We have not tested it"
+        [[ "${out}" == *"[0] Your Linux Distribution is"* ]] || fail "rhel-${pair}: not printed as OK: ${out}"
+    )
+done
+(
+    fresh
+    ID=rocky VERSION_ID=8.10 ID_LIKE="rhel centos fedora"
+    check rocky8-new 1 "${OLD_LINE}"
+)
+(
+    fresh
+    ID=rocky VERSION_ID=8.10 ID_LIKE="rhel centos fedora"
+    mkdir -p "${CASA_STATE_DIR}" && echo v0.5.98 >"${CASA_STATE_DIR}/fork-release"
+    check rocky8-existing 0 "[3] ${OLD_LINE} Updating the existing installation anyway." "[1]"
+)
+for v in "" "x"; do
+    (
+        fresh
+        ID=rocky VERSION_ID="${v}" ID_LIKE="rhel centos fedora"
+        check "rocky-version-'${v}'" 0 "We have not tested it on this system" "not supported"
+    )
+done
+for pair in "fedora:43:" "centos:10:rhel fedora"; do
+    (
+        fresh
+        IFS=: read -r ID VERSION_ID ID_LIKE <<<"${pair}"
+        check "rhel-other-${ID}" 0 "We have not tested it on this system and it may fail to install." "On Rocky Linux"
+    )
+done
+# Is_RHEL_Family needs dnf and a rhel or fedora word; Is_Rocky_Or_Alma only the id.
+(
+    fresh
+    dnf() { :; }
+    ID=rocky ID_LIKE="rhel centos fedora"
+    Is_RHEL_Family || fail "Is_RHEL_Family: rocky with dnf"
+    ID=fedora ID_LIKE=""
+    Is_RHEL_Family || fail "Is_RHEL_Family: fedora with dnf"
+    ID=debian ID_LIKE=""
+    ! Is_RHEL_Family || fail "Is_RHEL_Family: debian with dnf"
+    ID=ubuntu ID_LIKE="debian"
+    ! Is_RHEL_Family || fail "Is_RHEL_Family: ubuntu"
+    unset -f dnf
+    ID=rocky ID_LIKE="rhel centos fedora"
+    ! Is_RHEL_Family || fail "Is_RHEL_Family: rocky without dnf"
+    ID=rocky; Is_Rocky_Or_Alma || fail "Is_Rocky_Or_Alma: rocky"
+    ID=almalinux; Is_Rocky_Or_Alma || fail "Is_Rocky_Or_Alma: almalinux"
+    ID=fedora; ! Is_Rocky_Or_Alma || fail "Is_Rocky_Or_Alma: fedora"
+    ID=debian; ! Is_Rocky_Or_Alma || fail "Is_Rocky_Or_Alma: debian"
 )
 sed -n '/^usage() {$/,/^}$/p' "${INSTALL_SH}" | grep -q -- '--allow-proxmox-host' || fail "usage() does not mention --allow-proxmox-host"
 

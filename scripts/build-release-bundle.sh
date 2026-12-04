@@ -89,6 +89,7 @@ readonly CHECKSUMS_BASE_URL="${CHECKSUMS_BASE_URL:-https://github.com/${GITHUB_O
 readonly UPSTREAM_BASE_URL="${UPSTREAM_BASE_URL:-https://github.com/IceWhaleTech}"
 readonly RCLONE_BASE_URL="${RCLONE_BASE_URL:-https://github.com/rclone}"
 readonly RESTIC_BASE_URL="${RESTIC_BASE_URL:-https://github.com/restic}"
+readonly MERGERFS_BASE_URL="${MERGERFS_BASE_URL:-https://github.com/trapexit}"
 readonly MODULES_GIT_BASE_URL="${MODULES_GIT_BASE_URL:-${CHECKSUMS_BASE_URL}}"
 readonly PYTHON="${PYTHON:-python3}"
 
@@ -464,6 +465,22 @@ fill_installer() {
         restic_arch="${arch/arm-7/arm}"
         sum="$(fetch_checksum "${RESTIC_BASE_URL}" restic "${RESTIC_TAG}" "restic_${RESTIC_TAG#v}_linux_${restic_arch}.bz2" SHA256SUMS)"
         sed -i "s|__RESTIC_SHA256_${upper}__|${sum}|g" "${target}"
+    done
+
+    # mergerfs, from its own project, for Rocky Linux and AlmaLinux (no package
+    # in the system or in EPEL). The project publishes no checksum file, so the
+    # digest is that of each rpm as seen the day of the release: a weaker
+    # protection than rclone's, which comes from the project's SHA256SUMS.
+    local el rpm_arch rpm_file
+    for el in 9 10; do
+        for rpm_arch in x86_64 aarch64; do
+            rpm_file="${STAGING_ROOT}/mergerfs-${MERGERFS_TAG}-1.el${el}.${rpm_arch}.rpm"
+            curl -fsSL --retry 5 --retry-delay 10 -o "${rpm_file}" \
+                "${MERGERFS_BASE_URL}/mergerfs/releases/download/${MERGERFS_TAG}/${rpm_file##*/}" ||
+                fail "Could not download ${rpm_file##*/} from the mergerfs release ${MERGERFS_TAG}."
+            sum="$(sha256sum "${rpm_file}" | awk '{ print $1 }')"
+            sed -i "s|__MERGERFS_SHA256_EL${el}_${rpm_arch^^}__|${sum}|g" "${target}"
+        done
     done
     sum="$(compute_checksum "${UPSTREAM_BASE_URL}" CasaOS-AppStore "${CASAOS_APPSTORE_TAG}" "${APPSTORE_SEED_FILE}" "${OUTPUT_DIR}")"
     sed -i "s|__CASAOS_APPSTORE_SHA256__|${sum}|g" "${target}"

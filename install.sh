@@ -98,6 +98,7 @@ readonly CASAOS_UI_TAG="__CASAOS_UI_TAG__"
 readonly CASAOS_APPSTORE_TAG="__CASAOS_APPSTORE_TAG__"
 readonly RCLONE_TAG="__RCLONE_TAG__"
 readonly RESTIC_TAG="__RESTIC_TAG__"
+readonly MERGERFS_TAG="__MERGERFS_TAG__"
 readonly CASAOS_UPDATE_LOG="/var/log/casaos/upgrade.log"
 # The root-only copy of this file that an update started inside casaos.service goes on from.
 readonly CASAOS_DETACHED_INSTALLER="/var/lib/casaos/update/install-detached.sh"
@@ -128,6 +129,11 @@ readonly RCLONE_SHA256_ARM7="__RCLONE_SHA256_ARM7__"
 readonly RESTIC_SHA256_AMD64="__RESTIC_SHA256_AMD64__"
 readonly RESTIC_SHA256_ARM64="__RESTIC_SHA256_ARM64__"
 readonly RESTIC_SHA256_ARM7="__RESTIC_SHA256_ARM7__"
+# mergerfs publishes no checksum file: these are the digests of its rpms the day of the release
+readonly MERGERFS_SHA256_EL9_X86_64="__MERGERFS_SHA256_EL9_X86_64__"
+readonly MERGERFS_SHA256_EL9_AARCH64="__MERGERFS_SHA256_EL9_AARCH64__"
+readonly MERGERFS_SHA256_EL10_X86_64="__MERGERFS_SHA256_EL10_X86_64__"
+readonly MERGERFS_SHA256_EL10_AARCH64="__MERGERFS_SHA256_EL10_AARCH64__"
 readonly CASAOS_APPSTORE_SHA256="__CASAOS_APPSTORE_SHA256__"
 readonly CASAOS_COMPAT_OVERLAY_SHA256="__CASAOS_COMPAT_OVERLAY_SHA256__"
 readonly CASAOS_UNINSTALL_SHA256="__CASAOS_UNINSTALL_SHA256__"
@@ -772,11 +778,20 @@ Distribution_Variant() {
     done
 }
 
+# Red Hat family with dnf (Rocky, AlmaLinux, Fedora, CentOS, RHEL).
+Is_RHEL_Family() {
+    command -v dnf >/dev/null 2>&1 && [[ " ${ID:-} ${ID_LIKE:-} " == *" rhel "* || " ${ID:-} ${ID_LIKE:-} " == *" fedora "* ]]
+}
+
+Is_Rocky_Or_Alma() {
+    [[ "${ID:-}" == rocky || "${ID:-}" == almalinux ]]
+}
+
 # 2 Check Distribution
 Check_Distribution() {
     sType=0
     notice=""
-    local variant refusal="" name="${DIST}" base=""
+    local variant refusal="" name="${DIST}" base="" rhel_major="" rhel_known=0
     variant="$(Distribution_Variant)"
     case "${variant}" in
     proxmox)
@@ -798,6 +813,14 @@ Check_Distribution() {
     esac
     if [[ "${ID:-}" == devuan ]]; then
         refusal="Devuan runs without systemd, which every ReCasaOS service needs."
+    fi
+    if Is_Rocky_Or_Alma; then
+        rhel_major="${VERSION_ID:-}"
+        rhel_major="${rhel_major%%.*}"
+        case "${rhel_major}" in
+        9 | 10) rhel_known=1 ;;
+        [0-8]) refusal="Rocky Linux and AlmaLinux 8 and older are not supported: ReCasaOS needs release 9 or 10." ;;
+        esac
     fi
     if [[ -n "${refusal}" ]]; then
         if [[ "$(Previous_Release)" == new ]]; then
@@ -838,11 +861,17 @@ Check_Distribution() {
     *trisquel*) ;;
 
     *)
-        sType=3
-        notice="We have not tested it on this system and it may fail to install."
+        # An 8 or older Rocky/Alma was refused above (an existing install goes on): no second notice.
+        if ! Is_Rocky_Or_Alma || [[ ${rhel_known} == 0 && -z "${refusal}" ]]; then
+            sType=3
+            notice="We have not tested it on this system and it may fail to install."
+        fi
         ;;
     esac
     Show ${sType} "Your Linux Distribution is : ${name} ${notice}"
+    if [[ ${rhel_known} == 1 ]]; then
+        Show 2 "On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, without Docker and system updates from the dashboard, without system upgrades and without USB auto-mount: see the README."
+    fi
 
     if [[ ${sType} == 1 ]]; then
         select yn in "Yes" "No"; do
@@ -968,6 +997,8 @@ Update_Package_Resource() {
         fi
     elif [ -x "$(command -v dnf)" ]; then
         ${sudo_cmd} dnf check-update || refreshed=$?
+        # 100 is "updates are available", not a failure
+        if ((refreshed == 100)); then refreshed=0; fi
     elif [ -x "$(command -v zypper)" ]; then
         ${sudo_cmd} zypper update || refreshed=$?
     elif [ -x "$(command -v yum)" ]; then
@@ -1063,10 +1094,78 @@ Package_Install_Failed() {
     Show 1 "Dependency \e[33m$package \e[0mcould not be installed."
 }
 
+# EPEL, the extra repository of Rocky Linux and AlmaLinux: ntfs-3g comes from it.
+Enable_EPEL() {
+    if rpm -q epel-release >/dev/null 2>&1; then
+        return 0
+    fi
+    GreyStart
+    ${sudo_cmd} dnf install -y epel-release || Show 1 "Could not enable EPEL, the extra repository of this family (ntfs-3g comes from it)."
+    ColorReset
+    Show 0 "EPEL, the extra repository of this family, is now enabled: ntfs-3g, snapraid and wsdd come from it."
+}
+
+# mergerfs on Rocky Linux and AlmaLinux: neither the system nor EPEL has it, so
+# the rpm of its own project, pinned to a digest. One already there that is the
+# same or newer is left alone.
+Install_Mergerfs_Rpm() {
+    local el="${VERSION_ID%%.*}" machine arch sum installed file url unpack
+    installed="$(rpm -q --qf '%{VERSION}' mergerfs 2>/dev/null)" || installed=""
+    if [[ -n "${installed}" && "$(printf '%s\n%s\n' "${installed}" "${MERGERFS_TAG}" | sort -V | tail -n 1)" == "${installed}" ]]; then
+        return 0
+    fi
+
+    machine="$(uname -m)"
+    case "${machine}" in
+    x86_64) arch="x86_64" ;;
+    aarch64) arch="aarch64" ;;
+    *) Show 1 "mergerfs has no package for this architecture (${machine}) on this system." ;;
+    esac
+    case "${el}-${arch}" in
+    9-x86_64) sum="${MERGERFS_SHA256_EL9_X86_64}" ;;
+    9-aarch64) sum="${MERGERFS_SHA256_EL9_AARCH64}" ;;
+    10-x86_64) sum="${MERGERFS_SHA256_EL10_X86_64}" ;;
+    10-aarch64) sum="${MERGERFS_SHA256_EL10_AARCH64}" ;;
+    *) Show 1 "mergerfs has no package for this system (version ${VERSION_ID:-unknown})." ;;
+    esac
+
+    # this runs before the dependencies: wget, the first of them, may not be here yet
+    command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 ||
+        Show 1 "Neither curl nor wget is here to download mergerfs: install one of them and run this installer again."
+
+    file="mergerfs-${MERGERFS_TAG}-1.el${el}.${arch}.rpm"
+    url="${CASA_DOWNLOAD_DOMAIN}trapexit/mergerfs/releases/download/${MERGERFS_TAG}/${file}"
+    unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for mergerfs"
+
+    Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
+    GreyStart
+    if command -v curl >/dev/null 2>&1; then
+        ${sudo_cmd} curl -fsSL --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    else
+        ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    fi
+    ColorReset
+
+    pushd "${unpack}" >/dev/null
+    Verify_Fork_Package "${file}" "${sum}"
+    GreyStart
+    ${sudo_cmd} dnf install -y "${unpack}/${file}" || Show 1 "Failed to install mergerfs"
+    ColorReset
+    popd >/dev/null
+    ${sudo_cmd} rm -rf "${unpack}"
+
+    Show 0 "mergerfs ${MERGERFS_TAG} installed."
+}
+
 # Install depends package
 Install_Depends() {
+    # udevil has no package on the Red Hat family
+    if Is_RHEL_Family; then
+        Show 3 "USB drives are not mounted by themselves on this system: udevil is not packaged for it."
+    fi
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
+        if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 2 "Install the necessary dependencies: \e[33m$packagesNeeded \e[0m"
@@ -1076,7 +1175,7 @@ Install_Depends() {
             elif [ -x "$(command -v apt-get)" ]; then
                 ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
-                ${sudo_cmd} dnf install "$packagesNeeded"
+                ${sudo_cmd} dnf install -y "$packagesNeeded" || Show 1 "dnf could not install ${packagesNeeded}: its message is above. On Rocky Linux and AlmaLinux, ntfs-3g comes from EPEL (sudo dnf install epel-release)."
             elif [ -x "$(command -v zypper)" ]; then
                 ${sudo_cmd} zypper install "$packagesNeeded"
             elif [ -x "$(command -v yum)" ]; then
@@ -1096,6 +1195,7 @@ Install_Depends() {
 Check_Dependency_Installation() {
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
+        if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 1 "Dependency \e[33m$packagesNeeded \e[0m installation failed, please try again manually!"
@@ -1191,8 +1291,10 @@ Check_Docker_Install() {
     if [[ -x "$(command -v docker)" ]]; then
         # Under set -e a failing command substitution ends the script on its own line,
         # so the question is asked in an if: a docker on the PATH whose daemon does not
-        # answer is said plainly, and nothing is reinstalled over it.
-        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); then
+        # answer is said plainly, and nothing is reinstalled over it. On the RHEL family
+        # the kernel modules of the running kernel are tried first, as at the final check.
+        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
+            ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
             Show 1 "Docker is installed but does not answer. Start it (sudo systemctl start docker) and run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
@@ -1205,13 +1307,39 @@ Check_Docker_Install() {
     fi
 }
 
+# Docker's packages conflict with podman and runc on the RHEL family: said, and
+# nothing is removed. Returns when there is no such conflict.
+Docker_Blocked_By_Podman() {
+    if Is_RHEL_Family && { rpm -q podman >/dev/null 2>&1 || rpm -q runc >/dev/null 2>&1; }; then
+        Show 1 "Docker could not be installed. If podman or runc is what stands in its way, remove them (sudo dnf remove podman runc), then run this installer again."
+    fi
+    return 0
+}
+
+# Docker pulled in kernel-modules-extra of the newest kernel of the repository, not
+# of the running one: netfilter is missing until a restart. Installs the modules of
+# the running kernel and restarts Docker. Returns 1, changing nothing, when that is
+# not the situation; the machine itself is never restarted here.
+Fix_Kernel_Modules_Extra() {
+    local kernel
+    kernel="$(uname -r)"
+    if rpm -q "kernel-modules-extra-${kernel}" >/dev/null 2>&1 || ! rpm -q kernel-modules-extra >/dev/null 2>&1; then
+        return 1
+    fi
+    if ! ${sudo_cmd} dnf install -y "kernel-modules-extra-${kernel}"; then
+        Show 1 "Docker cannot start: the kernel modules it needs are installed for another kernel than the one running, and those of the running kernel could not be installed. Restart the machine, then run this installer again."
+    fi
+    ${sudo_cmd} systemctl restart docker
+}
+
 # Check Docker installed
 Check_Docker_Install_Final() {
     if [[ -x "$(command -v docker)" ]]; then
         # asked in an if for the reason given at Check_Docker_Install; and a Docker
         # that does not answer straight after it was installed is said, not installed
         # again by the function that installs it
-        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); then
+        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
+            ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
             Show 1 "Docker was installed but does not answer. See 'sudo systemctl status docker', then run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
@@ -1221,6 +1349,7 @@ Check_Docker_Install_Final() {
             Check_Docker_Running
         fi
     else
+        Docker_Blocked_By_Podman
         Show 1 "Installation failed, please run 'curl -fsSL https://get.docker.com | bash' and rerun the CasaOS installation script."
         exit 1
     fi
@@ -1288,7 +1417,7 @@ EOT
 #Install Docker
 Install_Docker() {
     Show 2 "Install the necessary dependencies: \e[33mDocker \e[0m"
-    if [[ ! -d "${PREFIX}/etc/apt/sources.list.d" ]]; then
+    if ! Is_RHEL_Family && [[ ! -d "${PREFIX}/etc/apt/sources.list.d" ]]; then
         ${sudo_cmd} mkdir -p "${PREFIX}/etc/apt/sources.list.d"
     fi
     local docker_status=0 base
@@ -1316,6 +1445,7 @@ Install_Docker() {
     fi
     ColorReset
     if [[ ${docker_status} -ne 0 ]]; then
+        Docker_Blocked_By_Podman
         Show 1 "Installation failed, please try again."
         exit 1
     else
@@ -1871,6 +2001,175 @@ Get_Gateway_Port() {
     echo "${port}"
 }
 
+# The machine settings the installer changed, one line each, as the uninstaller
+# reads them back (see Apply_Machine_Settings). Each line goes to this file the
+# moment its command has succeeded, so a run that is killed half way has not
+# lost what it made.
+MACHINE_SETTINGS_PARTIAL=""
+
+Record_Machine_Setting() {
+    if ! printf '%s\n' "$1" | ${sudo_cmd} tee -a "${MACHINE_SETTINGS_PARTIAL}" >/dev/null; then
+        Show 3 "Could not write down '$1' in ${MACHINE_SETTINGS_PARTIAL}: the change was made, but the uninstaller will not know about it."
+    fi
+}
+
+# On Rocky Linux and AlmaLinux with firewalld running: the dashboard's port, 443
+# and Samba are let in, in the default zone and in the zone of the interface that
+# holds the default route (never docker), on the permanent and then the running
+# firewall. An item already permanent is not noted, and its running side is opened
+# if it is not; an item that could not be made permanent is left closed on both. A
+# command that fails is said with its manual form, and the install goes on.
+Open_Firewall_For_Dashboard_And_Samba() {
+    command -v firewall-cmd >/dev/null 2>&1 || return 0
+    local state
+    state=$(${sudo_cmd} firewall-cmd --state 2>/dev/null) || state=""
+    [[ "${state}" == running ]] || return 0
+
+    local port zone first iface other i answer item query add line
+    local -a zones=() words=() items=()
+    local added_ports="" added_zones="" samba_added=0 added=0 what ports_said="" zones_said="" zone_word=zone n
+
+    port=$(Get_Gateway_Port)
+    zone=$(${sudo_cmd} firewall-cmd --get-default-zone 2>/dev/null) || zone=""
+    if [[ -n "${zone}" ]]; then zones+=("${zone}"); fi
+
+    first=$(ip route show default 2>/dev/null) || first=""
+    first="${first%%$'\n'*}"
+    read -ra words <<<"${first}" || true
+    iface=""
+    for ((i = 0; i < ${#words[@]} - 1; i++)); do
+        if [[ "${words[i]}" == dev ]]; then
+            iface="${words[i + 1]}"
+            break
+        fi
+    done
+    if [[ -n "${iface}" ]]; then
+        other=$(${sudo_cmd} firewall-cmd --get-zone-of-interface="${iface}" 2>/dev/null) || other=""
+        if [[ -n "${other}" && "${other}" != "no zone" && "${other}" != "${zone}" ]]; then zones+=("${other}"); fi
+    fi
+
+    items=("${port}/tcp")
+    if [[ "${port}" != 443 ]]; then items+=("443/tcp"); fi
+    items+=(samba)
+
+    for zone in "${zones[@]}"; do
+        if [[ "${zone}" == docker ]]; then continue; fi
+        for item in "${items[@]}"; do
+            if [[ "${item}" == samba ]]; then
+                query="--query-service=samba" add="--add-service=samba" line="firewall-service=${zone} samba"
+            else
+                query="--query-port=${item}" add="--add-port=${item}" line="firewall-port=${zone} ${item}"
+            fi
+            answer=$(${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${query}" 2>/dev/null) || answer=""
+            if [[ "${answer}" != yes ]]; then
+                if ${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${add}" >/dev/null 2>&1; then
+                    Record_Machine_Setting "${line}"
+                    added=1
+                    if [[ "${item}" == samba ]]; then
+                        samba_added=1
+                    else
+                        n="${item%/tcp}"
+                        if [[ " ${added_ports} " != *" ${n} "* ]]; then added_ports+="${n} "; fi
+                    fi
+                    if [[ " ${added_zones} " != *" ${zone} "* ]]; then added_zones+="${zone} "; fi
+                else
+                    Show 3 "Could not open ${item} in the firewall zone ${zone}. To do it yourself: sudo firewall-cmd --permanent --zone=${zone} ${add}"
+                    # not opened on the running firewall either: it could not be recorded
+                    continue
+                fi
+            fi
+            # the running firewall too, instead of a reload, which would drop the running
+            # rules of the admin and of other software (Docker's among them)
+            answer=$(${sudo_cmd} firewall-cmd --zone="${zone}" "${query}" 2>/dev/null) || answer=""
+            if [[ "${answer}" != yes ]] && ! ${sudo_cmd} firewall-cmd --zone="${zone}" "${add}" >/dev/null 2>&1; then
+                Show 3 "Could not open ${item} in the running firewall, zone ${zone}, until firewalld next starts. To open it now: sudo firewall-cmd --zone=${zone} ${add}"
+            fi
+        done
+    done
+
+    if ((added == 0)); then return 0; fi
+
+    for n in ${added_ports}; do
+        if [[ -n "${ports_said}" ]]; then ports_said+=" and "; fi
+        ports_said+="${n}"
+    done
+    for n in ${added_zones}; do
+        if [[ -n "${zones_said}" ]]; then zones_said+=" and " zone_word=zones; fi
+        zones_said+="${n}"
+    done
+    what=""
+    if [[ -n "${added_ports}" ]]; then
+        if [[ "${added_ports% }" == *" "* ]]; then
+            what="the dashboard (ports ${ports_said})"
+        else
+            what="the dashboard (port ${ports_said})"
+        fi
+    fi
+    if ((samba_added == 1)); then
+        if [[ -n "${what}" ]]; then what+=" and "; fi
+        what+="Samba"
+    fi
+    Show 2 "The firewall now lets in ${what}, in the ${zone_word} ${zones_said}."
+}
+
+# With SELinux on (enforcing or permissive): Samba may share /DATA through two
+# booleans, set when they are off. SELinux itself is never switched.
+Let_Samba_Share_Data_Under_SELinux() {
+    command -v getenforce >/dev/null 2>&1 || return 0
+    local mode name current set_names=""
+    mode=$(${sudo_cmd} getenforce 2>/dev/null) || mode=""
+    [[ "${mode}" == Enforcing || "${mode}" == Permissive ]] || return 0
+
+    for name in samba_export_all_rw samba_share_fusefs; do
+        current=$(${sudo_cmd} getsebool "${name}" 2>/dev/null) || current=""
+        [[ "${current}" == *"--> off" ]] || continue
+        if ${sudo_cmd} setsebool -P "${name}" on >/dev/null 2>&1; then
+            Record_Machine_Setting "sebool=${name}"
+            set_names+="${set_names:+, }${name}"
+        else
+            Show 3 "Could not turn on the SELinux boolean ${name}. To do it by hand: sudo setsebool -P ${name} on"
+        fi
+    done
+    if [[ -n "${set_names}" ]]; then
+        Show 2 "SELinux stays as it is; Samba may now share /DATA (${set_names})."
+    fi
+}
+
+# Rocky Linux and AlmaLinux ship Samba's unit disabled; the shares need it running.
+# Not noted: the uninstaller leaves Samba as it is.
+Start_Samba_If_Installed() {
+    if ! ${sudo_cmd} systemctl list-unit-files smb.service >/dev/null 2>&1; then return 0; fi
+    if ! ${sudo_cmd} systemctl enable --now smb >/dev/null 2>&1; then
+        Show 3 "Could not start Samba. To do it yourself: sudo systemctl enable --now smb"
+    fi
+}
+
+# Once, on Rocky Linux and AlmaLinux: firewall, SELinux and Samba, then the state
+# file ${CASA_STATE_DIR}/machine-settings with one line per change the installer
+# made (firewall-port=<zone> <port>/tcp, firewall-service=<zone> samba,
+# sebool=<name>). It is written even when empty: its presence means "done", and
+# the uninstaller undoes exactly what it lists. The box already works at this
+# point, so nothing here may stop the install.
+Apply_Machine_Settings() {
+    Is_Rocky_Or_Alma || return 0
+    local state_file="${CASA_STATE_DIR}/machine-settings"
+    if [[ -e "${state_file}" ]]; then return 0; fi
+    MACHINE_SETTINGS_PARTIAL="${state_file}.partial"
+    # a .partial left by an interrupted run is kept: what it lists was made and stays noted
+    if ! { ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" && { [[ -e "${MACHINE_SETTINGS_PARTIAL}" ]] || ${sudo_cmd} install -m 0644 /dev/null "${MACHINE_SETTINGS_PARTIAL}"; }; }; then
+        Show 3 "Could not create ${MACHINE_SETTINGS_PARTIAL}: the settings made now will not be written down for the uninstaller."
+    fi
+
+    Open_Firewall_For_Dashboard_And_Samba
+    Let_Samba_Share_Data_Under_SELinux
+    Start_Samba_If_Installed
+
+    if ! ${sudo_cmd} mv -f "${MACHINE_SETTINGS_PARTIAL}" "${state_file}"; then
+        Show 3 "Could not write ${state_file}: the settings above were made, but the uninstaller may not know about them."
+    fi
+    return 0
+}
+
 # Get the physical NIC IP
 Get_IPs() {
     PORT=$(Get_Gateway_Port)
@@ -2021,6 +2320,9 @@ Add_Requested_Module() {
 # that carries no module catalogue offers no module, so --module is refused.
 Validate_Module_Request() {
     [ -n "${MODULES_REQUESTED}" ] || return 0
+    if Is_Rocky_Or_Alma; then
+        Show 1 "Modules are not available on Rocky Linux and AlmaLinux yet."
+    fi
     if [ -z "${CASAOS_MODULE_CATALOGUE_SHA256}" ]; then
         Show 1 "--module cannot be used with this release: it carries no module catalogue, so it offers no module. Nothing on this machine was changed."
     fi
@@ -2339,6 +2641,10 @@ Update_Installed_Modules() {
     local found shown work status=0 name names="" shipped=""
 
     MODULES_UPDATED="" MODULES_NOT_UPDATED=""
+    # no module can be installed there (Validate_Module_Request), so there is none to update
+    if Is_Rocky_Or_Alma; then
+        return 0
+    fi
     if [ "${NO_MODULE_UPDATE}" = 1 ]; then
         Show 2 "The installed modules were not updated (--no-module-update or RECASAOS_MODULE_UPDATE=0): each keeps the version it has, and the Modules window offers the update."
         return 0
@@ -2514,6 +2820,11 @@ Check_Disk
 
 # Step 5: Install Depends
 Update_Package_Resource
+if Is_Rocky_Or_Alma; then
+    # EPEL only while a package it brings is missing: an update never sets it again
+    command -v ntfs-3g >/dev/null 2>&1 || Enable_EPEL
+    Install_Mergerfs_Rpm
+fi
 Install_Depends
 Check_Dependency_Installation
 Install_SMB_Discovery_Depends
@@ -2530,6 +2841,7 @@ DownloadAndInstallCasaOS
 
 # Step 9: Check Service Status
 Check_Service_status
+Apply_Machine_Settings
 ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed
