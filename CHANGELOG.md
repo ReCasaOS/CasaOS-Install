@@ -2,6 +2,25 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.271] - 2026-12-04
+
+Components: CasaOS-Gateway `v0.4.44` (was `v0.4.43`), CasaOS-UserService `v0.4.43` (was `v0.4.42`), CasaOS-MessageBus `v0.4.33` (was `v0.4.32`), CasaOS-LocalStorage `v0.4.78` (was `v0.4.77`). The others as in v0.5.270.
+
+A pre-release, like v0.5.270. With it every pinned service has its setup for Rocky Linux and AlmaLinux, so the install check's legs for those systems can be run against it; it stays a pre-release until they are green.
+
+### Added
+
+- **The last four services have their setup for Rocky Linux and AlmaLinux**: a `rhel` folder for the setup script of the gateway, the user service, the message bus and the storage service, found through the system's family like the folders of Debian and Ubuntu. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-Gateway#26](https://github.com/ReCasaOS/CasaOS-Gateway/pull/26), [ReCasaOS/CasaOS-UserService#24](https://github.com/ReCasaOS/CasaOS-UserService/pull/24), [ReCasaOS/CasaOS-MessageBus#16](https://github.com/ReCasaOS/CasaOS-MessageBus/pull/16), [ReCasaOS/CasaOS-LocalStorage#51](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/51))
+- The storage service installs a tool it lacks (mdadm, for one) with the package manager the system has, `dnf` where there is no `apt-get`. ([ReCasaOS/CasaOS-LocalStorage#51](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/51))
+
+### Changed
+
+- **A Btrfs mirror is refused at once on a system whose kernel has no Btrfs**, with a message that says so, instead of failing in the middle of the work. The refusal needs evidence: a system that does not say what its kernel supports is let through as before. ([ReCasaOS/CasaOS-LocalStorage#51](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/51))
+
+Nothing of this has run on a Rocky Linux or AlmaLinux machine yet: the install check has no leg for them until this release exists.
+
+install check: result added after the check
+
 ## [0.5.270] - 2026-12-04
 
 Components: CasaOS `v0.4.151` (was `v0.4.150`). The others as in v0.5.269.
