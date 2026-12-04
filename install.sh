@@ -2304,6 +2304,9 @@ Add_Requested_Module() {
 # that carries no module catalogue offers no module, so --module is refused.
 Validate_Module_Request() {
     [ -n "${MODULES_REQUESTED}" ] || return 0
+    if Is_Rocky_Or_Alma; then
+        Show 1 "Modules are not available on Rocky Linux and AlmaLinux yet."
+    fi
     if [ -z "${CASAOS_MODULE_CATALOGUE_SHA256}" ]; then
         Show 1 "--module cannot be used with this release: it carries no module catalogue, so it offers no module. Nothing on this machine was changed."
     fi
@@ -2622,6 +2625,10 @@ Update_Installed_Modules() {
     local found shown work status=0 name names="" shipped=""
 
     MODULES_UPDATED="" MODULES_NOT_UPDATED=""
+    # no module can be installed there (Validate_Module_Request), so there is none to update
+    if Is_Rocky_Or_Alma; then
+        return 0
+    fi
     if [ "${NO_MODULE_UPDATE}" = 1 ]; then
         Show 2 "The installed modules were not updated (--no-module-update or RECASAOS_MODULE_UPDATE=0): each keeps the version it has, and the Modules window offers the update."
         return 0

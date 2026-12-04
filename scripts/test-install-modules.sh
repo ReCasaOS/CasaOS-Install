@@ -148,6 +148,8 @@ CASAOS_MODULE_UPDATE_MIN_CORE_TAG=v0.4.78
     fail "install.sh does not say once that v0.4.126 is the oldest core that has 'casaos module list --shipped'"
 CASAOS_MODULE_SHIPPED_MIN_CORE_TAG=v0.4.126
 CASAOS_UPDATE_LOG=/nonexistent/upgrade.log
+ID=""
+Is_Rocky_Or_Alma() { [ "${ID}" = rocky ] || [ "${ID}" = almalinux ]; }
 GreyStart() { :; }
 ColorReset() { :; }
 Show() {
@@ -1817,5 +1819,40 @@ detach "" 1 1
 detach "" 0 0
 [ "$(sdrun_args | grep -c '^--setenv=')" -eq 1 ] && [ "$(sdrun_args | grep -c '^--setenv=CASAOS_INSTALLER_DETACHED=1$')" -eq 1 ] || fail "the detached update was given an opt-out without being asked: $(sdrun_args | tr '\n' ' ')"
 pass "--no-module-update and --no-telemetry reach the detached update as variables, and only when asked"
+
+# ---- Rocky Linux and AlmaLinux: no module, said before anything is changed -------------
+# (Is_Rocky_Or_Alma is bash, ${ID} comes from /etc/os-release: here a stand-in reads ${ID})
+rocky_parse() { # <ID> <args...>
+    ID="$1"
+    shift
+    fresh
+    parse "$@"
+}
+for id in rocky almalinux; do
+    for sha in "${CATALOGUE_SHA}" ""; do
+        CATALOGUE_SHA_SAVED="${CATALOGUE_SHA}"
+        CATALOGUE_SHA="${sha}"
+        rocky_parse "${id}" --module virt
+        CATALOGUE_SHA="${CATALOGUE_SHA_SAVED}"
+        [ "${status}" -eq 1 ] || fail "${id}: --module virt: status ${status}: ${out}"
+        [ "${out}" = "[1] Modules are not available on Rocky Linux and AlmaLinux yet." ] || fail "${id}: --module virt: not the sentence alone: ${out}"
+        no_calls "${id}: --module virt"
+    done
+    rocky_parse "${id}" --module virt --module weather
+    [ "${status}" -eq 1 ] && [ "${out}" = "[1] Modules are not available on Rocky Linux and AlmaLinux yet." ] || fail "${id}: two modules: ${status}: ${out}"
+    rocky_parse "${id}" --no-telemetry
+    [ "${status}" -eq 0 ] && case "${out}" in "REQUESTED=[] TELEMETRY=1 "*) true ;; *) false ;; esac || fail "${id}: no module asked, and the options were refused: ${status}: ${out}"
+    # a box with a module assistant and a module to update: nothing is run, nothing is said
+    ufresh
+    list_says "$(entry virt newer)"
+    ID="${id}"
+    update_step
+    [ ! -s "${CALLS}" ] && [ ! -s "${VERCALLS}" ] && [ -z "$(summary)" ] || fail "${id}: the modules were looked at: $(calls) / $(cat "${VERCALLS}") / $(summary)"
+    ID=""
+done
+rocky_parse debian --module virt
+[ "${status}" -eq 0 ] && case "${out}" in "REQUESTED=[virt] "*) true ;; *) false ;; esac || fail "debian: --module virt is refused: ${status}: ${out}"
+ID=""
+pass "on Rocky Linux and AlmaLinux --module is refused first thing, and no module is looked at; elsewhere nothing changes"
 
 echo "all module checks passed"

@@ -357,6 +357,100 @@ Unmount_Data() {
     ! Data_Is_Merge
 }
 
+# Puts the firewall and SELinux back as the installer found them on Rocky Linux and
+# AlmaLinux. Only what install.sh wrote down is undone, in the forms it writes them:
+#   firewall-port=<zone> <port>/tcp, firewall-service=<zone> samba, sebool=<name>
+# in machine-settings, and in machine-settings.partial when an installation never ended.
+# A line is checked before it reaches a command (the file is root's, but its content goes to
+# privileged commands) and a line of another form is ignored. A command that fails is said,
+# with the command to run by hand, and the uninstall goes on. epel-release, mergerfs, smb
+# and Docker are not touched.
+Undo_Machine_Settings() {
+    local file line rest zone port name fw_up="" reload=false fw_done=false se_done=false
+    local left_open="" seen=$'\n' cmd
+
+    Fw_Is_Running() {
+        if [[ -z ${fw_up} ]]; then
+            fw_up=false
+            if command -v firewall-cmd >/dev/null 2>&1 && [[ "$(${sudo_cmd} firewall-cmd --state </dev/null 2>/dev/null)" == running ]]; then
+                fw_up=true
+            fi
+        fi
+        [[ ${fw_up} == true ]]
+    }
+
+    Fw_Remove() { # <what to remove, as an option> <zone> <what it is called in the messages>
+        cmd="firewall-cmd --permanent --zone=$2 $1"
+        if ! Fw_Is_Running; then
+            left_open+="${left_open:+; }sudo ${cmd}"
+        elif ${sudo_cmd} firewall-cmd --permanent --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
+            reload=true
+            fw_done=true
+        else
+            Show 3 "Could not close $3 in the firewall zone $2. Run: sudo ${cmd}"
+        fi
+    }
+
+    for file in "${CASA_USER_FILES}/machine-settings" "${CASA_USER_FILES}/machine-settings.partial"; do
+        [[ -f ${file} ]] || continue
+        while IFS= read -r line || [[ -n ${line} ]]; do
+            case "${seen}" in *$'\n'"${line}"$'\n'*) continue ;; esac
+            seen+="${line}"$'\n'
+            case "${line}" in
+            firewall-port=*)
+                rest="${line#firewall-port=}"
+                zone="${rest%% *}"
+                port="${rest#* }"
+                port="${port%/tcp}"
+                if [[ ${rest} == *" "* && ${zone} =~ ^[A-Za-z0-9_-]+$ && ${port} =~ ^[0-9]+$ && ${rest} == "${zone} ${port}/tcp" ]]; then
+                    Fw_Remove "--remove-port=${port}/tcp" "${zone}" "${port}/tcp"
+                else
+                    Show 3 "Ignored a line of the installer's record that is not well formed: ${line:0:60}"
+                fi
+                ;;
+            firewall-service=*)
+                rest="${line#firewall-service=}"
+                zone="${rest%% *}"
+                if [[ ${zone} =~ ^[A-Za-z0-9_-]+$ && ${rest} == "${zone} samba" ]]; then
+                    Fw_Remove "--remove-service=samba" "${zone}" "Samba"
+                else
+                    Show 3 "Ignored a line of the installer's record that is not well formed: ${line:0:60}"
+                fi
+                ;;
+            sebool=*)
+                name="${line#sebool=}"
+                if [[ ${name} != samba_export_all_rw && ${name} != samba_share_fusefs ]]; then
+                    Show 3 "Ignored a SELinux boolean that the installer does not set: ${name:0:60}"
+                elif ! command -v setsebool >/dev/null 2>&1; then
+                    Show 3 "setsebool is not here: turn the SELinux boolean off by hand with: sudo setsebool -P ${name} off"
+                elif ${sudo_cmd} setsebool -P "${name}" off </dev/null >/dev/null 2>&1; then
+                    se_done=true
+                else
+                    Show 3 "Could not turn the SELinux boolean ${name} off. Run: sudo setsebool -P ${name} off"
+                fi
+                ;;
+            esac
+        done <"${file}"
+    done
+
+    if [[ -n ${left_open} ]]; then
+        Show 3 "firewalld is not running (or firewall-cmd is not here), so what the installer opened in the firewall was left open. To close it, run: ${left_open}; sudo firewall-cmd --reload"
+    fi
+    if [[ ${reload} == true ]] && ! ${sudo_cmd} firewall-cmd --reload </dev/null >/dev/null 2>&1; then
+        Show 3 "Could not reload the firewall: the closed ports stay open until you run: sudo firewall-cmd --reload"
+    fi
+
+    if [[ ${fw_done} == true && ${se_done} == true ]]; then
+        Show 2 "The firewall and SELinux are back as the installer found them."
+    elif [[ ${fw_done} == true ]]; then
+        Show 2 "The firewall is back as the installer found it."
+    elif [[ ${se_done} == true ]]; then
+        Show 2 "SELinux is back as the installer found it."
+    fi
+
+    ${sudo_cmd} rm -f "${CASA_USER_FILES}/machine-settings" "${CASA_USER_FILES}/machine-settings.partial" || true
+}
+
 Uninstall_Casaos() {
 
     for SERVICE in "${CASA_SERVICES[@]}"; do
@@ -414,6 +508,8 @@ Uninstall_Casaos() {
             fi
         done
     fi
+
+    Undo_Machine_Settings
 
     if [[ -d ${CASA_USER_FILES} ]]; then
         ${sudo_cmd} rm -rf ${CASA_USER_FILES}/[0-9]*
