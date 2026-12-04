@@ -2,7 +2,7 @@
 
 A **module** is an optional component of ReCasaOS that lives in a repository of its own, ships its own releases, and is installed on a box only when the person who runs the box asks for it. A box without a module downloads none of it and shows nothing of it. Four exist today: `virt` (virtual machines, [CasaOS-VirtManagement](https://github.com/ReCasaOS/CasaOS-VirtManagement)), `vuln-scan` (vulnerability scan) and `mcp` (AI access), maintained by ReCasaOS, and `wake-on-lan`, the example kept in its author's own repository ([inkly/recasaos-wake-on-lan](https://github.com/inkly/recasaos-wake-on-lan)). The design is written for any module that is a service behind the gateway.
 
-Writing a module of your own? Start with the walk-through at [recasaos.org/build](https://recasaos.org/build/), then come back here for the rules.
+Writing a module of your own? Start with the walk-through at [recasaos.org/build](https://recasaos.org/build/), then come back here for the rules. A card that only shows values read from a JSON address needs no module: see [API widgets](widgets.md).
 
 This page is the contract between a module and ReCasaOS, and what ReCasaOS does with it. The last section says what is built and what is not.
 
