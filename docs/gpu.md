@@ -86,7 +86,7 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 | `<card> — restart the app to use it` | The GPU is there, but the container was created before. Restart the app from its menu. It also applies when the container has an Intel or AMD GPU and a restart would add the NVIDIA card. |
 | `No GPU on this box` | The box sees no card. The app runs without it. |
 | `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
-| `NVIDIA — its driver does not answer. The app runs without it.` | `nvidia-smi` fails on the box. Fix the driver. |
+| `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
 | `NVIDIA — the container toolkit is missing.` | Install the toolkit (step 2). |
 | `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
 
