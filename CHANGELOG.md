@@ -2,6 +2,35 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.269] - 2026-12-04
+
+Components: CasaOS `v0.4.150` (was `v0.4.149`), CasaOS-AppManagement `v0.4.153` (was `v0.4.148`), CasaOS-UI `v0.4.284` (was `v0.4.278`). The others as in v0.5.268.
+
+A pre-release, like v0.5.268: it stays one until the work for Rocky Linux and AlmaLinux is released with its own components and proven on those systems.
+
+### Added
+
+- **An app can use the box's graphics card.** The settings of an app have a **Graphics card** switch per service, for the owner. The app's file keeps only the wish (`x-casaos: gpu: true`); the box works out what the container needs each time it creates it, so the same app moves to another box, or gets its card back after a restore, without an edit. With an Intel or AMD card the container gets the render device (`/dev/dri`) and the group that may open it. A box without a usable card says why, and an app that asks for a card the box no longer has still starts, without it. ([ReCasaOS/CasaOS-AppManagement#116](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/116), [ReCasaOS/CasaOS-UI#314](https://github.com/ReCasaOS/CasaOS-UI/pull/314), [#315](https://github.com/ReCasaOS/CasaOS-UI/pull/315))
+- **NVIDIA cards.** The box never installs the NVIDIA driver: that stays the owner's. With the driver there, the switch says what is missing between the driver and Docker (the NVIDIA Container Toolkit, or its setup) and links to the help page; once it is ready the app gets the card. An app whose container cannot start with the card is started again without it. ([ReCasaOS/CasaOS-AppManagement#118](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/118), [ReCasaOS/CasaOS-UI#318](https://github.com/ReCasaOS/CasaOS-UI/pull/318), [ReCasaOS/CasaOS-Install#511](https://github.com/ReCasaOS/CasaOS-Install/pull/511))
+- **An Install button for the NVIDIA Container Toolkit**, on Debian and Ubuntu, where the driver is there and the toolkit is not. It adds NVIDIA's package repository, after checking the fingerprint of its key, and installs the toolkit; a window follows the steps and says at which one it stopped. Docker is not restarted and no running app is touched: the box asks Docker for the card by its device name (CDI), which Docker reads without a restart. Measured on Debian 12, Debian 13 and Ubuntu 24.04. ([ReCasaOS/CasaOS#249](https://github.com/ReCasaOS/CasaOS/pull/249), [ReCasaOS/CasaOS-AppManagement#120](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/120), [ReCasaOS/CasaOS-UI#320](https://github.com/ReCasaOS/CasaOS-UI/pull/320), [ReCasaOS/CasaOS-Install#517](https://github.com/ReCasaOS/CasaOS-Install/pull/517))
+- **Private registries.** Settings has a **Private registries** window, for the owner: the registries the box signs in to (ghcr.io, a registry of one's own, a private repository of Docker Hub), each with its user name. The box tries a login before it keeps it and says why a registry refuses; a password never comes back. The logins are in Docker's own config for root, the file `docker login` writes, so every pull and update check uses them, and that file joins the backup of the box. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117), [ReCasaOS/CasaOS-UI#317](https://github.com/ReCasaOS/CasaOS-UI/pull/317))
+
+### Changed
+
+- **The dashboard is built with Vite 8** instead of Vue CLI 5, with CodeMirror 6, xterm 6 and newer libraries under it. Nothing is meant to look different; the first page weighs less (its entry file goes from 864 kB to 130 kB). The work of nochilli, finished here. ([ReCasaOS/CasaOS-UI#319](https://github.com/ReCasaOS/CasaOS-UI/pull/319), from [#312](https://github.com/ReCasaOS/CasaOS-UI/pull/312))
+- CasaOS-AppManagement `v0.4.153` also carries its part of the work for Rocky Linux and AlmaLinux: a `rhel` folder for its setup script. Nothing changes on Debian and Ubuntu. ([ReCasaOS/CasaOS-AppManagement#119](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/119))
+- The installer leaves a marker when an install or an update fails (the step it had reached and what was put back), for the anonymous statistics. No pinned service reads it yet: nothing is sent until the core that does is released. None is left with `--no-telemetry`. ([ReCasaOS/CasaOS-Install#520](https://github.com/ReCasaOS/CasaOS-Install/pull/520))
+
+### Fixed
+
+- **"Update every app" no longer says it asks the registries.** The window said it was asking every image's registry and asked none: its list comes from the last check the box kept, and still does. It now says "Loading…", and the plan gets five minutes instead of one, for a box that measures every app's data for the copy before the update. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
+- **The question about room for the copy before an update is asked.** Updating one app never asked "Not enough room for the copy before the update. Update without a copy?": the update started and the box refused it. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
+- **An app that refuses to open in a frame says so**, with a link to open it in a new tab, instead of an empty frame. ([ReCasaOS/CasaOS-UI#316](https://github.com/ReCasaOS/CasaOS-UI/pull/316))
+- **A login of Docker Hub is used for the images of Docker Hub.** It was looked for under the first part of the image's name, where `docker login` files it under Docker Hub's own address, so it was never found. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117))
+- **The update check signs in with the password as typed.** A password with a `?` or a `~` at some places pulled its image and failed its update check. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117))
+
+install check: result added after the check
+
 ## [0.5.268] - 2026-12-04
 
 Components: CasaOS `v0.4.149` (was `v0.4.148`). The others as in v0.5.267.
