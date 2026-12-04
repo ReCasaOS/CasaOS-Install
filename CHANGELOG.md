@@ -2,6 +2,14 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.261] - 2026-12-04
+
+Components: CasaOS `v0.4.145` (was `v0.4.144`). The others as in v0.5.260.
+
+### Fixed
+
+- **The commands to put Docker's package source back by hand are printed as they are.** When the last block of an upgrade of the system leaves Docker's source aside, or stops on it, it prints the commands to put it back. For a source kept in a `.sources` file, one of those commands came out with a character missing on Debian and Ubuntu, so the line that was printed was not the one to copy. A source kept in a `.list` file, the usual case, was printed right. ([ReCasaOS/CasaOS#241](https://github.com/ReCasaOS/CasaOS/pull/241))
+
 ## [0.5.260] - 2026-12-04
 
 Components: CasaOS `v0.4.144` (was `v0.4.143`). The others as in v0.5.259.
