@@ -2,6 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.264] - 2026-12-04
+
+Components: CasaOS-UI `v0.4.276` (was `v0.4.274`). The others as in v0.5.263.
+
+### Fixed
+
+- **A file sent from the Files tab of a container arrives with its content.** The dashboard sent the upload as JSON, so the file's content never left the browser. It now goes out as a form, as the picture of an account already did. ([ReCasaOS/CasaOS-UI#310](https://github.com/ReCasaOS/CasaOS-UI/pull/310))
+- **A restart whose answer was lost is no longer told to be tried again.** When an upgrade of the system asks the machine to restart, the core can be stopped before its answer is out, and the page said "Try again", which invited a second restart. A 502, 503 or 504 to a call that changes the machine is now told like a call that timed out: it may have been carried out, and the state shown is what the machine says. A read keeps "try again". The modules page follows the same rule. ([ReCasaOS/CasaOS-UI#309](https://github.com/ReCasaOS/CasaOS-UI/pull/309))
+
 ## [0.5.263] - 2026-12-04
 
 Components: modules `mcp` `v0.5.0` (was `v0.4.0`), `virt` `v0.2.10` (was `v0.2.9`). The others as in v0.5.262.
