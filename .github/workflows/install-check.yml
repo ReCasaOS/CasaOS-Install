@@ -3359,6 +3359,27 @@ jobs:
             arch: arm64
             runner: ubuntu-24.04-arm
             timeout: 90
+          # Raspberry Pi OS Lite 32-bit: Raspbian, a 32-bit system that a Pi 4 runs
+          # on a 64-bit kernel, the image's own default there. The leg does the
+          # same with Debian's arm64 kernel, taken for the time of its install
+          # from Debian's repository, which this system does not list. It proves
+          # the installer and the box where the kernel says aarch64 and the
+          # packages are armhf, not on a Pi's kernel, nor on a 32-bit one (Pi 2,
+          # Zero). Optional like the 64-bit leg, for the same reasons.
+          - name: Raspberry Pi OS 32-bit (arm64 kernel, Trixie)
+            id: raspbian
+            version: '13'
+            url: https://downloads.raspberrypi.com/raspios_lite_armhf_latest
+            sums: .sha256
+            algo: sha256sum
+            packed: xz
+            format: raw
+            seed: chroot
+            variant: raspios
+            optional: true
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            timeout: 90
           # DietPi's VM image, the plain BIOS one. It keeps Debian's os-release and
           # has no cloud-init: the user is written into the disk, and DietPi then
           # sets itself up on first boot from /boot/dietpi.txt. The file is rebuilt
@@ -3472,7 +3493,7 @@ jobs:
             [ "${UEFI}" != true ] || pkgs="${pkgs} ovmf"
           fi
           [ "${SEED}" != customize ] || pkgs="${pkgs} libguestfs-tools"
-          [ "${SEED}" != chroot ] || pkgs="${pkgs} cloud-guest-utils"
+          [ "${SEED}" != chroot ] || pkgs="${pkgs} cloud-guest-utils debian-archive-keyring"
           # The runner's apt sometimes stalls without a word (it has taken a whole job
           # before): a few bounded tries, for that and for nothing else. The download
           # comes first, alone: a slow mirror once ran the 300 s out mid-unpack, and
@@ -3524,7 +3545,18 @@ jobs:
             for d in dev proc sys; do sudo mount --bind "/${d}" "/mnt/pi/${d}"; done
             sudo mv /mnt/pi/etc/resolv.conf /mnt/pi/etc/resolv.conf.image
             sudo cp -L /etc/resolv.conf /mnt/pi/etc/resolv.conf
+            if ! sudo chroot /mnt/pi /bin/true 2>/dev/null; then
+              # A 32-bit system, and these runners run no 32-bit code ("Exec format
+              # error"): its programs are emulated for the time of the preparation
+              sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 qemu-user-static
+              sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+              [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] ||
+                printf '%s' ':qemu-arm:M::\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-arm-static:F' |
+                  sudo tee /proc/sys/fs/binfmt_misc/register >/dev/null
+              sudo chroot /mnt/pi /bin/true
+            fi
             sudo install -m 0644 vm_key.pub /mnt/pi/tmp/vm_key.pub
+            sudo install -m 0644 /usr/share/keyrings/debian-archive-keyring.gpg /mnt/pi/tmp/debian-archive-keyring.gpg
             # Debian's kernel, with what a virtual machine's disk and network need in
             # its initramfs whatever the machine it is built on; the same user as the
             # other legs; sshd's keys and sshd itself, which the Pi's first boot sees
@@ -3533,8 +3565,20 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               echo MODULES=most > /etc/initramfs-tools/conf.d/ci-virt
               printf "%s\n" virtio_pci virtio_blk virtio_net >> /etc/initramfs-tools/modules
+              kernel=linux-image-arm64
+              if [ "$(dpkg --print-architecture)" != arm64 ]; then
+                # The 32-bit system: arm64 is its second architecture already, for
+                # the Pi kernel, but it lists no repository with the Debian kernel
+                # (no apostrophe in these lines: they sit inside a quoted script)
+                . /etc/os-release
+                printf "%s\n" "Types: deb" "URIs: http://deb.debian.org/debian" "Suites: ${VERSION_CODENAME}" "Components: main" \
+                  "Architectures: arm64" "Signed-By: /tmp/debian-archive-keyring.gpg" > /etc/apt/sources.list.d/ci-kernel.sources
+                kernel=linux-image-arm64:arm64
+              fi
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends linux-image-arm64
+              apt-get install -y -qq --no-install-recommends "${kernel}"
+              rm -f /etc/apt/sources.list.d/ci-kernel.sources /tmp/debian-archive-keyring.gpg
+              dpkg --print-architecture; dpkg --print-foreign-architectures
               useradd -m -s /bin/bash casa
               install -d -m 0700 -o casa -g casa /home/casa/.ssh
               install -m 0600 -o casa -g casa /tmp/vm_key.pub /home/casa/.ssh/authorized_keys

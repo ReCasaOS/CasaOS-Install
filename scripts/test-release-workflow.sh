@@ -145,14 +145,15 @@ unpinned="$(grep -HE '^ +(- )?uses: ' "${workflow}" "${install_check}" | grep -v
 [ -z "${unpinned}" ] || fail "actions that are not named by their commit:
 ${unpinned}"
 
-# three legs, and no other, may fail without holding the release back: Armbian's two (x86, arm64), whose images come
-# from a server that was down for hours, and Raspberry Pi OS's, on the owner's word (its link follows the newest image)
+# four legs, and no other, may fail without holding the release back: Armbian's two (x86, arm64), whose images come
+# from a server that was down for hours, and Raspberry Pi OS's two (64-bit, 32-bit), on the owner's word (their links
+# follow the newest image)
 grep -qxF '    continue-on-error: ${{ matrix.optional == true }}' "${install_check}" ||
     fail "the legs of the install check do not read which of them is optional"
 [ "$(grep -cE '^ +continue-on-error:' "${install_check}")" = 1 ] || fail "more than one place of the install check lets a failure pass"
 optional="$(awk '/^          - name: /{name=$0} /^            optional: true$/{print name}' "${install_check}" | sed 's/^ *- name: //' | paste -sd'|')"
-[ "${optional}" = "Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)" ] ||
-    fail "the optional legs of the install check are not Armbian's two and Raspberry Pi OS alone: ${optional}"
+[ "${optional}" = "Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)|Raspberry Pi OS 32-bit (arm64 kernel, Trixie)" ] ||
+    fail "the optional legs of the install check are not Armbian's two and Raspberry Pi OS's two alone: ${optional}"
 # a leg its job's timeout cuts is cancelled, not failed, and a cancelled leg cancels the run even when it is optional: the two
 # steps of a leg that wait on the network end by themselves first, as failures
 vm_job="$(awk '/^  vm:$/{on=1} on' "${install_check}")"
