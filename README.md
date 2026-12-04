@@ -17,7 +17,7 @@
 
 **ReCasaOS** is a maintained release of CasaOS, the personal-cloud OS, after upstream [IceWhaleTech/CasaOS](https://github.com/IceWhaleTech/CasaOS) stopped shipping in 2025. It builds on [alvins82's fork](https://github.com/alvins82/CasaOS-Install), which kept CasaOS installable on Docker 29 and Ubuntu 26, and goes on from there: backups, alerts, apps from git, RAID, virtual machines, statistics, a safer account and network model, and a release pipeline that installs every release from scratch in CI before anyone else does.
 
-This repository holds the installer, the release pipeline and the documentation. The parts of CasaOS live in their own repositories ([Components](#components)). Every change since the fork is in the [changelog](CHANGELOG.md).
+This repository holds the installer, the release pipeline and the reference documents; how to install, use and fix ReCasaOS is at **[docs.recasaos.org](https://docs.recasaos.org)**. The parts of CasaOS live in their own repositories ([Components](#components)). Every change since the fork is in the [changelog](CHANGELOG.md).
 
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="The settings panel, grouped under Display, System and Updates" width="300">
@@ -225,6 +225,7 @@ Nothing is built on a workstation.
 1. Each component is tagged and its own workflow publishes tarballs and, except the dashboard, a `checksums.txt`.
 2. Those tags and commits are pinned in [`release/components.env`](release/components.env).
 3. This repository is tagged. Its workflow checks out the six components at the pinned commits, packages their setup scripts as the compatibility overlay, fetches the published digest of every package that has one, mirrors the App Store seed, computes the digest of the dashboard and of the mirrored seed from the packages themselves and of the uninstall script it ships, writes every tag and digest into `install.sh`, and publishes the result. It refuses to produce an installer with a placeholder left unfilled, and to build a module catalogue for a release whose core is older than the first one that has `casaos module`, or that does not read the catalogue it is built with when it is built and run.
+4. The [documentation](https://docs.recasaos.org) follows: a feature that ships or changes updates its page in [ReCasaOS/docs](https://github.com/ReCasaOS/docs), and the release named in its banner moves to the new one.
 
 `scripts/build-release-bundle.sh` is that step. It can be run locally: `WORKSPACE_ROOT` names the directory holding the six component checkouts at the pinned commits, `CHECKSUMS_BASE_URL` is where the six components' `checksums.txt` and the dashboard tarball are downloaded from, and `UPSTREAM_BASE_URL` is where the App Store seed tarball is downloaded from. Both default to GitHub; a `file://` URL pointing at a local tree laid out as `<repo>/releases/download/<tag>/` exercises the whole chain before any release exists.
 
