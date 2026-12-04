@@ -11,6 +11,10 @@ Components: CasaOS `v0.4.148` (was `v0.4.146`). The others as in v0.5.266.
 - **The update window shows the notes of every release you skipped.** It showed only the notes of the release on offer, so a box a few releases behind missed what the ones in between changed. It now lists each release after the one installed, up to the one on offer, newest first, and the title of each links to its page on GitHub. A box on releases reads the releases only, one on the pre-release channel the pre-releases too. Twenty at most, then a link to all releases. ([ReCasaOS/CasaOS#246](https://github.com/ReCasaOS/CasaOS/pull/246), asked in [ReCasaOS/CasaOS#243](https://github.com/ReCasaOS/CasaOS/issues/243))
 - CasaOS `v0.4.148` also carries the first part of the work for Rocky Linux and AlmaLinux: the Samba service is found by its name on the system (`smbd`, or `smb` there). Nothing changes on Debian and Ubuntu, where it stays `smbd`. ([ReCasaOS/CasaOS#245](https://github.com/ReCasaOS/CasaOS/pull/245))
 
+### Proof
+
+The release run 47421508311 signed and published the installer on 2026-12-04; 14 of the 15 install-check legs were green, the one of Armbian arm64 and the two of Raspberry Pi OS included, and the promote job made the release Latest at 21:13Z. The Armbian x86 leg, optional, failed twice at the download of its cloud image: dl.armbian.com sent 305 of its 932 MB in the ten minutes the step allows, so the box was never started; an optional leg that fails does not hold the release back, and it did not. The lock file of the release (`components.lock`) names CasaOS `v0.4.148`. No leg opens the update window: the notes of the skipped releases are proven by the tests of the core, and the Markdown they make was rendered with `marked`, each title a link to its release. A box sees them from its next update on: the update to this release is still shown by the core it replaces. Not seen on a real box yet.
+
 ## [0.5.266] - 2026-12-04
 
 Components: CasaOS `v0.4.146` (was `v0.4.145`), CasaOS-AppManagement `v0.4.148` (was `v0.4.147`), CasaOS-UI `v0.4.278` (was `v0.4.277`). The others as in v0.5.265.
