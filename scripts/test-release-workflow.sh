@@ -145,17 +145,18 @@ unpinned="$(grep -HE '^ +(- )?uses: ' "${workflow}" "${install_check}" | grep -v
 [ -z "${unpinned}" ] || fail "actions that are not named by their commit:
 ${unpinned}"
 
-# the legs of one system, and no other, may fail without holding the release back: Armbian's two (x86, arm64), whose
-# images come from a server that was down for hours
+# three legs, and no other, may fail without holding the release back: Armbian's two (x86, arm64), whose images come
+# from a server that was down for hours, and Raspberry Pi OS's, on the owner's word (its link follows the newest image)
 grep -qxF '    continue-on-error: ${{ matrix.optional == true }}' "${install_check}" ||
     fail "the legs of the install check do not read which of them is optional"
 [ "$(grep -cE '^ +continue-on-error:' "${install_check}")" = 1 ] || fail "more than one place of the install check lets a failure pass"
 optional="$(awk '/^          - name: /{name=$0} /^            optional: true$/{print name}' "${install_check}" | sed 's/^ *- name: //' | paste -sd'|')"
-[ "${optional}" = "Armbian (x86, Trixie)|Armbian (arm64, Trixie)" ] || fail "the optional legs of the install check are not Armbian's two alone: ${optional}"
+[ "${optional}" = "Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)" ] ||
+    fail "the optional legs of the install check are not Armbian's two and Raspberry Pi OS alone: ${optional}"
 
 checkouts="$(grep -cE 'uses: actions/checkout@' "${workflow}" || true)"
 without_token="$(grep -cE '^ +persist-credentials: false$' "${workflow}" || true)"
 [ "${checkouts}" -gt 0 ] && [ "${checkouts}" = "${without_token}" ] ||
     fail "${checkouts} checkouts, ${without_token} of them leave no token behind"
 
-echo "ok: release.yml signs install.sh in release-signing, publishes a pre-release with its signature, promotes it after the install check, which Armbian alone may fail, and names its actions by commit"
+echo "ok: release.yml signs install.sh in release-signing, publishes a pre-release with its signature, promotes it after the install check, which Armbian and Raspberry Pi OS alone may fail, and names its actions by commit"
