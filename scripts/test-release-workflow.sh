@@ -153,6 +153,17 @@ grep -qxF '    continue-on-error: ${{ matrix.optional == true }}' "${install_che
 optional="$(awk '/^          - name: /{name=$0} /^            optional: true$/{print name}' "${install_check}" | sed 's/^ *- name: //' | paste -sd'|')"
 [ "${optional}" = "Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)" ] ||
     fail "the optional legs of the install check are not Armbian's two and Raspberry Pi OS alone: ${optional}"
+# a leg its job's timeout cuts is cancelled, not failed, and a cancelled leg cancels the run even when it is optional: the two
+# steps of a leg that wait on the network end by themselves first, as failures
+vm_job="$(awk '/^  vm:$/{on=1} on' "${install_check}")"
+grep -qF 'timeout-minutes: ${{ matrix.timeout || 45 }}' <<<"${vm_job}" || fail "the legs of the install check have another timeout than the one their steps are bounded for"
+grep -A1 -xF "      - name: The distribution's cloud image" <<<"${vm_job}" | grep -qE '^        # ' &&
+    grep -A2 -xF "      - name: The distribution's cloud image" <<<"${vm_job}" | grep -qxF '        timeout-minutes: 12' ||
+    fail "the download of a leg's image has no bound of its own"
+grep -A2 -xF '      - name: Boot it' <<<"${vm_job}" | grep -qxF '        timeout-minutes: ${{ matrix.timeout && 45 || 20 }}' ||
+    fail "the boot of a leg has no bound of its own"
+[ "$(grep -cE 'curl -fsSL --max-time (600|60) ' <<<"${vm_job}")" = 3 ] && ! grep -qE 'curl -fsSL (-o disk\.img|"\$\{SUMS_URL\}")' <<<"${vm_job}" ||
+    fail "a download of a leg's image may wait for ever"
 
 checkouts="$(grep -cE 'uses: actions/checkout@' "${workflow}" || true)"
 without_token="$(grep -cE '^ +persist-credentials: false$' "${workflow}" || true)"
