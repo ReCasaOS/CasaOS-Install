@@ -2,6 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.263] - 2026-12-04
+
+Components: modules `mcp` `v0.5.0` (was `v0.4.0`), `virt` `v0.2.10` (was `v0.2.9`). The others as in v0.5.262.
+
+### Changed
+
+- **A new VM can have its file systems frozen for a live snapshot, and AppData is no longer shared whole with a VM.** A new VM gets the channel of the QEMU guest agent: without it, freezing the guest's file systems before a live snapshot could never work, even with `qemu-guest-agent` in the guest. VMs made before keep their definition. A folder shared with a VM can no longer be `/DATA/AppData` itself, which handed the guest every app's data; one app's folder under it is still accepted. A box that has the module already gets this version from the online catalogue; this release makes it the one a new install takes. ([ReCasaOS/CasaOS-VirtManagement#21](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/21))
+- **The AI access module carries the version of the `recasaos` command line.** The release of the module now also holds `recasaos`, a command line for a terminal on the owner's computer, which talks to the module with a token from the *AI access* card and has the rights of that token. Nothing changes in what the module does on a box: a new install takes `v0.5.0` so that the module and the command line people download are at the same version. The installer does not install the command line.
+
 ## [0.5.262] - 2026-12-04
 
 Components: module `mcp` `v0.4.0` (was `v0.2.4`). The others as in v0.5.261.
