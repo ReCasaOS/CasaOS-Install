@@ -3244,6 +3244,9 @@ jobs:
     timeout-minutes: ${{ matrix.timeout || 45 }}
     # A leg marked optional is run and shown like the others, red when it fails, and does not hold the release back:
     # the check passes without it. For a system whose image comes from a server that has been down for hours.
+    # That holds for a leg that fails, not for one this timeout cuts: a cancelled leg cancels the run, and the release
+    # is not offered (v0.5.265: an image that took 30 minutes to come, then apt stalling). So the two steps that wait
+    # on the network have a bound of their own, well inside this one: past it the step fails, and the leg with it.
     continue-on-error: ${{ matrix.optional == true }}
     strategy:
       fail-fast: false
@@ -3433,21 +3436,23 @@ jobs:
           "${RUNNER_TEMP}/installer-sign" verify --pub release/installer-signing.pub published/install.sh
 
       - name: The distribution's cloud image
+        # twenty seconds on a good day; curl gives up first, this is for whatever it does not bound
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           if [ -n "${URL}" ]; then
             # Check the file the link redirected to, not whatever it points at a moment later
-            IMAGE_URL="$(curl -fsSL -o disk.img -w '%{url_effective}' "${URL}")"
+            IMAGE_URL="$(curl -fsSL --max-time 600 -o disk.img -w '%{url_effective}' "${URL}")"
             IMAGE="${IMAGE_URL##*/}"
             # Armbian puts the sum in <file>.sha, Raspberry Pi in <file>.sha256
             SUMS_URL="${IMAGE_URL}${SUMS:-.sha}"
             echo "${IMAGE_URL}"
           else
-            curl -fsSL -o disk.img "${BASE}/${IMAGE}"
+            curl -fsSL --max-time 600 -o disk.img "${BASE}/${IMAGE}"
             SUMS_URL="${BASE}/${SUMS}"
           fi
           # Debian lists "<sum>  name", Ubuntu "<sum> *name", Armbian "<sum> name"
-          curl -fsSL "${SUMS_URL}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
+          curl -fsSL --max-time 60 "${SUMS_URL}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
           # The sum is the packed file's: unpack once it is checked
           if [ "${PACKED}" = xz ]; then
             mv disk.img disk.img.xz
@@ -3455,6 +3460,8 @@ jobs:
           fi
 
       - name: Boot it
+        # a minute and a half on a good day, the runner's apt and the guest's boot; the emulated arm64 legs boot slower
+        timeout-minutes: ${{ matrix.timeout && 45 || 20 }}
         run: |
           set -euo pipefail
           if [ "${ARCH}" = arm64 ]; then
