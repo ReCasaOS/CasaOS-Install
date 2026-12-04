@@ -1,0 +1,101 @@
+# GPU for apps
+
+Each service of an app has a switch, **Use the GPU**. When it is on, the box gives that service your graphics card as the app's containers are created. Intel and AMD graphics, and boards such as a Raspberry Pi, need nothing installed. An NVIDIA card needs two things on the box first: its driver and the NVIDIA Container Toolkit. The box does not install either in this version. If no GPU can be used, the app starts anyway, without it, and the settings say why.
+
+## The switch
+
+In an app's settings, each service has **Use the GPU**.
+
+- **On**: when the app's containers are created, the box gives the service its GPU.
+- **Off, or absent**: nothing changes for the app.
+
+The choice is stored in the app's compose file, under the service:
+
+```yaml
+x-casaos:
+  gpu: true
+```
+
+It travels with the app: backup, restore, another box.
+
+If no GPU can be used when the app starts (no card, a broken driver, the app restored on a box without a card), **the app starts anyway**, without the GPU. The line under the switch says why.
+
+A running app is never restarted by the box because a GPU appeared. Open the app's menu and choose **Restart**.
+
+## Intel and AMD
+
+Nothing to install. The service gets `/dev/dri` and the group that owns the render node. A Raspberry Pi and similar boards work the same way, through their render node.
+
+## NVIDIA
+
+The box needs the NVIDIA driver, so that `nvidia-smi` answers on the box, and the NVIDIA Container Toolkit. With both in place, the service gets the card the way `gpus: all` gives it.
+
+If Secure Boot is on, the kernel may refuse the driver until you enroll a key. Each distribution explains it: [Debian SecureBoot](https://wiki.debian.org/SecureBoot), [Ubuntu: installing NVIDIA drivers](https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/).
+
+### 1. The driver
+
+**Debian 12 and 13.** Enable the `contrib`, `non-free` and `non-free-firmware` components in your apt sources, then:
+
+```sh
+sudo apt update
+sudo apt install linux-headers-generic nvidia-driver
+sudo reboot
+```
+
+On Debian 13, Debian's page lists `nvidia-kernel-dkms nvidia-driver` for the install. Debian's packaged driver does not support the newest cards (Blackwell, the RTX 50 series) and its older series are no longer maintained. Read [Debian's NvidiaGraphicsDrivers page](https://wiki.debian.org/NvidiaGraphicsDrivers) before you choose.
+
+**Ubuntu 22.04 and 24.04.** Ubuntu's server documentation uses `ubuntu-drivers`:
+
+```sh
+sudo ubuntu-drivers list --gpgpu
+sudo ubuntu-drivers install --gpgpu
+sudo reboot
+```
+
+The page also installs the matching `nvidia-utils-<version>-server` package. See [Ubuntu's page](https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/) for the version to use.
+
+**Check it.** After the reboot, `nvidia-smi` must print a table with your card. If it prints an error, fix that first: nothing below works without it.
+
+### 2. The NVIDIA Container Toolkit
+
+Follow NVIDIA's page, [Installing the NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and not a copy of it: the commands and the version change. It comes down to three steps:
+
+1. add NVIDIA's package repository;
+2. install the `nvidia-container-toolkit` package;
+3. configure Docker with `nvidia-ctk runtime configure --runtime=docker`, then restart Docker.
+
+NVIDIA's [list of tested platforms](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/supported-platforms.html) names, among others, Debian 11, Ubuntu 22.04, Ubuntu 24.04 and Ubuntu 26.04. Debian 12 and 13 are not on that list. NVIDIA says releases "can work on more platforms" than it lists, so they may work, but NVIDIA does not promise it.
+
+**Restarting Docker stops every app for a moment.** Do it when nobody uses the box.
+
+### 3. Check that Docker can use the card
+
+NVIDIA's [sample workload](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/sample-workload.html) is:
+
+```sh
+sudo docker run --rm --runtime=nvidia --gpus all ubuntu nvidia-smi
+```
+
+It must print the same table as `nvidia-smi` on the box. Then turn on **Use the GPU** for your app, and restart the app if it was already running.
+
+## What the line under the switch means
+
+| Line | Meaning |
+|---|---|
+| `<card> — in use` | The container has the GPU. |
+| `<card> — restart the app to use it` | The GPU is there, but the container was created before. Restart the app from its menu. It also applies when the container has an Intel or AMD GPU and a restart would add the NVIDIA card. |
+| `No GPU on this box` | The box sees no card. The app runs without it. |
+| `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
+| `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
+| `NVIDIA — the container toolkit is missing.` | Install the toolkit (step 2). |
+| `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
+
+## What the switch does not do
+
+- It does not set up the app itself. Hardware transcoding must still be turned on inside Jellyfin, Plex, Immich and the like.
+- It does not choose one card among several. A service that asks gets every usable GPU.
+- It does not install or repair a driver.
+
+## After an operating system upgrade
+
+When you upgrade the operating system to a new version from the dashboard, the box pauses third-party package sources. NVIDIA's stays paused until you turn it back on. Until then the toolkit keeps working, but it is no longer updated.
