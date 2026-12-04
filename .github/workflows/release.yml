@@ -439,7 +439,7 @@ jobs:
       tag: ${{ github.ref_name }}
 
   # Only a release that passed the check on every leg is offered to boxes, but
-  # for the legs install-check.yml marks optional (Armbian's two, Raspberry Pi OS's two). A leg
+  # for the legs install-check.yml marks optional (Armbian's two, Raspberry Pi OS's two, AlmaLinux's two, Rocky Linux's two). A leg
   # that failed for a reason of its own (a mirror that was down) is run again
   # with "Re-run failed jobs", and this job with it. Not with "Re-run all jobs":
   # that publishes again, and what is published is a pre-release.

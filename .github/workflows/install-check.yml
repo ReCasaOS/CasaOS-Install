@@ -3318,6 +3318,53 @@ jobs:
             image: ubuntu-26.04-server-cloudimg-amd64.img
             sums: SHA256SUMS
             algo: sha256sum
+          # AlmaLinux 9, a reduced box (no Docker from the distribution's own
+          # repositories at install time, no apt): proves the installer, the
+          # firewall, SELinux and the dashboard reached from outside. Optional
+          # while new; its image link follows the newest build.
+          - name: AlmaLinux 9
+            id: almalinux
+            version: '9'
+            base: https://repo.almalinux.org/almalinux/9/cloud/x86_64/images
+            image: AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
+            sums: CHECKSUM
+            algo: sha256sum
+            family: rhel
+            optional: true
+          # AlmaLinux 10: the same proof, on a guest first brought to its newest
+          # kernel, the one Docker's modules are built for.
+          - name: AlmaLinux 10
+            id: almalinux
+            version: '10'
+            base: https://repo.almalinux.org/almalinux/10/cloud/x86_64/images
+            image: AlmaLinux-10-GenericCloud-latest.x86_64.qcow2
+            sums: CHECKSUM
+            algo: sha256sum
+            family: rhel
+            refresh: true
+            optional: true
+          # Rocky Linux 9: the same proof as AlmaLinux 9; its sums are in the BSD
+          # form "SHA256 (name) = sum".
+          - name: Rocky Linux 9
+            id: rocky
+            version: '9'
+            base: https://dl.rockylinux.org/pub/rocky/9/images/x86_64
+            image: Rocky-9-GenericCloud-Base.latest.x86_64.qcow2
+            sums: Rocky-9-GenericCloud-Base.latest.x86_64.qcow2.CHECKSUM
+            algo: sha256sum
+            family: rhel
+            optional: true
+          # Rocky Linux 10: the same proof as AlmaLinux 10, newest kernel first.
+          - name: Rocky Linux 10
+            id: rocky
+            version: '10'
+            base: https://dl.rockylinux.org/pub/rocky/10/images/x86_64
+            image: Rocky-10-GenericCloud-Base.latest.x86_64.qcow2
+            sums: Rocky-10-GenericCloud-Base.latest.x86_64.qcow2.CHECKSUM
+            algo: sha256sum
+            family: rhel
+            refresh: true
+            optional: true
           # Armbian's generic x86 image, the one people put on mini PCs. It keeps
           # Debian's ID and VERSION_ID, is built to boot by UEFI from its EFI
           # partition, and has no cloud-init: the user is written into the disk.
@@ -3421,6 +3468,7 @@ jobs:
       ALGO: ${{ matrix.algo }}
       EXPECT_ID: ${{ matrix.id }}
       EXPECT_VERSION_ID: ${{ matrix.version }}
+      REFRESH: ${{ matrix.refresh }}
       INSTALLER_ARGS: ${{ matrix.args }}
       DISGUISE: ${{ matrix.disguise }}
       URL: ${{ matrix.url }}
@@ -3490,8 +3538,8 @@ jobs:
             curl -fsSL --max-time 600 -o disk.img "${BASE}/${IMAGE}"
             SUMS_URL="${BASE}/${SUMS}"
           fi
-          # Debian lists "<sum>  name", Ubuntu "<sum> *name", Armbian "<sum> name"
-          curl -fsSL --max-time 60 "${SUMS_URL}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
+          # Debian lists "<sum>  name", Ubuntu "<sum> *name", Armbian "<sum> name", Rocky "SHA256 (name) = sum"
+          curl -fsSL --max-time 60 "${SUMS_URL}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"} $1 == "SHA256" && $2 == "(" f ")" {print $4 "  disk.img"}' | "${ALGO}" --check
           # The sum is the packed file's: unpack once it is checked
           if [ "${PACKED}" = xz ]; then
             mv disk.img disk.img.xz
@@ -3674,7 +3722,7 @@ jobs:
           fi
           "${qemu[@]}" -m 6144 -smp 4 -display none -daemonize \
             -drive file=disk.img,if=virtio,format="${FORMAT}" "${drives[@]}" \
-            -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=n0 \
+            -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8080-:80 -device virtio-net-pci,netdev=n0 \
             -serial file:serial.log
           for _ in $(seq 1 "${boots}"); do
             ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
@@ -3755,17 +3803,51 @@ jobs:
           EOF
           ssh -F ssh_config vm 'cat /etc/os-release'
 
+      # The cloud image ships without a firewall, while a machine installed from
+      # the ISO has one: give the guest one, as a user would have. On release 10
+      # Docker's kernel modules are installed for the newest kernel, so the
+      # guest is brought to it, and restarted, first.
+      - name: A firewall, and the newest kernel
+        if: matrix.family == 'rhel'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          ssh -F ssh_config vm 'sudo dnf install -y -q firewalld && sudo systemctl enable --now firewalld && sudo firewall-cmd --state && getenforce'
+          test "$(ssh -F ssh_config vm getenforce)" = Enforcing
+          if [ "${REFRESH}" = true ]; then
+            ssh -F ssh_config vm 'sudo dnf upgrade -y -q'
+            ssh -F ssh_config vm 'sudo systemctl reboot' || true
+            sleep 20
+            for _ in $(seq 1 90); do
+              ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
+              sleep 5
+            done
+            ssh -F ssh_config vm 'uname -r; systemctl is-active firewalld; getenforce'
+            test "$(ssh -F ssh_config vm systemctl is-active firewalld)" = active
+          fi
+
       - name: Install and ask the questions
         run: |
           set -euo pipefail
           scp -F ssh_config published/install.sh published/expected.env scripts/vm-smoke.sh vm:
           ssh -F ssh_config vm "EXPECT_ID=${EXPECT_ID} EXPECT_VERSION_ID=${EXPECT_VERSION_ID} INSTALLER_ARGS='${INSTALLER_ARGS}' bash vm-smoke.sh"
 
+      # The questions are asked from inside the guest and cannot see a firewall:
+      # ask the dashboard from the runner, through the forwarded port.
+      - name: The dashboard, from outside the machine
+        if: matrix.family == 'rhel'
+        run: |
+          set -euo pipefail
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8080/ || true)"
+          echo "the dashboard from outside the guest: ${code}"
+          test "${code}" = 200
+
       - name: What the machine says when it is not well
         if: always()
         run: |
           ssh -F ssh_config vm 'systemctl --failed --no-pager; sudo journalctl -p warning --no-pager -o short-iso | tail -80' || true
           scp -F ssh_config vm:install.log install.log || true
+          scp -F ssh_config vm:install-again.log install-again.log || true
           tail -30 serial.log || true
 
       - name: Keep the installer log
@@ -3775,5 +3857,6 @@ jobs:
           name: install-check-${{ inputs.tag }}-${{ matrix.id }}-${{ matrix.version }}${{ matrix.variant && format('-{0}', matrix.variant) || '' }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}
           path: |
             install.log
+            install-again.log
             serial.log
           if-no-files-found: ignore
