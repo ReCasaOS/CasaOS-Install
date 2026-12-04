@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.262] - 2026-12-04
+
+Components: module `mcp` `v0.4.0` (was `v0.2.4`). The others as in v0.5.261.
+
+### Added
+
+- **An assistant can read and manage the whole box.** The AI access module now describes the drives and the storage (disks, storages, RAID arrays and Btrfs mirrors, SnapRAID, ZFS, LVM, disk sleep, USB and cloud drives), the folders shared on the network and the apps published outside with their protection, the fleet, the accounts, the files, and the rest of the box (Docker's data folder, notifications, ports, power savings, weather, module cards): 404 actions are described and classed. Whatever can lose data, make the box unreachable, open it more than before or cut someone off goes through `destroy`, a tool of its own that only a token allowed everything can call; what takes a password, hands back a code, gives a way in or carries the content of a file is not offered. A box that has the module already gets this version from the online catalogue; this release makes it the one a new install takes. ([ReCasaOS/ReCasaOS-MCP#15](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/15), [#17](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/17), [#19](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/19), [#20](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/20), [#21](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/21), [#22](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/22))
+
+### Fixed
+
+- **Tailscale's package source left aside by an earlier upgrade of the system is put back.** Before v0.5.260, an upgrade of the system put Tailscale's apt source aside and never put it back, and a box upgraded then still had no source to update Tailscale from. At its next update, the installer finds that file and, when it is the line the installer itself wrote for the older release, writes it again for the release the box is on and removes the file put aside. It changes nothing when the file is the owner's own, when a source is already in place, when Tailscale's repository does not answer or does not serve the release, or while an upgrade of the system is open. ([ReCasaOS/CasaOS-Install#492](https://github.com/ReCasaOS/CasaOS-Install/pull/492))
+
 ## [0.5.261] - 2026-12-04
 
 Components: CasaOS `v0.4.145` (was `v0.4.144`). The others as in v0.5.260.
