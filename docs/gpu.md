@@ -60,7 +60,7 @@ The page also installs the matching `nvidia-utils-<version>-server` package. See
 
 Two ways: the button on the dashboard, or by hand.
 
-**From the dashboard.** In an app's settings, under **Use the GPU**, the line `NVIDIA — the container toolkit is missing.` (or `NVIDIA — Docker is not set up for it yet.`) has an **Install** button. Only the owner of the box sees it work. The box then:
+**From the dashboard.** In an app's settings, under **Use the GPU**, the line `NVIDIA — the container toolkit is missing.` (or `NVIDIA — Docker is not set up for it yet.`) has an **Install** button. It is for the owner of the box. The box then:
 
 1. checks that the driver answers (`nvidia-smi`);
 2. adds NVIDIA's package source, and accepts its signing key only if the key's fingerprint is the one ReCasaOS expects;
@@ -82,8 +82,8 @@ The button installs the version NVIDIA publishes as stable that day. The box's n
 **If the installation fails.** The window shows one of these:
 
 - `The key of NVIDIA's package source did not match the one expected. Nothing was installed.` Do not go on. Report it.
-- A failure adding the package source: check that the box can reach `nvidia.github.io`.
-- A failure installing: the log in the window says why. NVIDIA's source is removed again if nothing was installed.
+- A failure adding the package source, or downloading NVIDIA's key (no Internet, a captive portal, a wrong clock): check that the box can reach `nvidia.github.io` and that its clock is right.
+- A failure installing: the log in the window says why. NVIDIA's source is removed again if nothing was installed. If the log says `dpkg was interrupted` (the box or the installation was stopped while a package was being unpacked), run `sudo dpkg --configure -a` on the box, then press **Install** again.
 - `Installed, but Docker does not see the card yet.` Wait a minute and press **Install** again. If it stays, restart the box. Or restart Docker, if you accept that it stops every app for a moment.
 
 **By hand.** Follow NVIDIA's page, [Installing the NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and not a copy of it: the commands and the version change. It comes down to three steps:
