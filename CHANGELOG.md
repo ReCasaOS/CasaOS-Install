@@ -12,7 +12,9 @@ A pre-release, like v0.5.273: it is held with the work for Rocky Linux and AlmaL
 
 - **The update window has a tab for each release you skipped.** Since v0.5.267 the window lists the notes of every release after the one installed, one after the other; it now shows one tab per release, the newest open, and the line that says older releases are left out sits under the tabs. With a single release on offer the window is as before. A box sees the tabs from the update after the one that installs this release, because the dashboard already installed draws the window. ([ReCasaOS/CasaOS-UI#322](https://github.com/ReCasaOS/CasaOS-UI/pull/322), asked in [ReCasaOS/CasaOS#243](https://github.com/ReCasaOS/CasaOS/issues/243))
 
-install check: result added after the check
+### Proof
+
+The release run 47445722106 signed and published the installer on 2026-12-04 as a pre-release; the 19 install-check legs were green at the first try, the four of Rocky Linux and AlmaLinux 9 and 10, the two of Armbian and the two of Raspberry Pi OS included, and the promote job did not run (`release/PRERELEASE`). The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.285` (`193c3f1f`). No leg opens the update window: the tabs are proven by the dashboard's tests and were looked at in its mock with the notes of v0.5.260 to v0.5.267 (dark and light, desktop and phone width), not on a box.
 
 ## [0.5.273] - 2026-12-04
 
