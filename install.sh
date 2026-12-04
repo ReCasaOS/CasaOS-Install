@@ -239,6 +239,11 @@ INSTALL_COMPLETED=0
 # fork-release as it was before the copy onto / replaced it (see onExit)
 PREVIOUS_FORK_RELEASE=""
 FORK_RELEASE_REPLACED=0
+# what this run replaces, as Write_Telemetry_Markers found it
+PREVIOUS_RELEASE=""
+# the step the run is at, for update-failed (Write_Update_Failed_Marker): empty
+# until the install begins, so that a mistyped option leaves nothing
+INSTALL_STAGE=""
 # What an update is about to change is kept here until the services' check has
 # passed (Save_For_Undo), and put back if the update fails (Undo_Update). Under
 # the folder of the checked installers, which a box backup leaves out.
@@ -350,10 +355,10 @@ Write_Undo_At_Boot() {
         echo "#!/bin/bash"
         echo "# Written by the CasaOS installer: puts back the release an update cut short was replacing."
         echo 'sudo_cmd=""'
-        declare -p CASA_UNDO_ROOT CASA_UNDO_DIR CASA_STATE_DIR CASA_SERVICES UNDO_FOLDERS CASAOS_UPDATE_LOG
+        declare -p CASA_UNDO_ROOT CASA_UNDO_DIR CASA_STATE_DIR CASA_SERVICES UNDO_FOLDERS CASAOS_UPDATE_LOG CASAOS_INSTALL_RELEASE_TAG PREVIOUS_RELEASE
         echo "UNDO_TAGGED=${tagged}"
         echo "UNDO_NOTHING_BACK=0"
-        declare -f Undo_Update
+        declare -f Undo_Update Previous_Release Write_Update_Failed_Marker
         cat <<'EOF'
 [[ -f "${CASA_UNDO_DIR}/running" ]] || exit 0
 # at start the services wait for this one, and a stop would cancel their start
@@ -368,11 +373,16 @@ mkdir -p "$(dirname "${CASAOS_UPDATE_LOG}")"
     fi
     if Undo_Update; then
         ((UNDO_TAGGED)) || rm -f "${CASA_STATE_DIR}/fork-release"
+        undo=put_back
     elif ((UNDO_NOTHING_BACK)); then
         echo "Nothing could be put back: the release that was being installed stays."
+        undo=nothing_back
     else
         echo "Not all of it could be put back."
+        undo=partly
     fi
+    # for the anonymous statistics, as onExit would have said it
+    Write_Update_Failed_Marker interrupted "${undo}"
     if ((!UNDO_AT_BOOT)); then
         for service in "${CASA_SERVICES[@]}"; do
             systemctl start "${service}" || true
@@ -497,7 +507,7 @@ Undo_Update() {
 
 onExit() {
     local exit_code="$1"
-    local service
+    local service undo=none had_copy=0
 
     # left in place, it would keep every later package from starting its service
     if [[ -n "${POLICY_RC_D_ADDED}" ]]; then
@@ -511,7 +521,15 @@ onExit() {
     set +e
     # before any service restarts: they restart on what was there before the update
     if ((INSTALL_COMPLETED == 0 && UNDO_SAVED)); then
-        Undo_Update || true
+        # (a first install keeps no copy: nothing to put back)
+        ${sudo_cmd} test -f "${CASA_UNDO_DIR}/complete" && had_copy=1
+        if Undo_Update; then
+            ((!had_copy)) || undo=put_back
+        elif ((UNDO_NOTHING_BACK)); then
+            undo=nothing_back
+        else
+            undo=partly
+        fi
         # done here: nothing is left for the next start
         ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
     fi
@@ -527,6 +545,12 @@ onExit() {
         else
             ${sudo_cmd} rm -f "${CASA_STATE_DIR}/fork-release"
         fi
+    fi
+
+    # for the anonymous statistics: where the run stopped and what came back;
+    # not after Ctrl-C (130), the person's choice and not a failure of the release
+    if ((INSTALL_COMPLETED == 0 && exit_code != 130)); then
+        Write_Update_Failed_Marker "${INSTALL_STAGE}" "${undo}"
     fi
 
     if ((INSTALL_COMPLETED == 0 && ${#STOPPED_CASA_SERVICES[@]} > 0)); then
@@ -1770,8 +1794,39 @@ Write_Telemetry_Markers() {
     fi
 }
 
+# Leaves update-failed, which the core sends once as update_failed: the release
+# this run was installing, the one before it (Write_Telemetry_Markers', or what
+# fork-release still names when the run stopped before it), the step it stopped
+# at ($1, INSTALL_STAGE or interrupted) and what was put back ($2: none,
+# put_back, partly or nothing_back). The last failure wins. Written even with
+# --no-telemetry, as upgraded-from is: the core deletes it unsent when the
+# statistics are off. One that cannot be written changes nothing of the run.
+Write_Update_Failed_Marker() {
+    local previous="${PREVIOUS_RELEASE:-}" marker="${CASA_STATE_DIR}/update-failed"
+    # not for a run that said --no-telemetry (it may stop before telemetry-off
+    # is written), nor for one that ended before the install began
+    if ((${NO_TELEMETRY:-0})) || [[ -z "$1" ]]; then
+        return 0
+    fi
+    # the checks of the machine refuse systems ReCasaOS is never installed on:
+    # nothing is made there, only a box's own update leaves its marker
+    case "$1" in
+    start | arch | os | distribution | requirements)
+        [[ -d "${CASA_STATE_DIR}" ]] || return 0
+        ;;
+    esac
+    [[ -n "${previous}" ]] || previous="$(Previous_Release)"
+    {
+        ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" &&
+            ${sudo_cmd} install -T -m 0600 /dev/null "${marker}" &&
+            printf 'target=%s\nprevious=%s\nstage=%s\nundo=%s\n' "${CASAOS_INSTALL_RELEASE_TAG}" "${previous}" "$1" "$2" |
+            ${sudo_cmd} tee "${marker}" >/dev/null
+    } 2>/dev/null || true
+}
+
 # Download And Install CasaOS
 DownloadAndInstallCasaOS() {
+    INSTALL_STAGE=download
     # With -p <build_dir> the packages are neither downloaded nor verified:
     # this block is skipped and the preset directory is used as is; the
     # uninstall script below is still downloaded and verified.
@@ -1830,6 +1885,7 @@ DownloadAndInstallCasaOS() {
         popd
     fi
 
+    INSTALL_STAGE=stop_services
     for SERVICE in "${CASA_SERVICES[@]}"; do
         if ${sudo_cmd} systemctl --quiet is-active "${SERVICE}"; then
             Show 2 "Stopping ${SERVICE}..."
@@ -1848,10 +1904,12 @@ DownloadAndInstallCasaOS() {
 
     # The services are stopped and nothing is changed yet: from here on, a
     # failure puts this copy back (onExit). No copy, no update.
+    INSTALL_STAGE=keep_copy
     Show 2 "Keeping a copy of the installed release..."
     Save_For_Undo "${BUILD_DIR}/sysroot" || Show 1 "Failed to keep a copy of the installed release: the lines above say why (is the disk full?)"
     UNDO_SAVED=1
 
+    INSTALL_STAGE=migrations
     MIGRATION_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/migration/script.d || Show 1 "Failed to find migration script directory")
 
     for MIGRATION_SCRIPT in "${MIGRATION_SCRIPT_DIR}"/*.sh; do
@@ -1862,6 +1920,7 @@ DownloadAndInstallCasaOS() {
     done
 
 
+    INSTALL_STAGE=install
     Show 2 "Installing CasaOS..."
     SYSROOT_DIR=$(realpath -e "${BUILD_DIR}"/sysroot || Show 1 "Failed to find sysroot directory")
 
@@ -2803,6 +2862,7 @@ while getopts ":p:h-:" arg; do
     esac
 done
 Validate_Module_Request
+INSTALL_STAGE=start
 
 # Existing CasaOS releases start this installer inside casaos.service. Move the
 # real update into its own systemd unit before the installer stops CasaOS.
@@ -2811,19 +2871,24 @@ Refuse_Docker_Install_On_Update
 
 # Step 0 : Get Download Url Domain
 # Step 1: Check ARCH
+INSTALL_STAGE=arch
 Check_Arch
 
 # Step 2: Check OS
+INSTALL_STAGE=os
 Check_OS
 
 # Step 3: Check Distribution
+INSTALL_STAGE=distribution
 Check_Distribution
 
 # Step 4: Check System Required
+INSTALL_STAGE=requirements
 Check_Memory
 Check_Disk
 
 # Step 5: Install Depends
+INSTALL_STAGE=depends
 Update_Package_Resource
 if Is_Rocky_Or_Alma; then
     # EPEL only while a package it brings is missing: an update never sets it again
@@ -2835,16 +2900,19 @@ Check_Dependency_Installation
 Install_SMB_Discovery_Depends
 
 # Step 6: Check And Install Docker
+INSTALL_STAGE=docker
 Warn_Docker_On_Overlay
 Check_Docker_Install
 
 # Step 7: Configuration Addon
+INSTALL_STAGE=addons
 Configuration_Addons
 
 # Step 8: Download And Install CasaOS
 DownloadAndInstallCasaOS
 
 # Step 9: Check Service Status
+INSTALL_STAGE=services
 Check_Service_status
 Apply_Machine_Settings
 ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
