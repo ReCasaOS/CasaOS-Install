@@ -14,6 +14,10 @@ Components: module `mcp` `v0.4.0` (was `v0.2.4`). The others as in v0.5.261.
 
 - **Tailscale's package source left aside by an earlier upgrade of the system is put back.** Before v0.5.260, an upgrade of the system put Tailscale's apt source aside and never put it back, and a box upgraded then still had no source to update Tailscale from. At its next update, the installer finds that file and, when it is the line the installer itself wrote for the older release, writes it again for the release the box is on and removes the file put aside. It changes nothing when the file is the owner's own, when a source is already in place, when Tailscale's repository does not answer or does not serve the release, or while an upgrade of the system is open. ([ReCasaOS/CasaOS-Install#492](https://github.com/ReCasaOS/CasaOS-Install/pull/492))
 
+### Proof
+
+The release run 47320356630 signed and published the installer on 2026-12-04; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 11:15Z. The module catalogue of the release (`modules-catalogue-v0.5.262.json`) names `mcp` `v0.4.0`, with `virt` `v0.2.9` and `vuln-scan` `v0.2.5` as before. No leg installs the AI access module or calls one of its actions, and none upgrades the system: the actions are proven by the module's own tests, the return of Tailscale's source by the installer's script tests. Neither is seen on a real box yet.
+
 ## [0.5.261] - 2026-12-04
 
 Components: CasaOS `v0.4.145` (was `v0.4.144`). The others as in v0.5.260.
