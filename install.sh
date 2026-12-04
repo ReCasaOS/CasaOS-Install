@@ -2015,9 +2015,10 @@ Record_Machine_Setting() {
 
 # On Rocky Linux and AlmaLinux with firewalld running: the dashboard's port, 443
 # and Samba are let in, in the default zone and in the zone of the interface that
-# holds the default route (never docker). What is already open is left alone and
-# not noted; a command that fails is said with its manual form, and the install
-# goes on.
+# holds the default route (never docker), on the permanent and then the running
+# firewall. An item already permanent is not noted, and its running side is opened
+# if it is not; an item that could not be made permanent is left closed on both. A
+# command that fails is said with its manual form, and the install goes on.
 Open_Firewall_For_Dashboard_And_Samba() {
     command -v firewall-cmd >/dev/null 2>&1 || return 0
     local state
@@ -2073,6 +2074,8 @@ Open_Firewall_For_Dashboard_And_Samba() {
                     if [[ " ${added_zones} " != *" ${zone} "* ]]; then added_zones+="${zone} "; fi
                 else
                     Show 3 "Could not open ${item} in the firewall zone ${zone}. To do it yourself: sudo firewall-cmd --permanent --zone=${zone} ${add}"
+                    # not opened on the running firewall either: it could not be recorded
+                    continue
                 fi
             fi
             # the running firewall too, instead of a reload, which would drop the running

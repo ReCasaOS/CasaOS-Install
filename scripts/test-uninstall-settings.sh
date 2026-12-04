@@ -252,6 +252,7 @@ run
 finished "failing commands"
 [ "$(grep -c -- '--remove-' "${CALLS}")" -eq 12 ] && [ "$(grep -c '^setsebool' "${CALLS}")" -eq 2 ] || fail "failing commands: the others were not done: $(calls)"
 [[ "${out}" == *"[3] Could not close 80/tcp in the firewall zone public. Run: sudo ${P}=public --remove-port=80/tcp"* && "${out}" == *"[3] Could not close 80/tcp in the running firewall, zone public, until firewalld next starts. Run: sudo ${R}=public --remove-port=80/tcp"* && "${out}" == *"[3] "*"setsebool -P samba_export_all_rw off"* ]] || fail "failing commands: not said: ${out}"
+[[ "${out}" != *"[2] The firewall"* && "${out}" == *"[2] SELinux is back as the installer found it."* ]] || fail "failing commands: the firewall is claimed back, or SELinux is not: ${out}"
 files_gone "failing commands"
 unset FW_FAIL SE_FAIL
 
@@ -272,8 +273,17 @@ run
 finished "running removal failing"
 [ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${R}=public --remove-port=80/tcp|" ] || fail "running removal failing: calls: $(calls)"
 [ "${out}" = "[3] Could not close 80/tcp in the running firewall, zone public, until firewalld next starts. Run: sudo ${R}=public --remove-port=80/tcp
-[2] The firewall is back as the installer found it.
 reached-the-end" ] || fail "running removal failing: said: ${out}"
+# with a boolean undone too: SELinux is claimed, the firewall is not
+setup
+printf 'firewall-port=public 80/tcp\nsebool=samba_share_fusefs\n' >"${STATE}/machine-settings"
+FW_RUNFAIL='--remove-port=80/tcp'
+export FW_RUNFAIL
+run
+finished "running removal failing, boolean undone"
+[ "${out}" = "[3] Could not close 80/tcp in the running firewall, zone public, until firewalld next starts. Run: sudo ${R}=public --remove-port=80/tcp
+[2] SELinux is back as the installer found it.
+reached-the-end" ] || fail "running removal failing, boolean undone: said: ${out}"
 files_gone "running removal failing"
 unset FW_RUNFAIL
 pass "a failing removal (permanent or running) or boolean is said with the command to run by hand; the rest is done; the status is 0"

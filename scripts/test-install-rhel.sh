@@ -552,7 +552,8 @@ SE_MODE=Enforcing SE_FAIL=samba_export_all_rw SMB_ABSENT='' SMB_FAIL=1
 apply
 [[ "${status}" -eq 0 ]] || fail "failing commands: status ${status}: ${out}"
 grep -qF "[3] Could not open 80/tcp in the firewall zone public. To do it yourself: sudo firewall-cmd --permanent --zone=public --add-port=80/tcp" <<<"${out}" || fail "failing add-port: no notice: ${out}"
-grep -qF "[3] Could not open 80/tcp in the running firewall, zone public, until firewalld next starts. To open it now: sudo firewall-cmd --zone=public --add-port=80/tcp" <<<"${out}" || fail "failing add-port: no running-side notice: ${out}"
+! grep -qx "${R}=public --add-port=80/tcp" "${CALLS}" || fail "failing add-port: opened on the running firewall though not made permanent: $(calls)"
+! grep -qF "in the running firewall, zone public" <<<"${out}" || fail "failing add-port: a running-side notice for an item never made permanent: ${out}"
 grep -qxF "[3] Could not turn on the SELinux boolean samba_export_all_rw. To do it by hand: sudo setsebool -P samba_export_all_rw on" <<<"${out}" || fail "failing setsebool: no notice: ${out}"
 grep -qxF "[2] SELinux stays as it is; Samba may now share /DATA (samba_share_fusefs)." <<<"${out}" || fail "failing setsebool: the boolean set is not the one named: ${out}"
 grep -qF "[3] Could not start Samba. To do it yourself: sudo systemctl enable --now smb" <<<"${out}" || fail "failing enable: no notice: ${out}"

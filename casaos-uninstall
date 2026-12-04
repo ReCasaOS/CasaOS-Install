@@ -366,7 +366,7 @@ Unmount_Data() {
 # with the command to run by hand, and the uninstall goes on. epel-release, mergerfs, smb
 # and Docker are not touched.
 Undo_Machine_Settings() {
-    local file line rest zone port name fw_up="" fw_done=false se_done=false
+    local file line rest zone port name fw_up="" fw_done=false fw_failed=false se_done=false
     local left_open="" seen=$'\n' cmd
 
     Fw_Is_Running() {
@@ -390,9 +390,11 @@ Undo_Machine_Settings() {
         if ${sudo_cmd} firewall-cmd --permanent --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
             fw_done=true
         else
+            fw_failed=true
             Show 3 "Could not close $3 in the firewall zone $2. Run: sudo ${cmd}"
         fi
         if ! ${sudo_cmd} firewall-cmd --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
+            fw_failed=true
             Show 3 "Could not close $3 in the running firewall, zone $2, until firewalld next starts. Run: sudo firewall-cmd --zone=$2 $1"
         fi
     }
@@ -443,6 +445,8 @@ Undo_Machine_Settings() {
         Show 3 "firewalld is not running (or firewall-cmd is not here), so what the installer opened in the firewall was left open. To close it, run: ${left_open}"
     fi
 
+    # the firewall is claimed back only when every removal, permanent and running, worked
+    if [[ ${fw_failed} == true ]]; then fw_done=false; fi
     if [[ ${fw_done} == true && ${se_done} == true ]]; then
         Show 2 "The firewall and SELinux are back as the installer found them."
     elif [[ ${fw_done} == true ]]; then
