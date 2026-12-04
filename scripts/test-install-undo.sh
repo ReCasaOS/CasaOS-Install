@@ -34,7 +34,7 @@ take() { # <function>
     sed -n "/^$1() {\$/,/^}\$/p" "${INSTALL_SH}"
 }
 
-for fn in Save_For_Undo Write_Undo_Copy Undo_Update onExit; do
+for fn in Save_For_Undo Write_Undo_Copy Undo_Update Previous_Release Write_Update_Failed_Marker onExit; do
     [[ -n "$(take "${fn}")" ]] || fail "install.sh has no ${fn}"
 done
 
@@ -81,6 +81,9 @@ UNDO_NOTHING_BACK=0
 UNDO_AT_BOOT=0
 UNDO_FOLDERS=(etc/casaos var/lib/casaos/db)
 CASAOS_UPDATE_LOG="$1/upgrade.log"
+CASAOS_INSTALL_RELEASE_TAG=v0.5.2
+PREVIOUS_RELEASE=v0.5.1
+INSTALL_STAGE=install
 systemctl() { echo "systemctl \$*" >>"$1/calls"; }
 sync() { echo "sync" >>"$1/calls"; }
 Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
@@ -89,6 +92,8 @@ EOF
     take Write_Undo_Copy
     take Write_Undo_At_Boot
     take Undo_Update
+    take Previous_Release
+    take Write_Update_Failed_Marker
     take onExit
 }
 
@@ -155,7 +160,8 @@ is "${BOX}/root/var/lib/casaos/manifest" "the files of v0.5.1" "after a failed u
 [[ ! -e "${BOX}/root/var/lib/casaos/casaOS.db-wal" ]] || fail "a journal the new core left beside its old database is still there"
 [[ ! -e "${BOX}/root/var/lib/casaos/update/undo" ]] || fail "the copy is still there after it was put back"
 grep -q "CasaOS upgrade failed" "${BOX}/out" || fail "the dashboard's line is missing: $(cat "${BOX}/out")"
-pass "a failed update puts the files, the settings and the databases back"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=install\nundo=put_back' "after a failed update"
+pass "a failed update puts the files, the settings and the databases back, and says so to the statistics"
 
 # every service is stopped before anything is put back, and only then do the
 # ones that were running start again
@@ -229,6 +235,7 @@ if grep -q "^systemctl stop" "${BOX}/calls"; then
     fail "the start stopped services, whose start then never comes: $(cat "${BOX}/calls")"
 fi
 grep -q "power cut" "${BOX}/upgrade.log" || fail "the update log does not say what the start did: $(cat "${BOX}/upgrade.log" 2>/dev/null)"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=put_back' "after the start that followed a power cut"
 pass "after a power cut, the next start puts the release back before the services"
 
 # the start cannot put the copy back: the mark goes, so the next start does not try again, and the copy stays
@@ -239,6 +246,7 @@ env -i PATH="${PATH}" bash -c "tar() { case \" \$* \" in *\" -xpf \"*) return 2 
 [[ ! -e "${UNDO}/running" ]] || fail "a start that could not put the copy back leaves its mark: it would try at every start"
 [[ -f "${UNDO}/complete" ]] || fail "a copy the start could not put back is gone"
 grep -q "Nothing could be put back" "${BOX}/upgrade.log" || fail "the log does not say nothing was put back: $(cat "${BOX}/upgrade.log")"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=nothing_back' "after a start that could not put the copy back"
 pass "a start that cannot put the copy back tries once, and keeps the copy"
 
 # A box that came from upstream CasaOS had no fork-release: put back, it has none again
@@ -299,11 +307,14 @@ BOX="${WORK}/early"
 new_box "${BOX}"
 {
     prelude "${BOX}"
+    echo 'PREVIOUS_RELEASE=""'
+    echo "INSTALL_STAGE=docker"
     echo "trap 'onExit \$?' EXIT"
     echo "exit 1"
 } >"${BOX}/run.sh"
 bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update ended with status 0"
 is "${BOX}/root/usr/bin/casaos" "old core" "after an early failure"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=docker\nundo=none' "after an early failure"
 is "${BOX}/root/etc/casaos/gateway.ini" "port=80" "after an early failure"
 if grep -q "^systemctl stop" "${BOX}/calls" 2>/dev/null; then
     fail "an early failure stopped services: $(cat "${BOX}/calls")"
@@ -447,6 +458,7 @@ is "${BOX}/root/var/lib/casaos/fork-release" "v0.5.2" "after a copy whose archiv
 if grep -q "^systemctl stop" "${BOX}/calls" 2>/dev/null; then
     fail "services were stopped though nothing was put back: $(cat "${BOX}/calls")"
 fi
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=install\nundo=nothing_back' "after a copy whose archives could not be put back"
 pass "an archive that cannot be read out puts nothing back, and leaves the copy in place"
 
 # The second archive cannot be read out, after the first one was: nothing of
@@ -548,7 +560,27 @@ is "${BOX}/root/var/lib/casaos/casaOS.db" "old core db" "after one program that 
 is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after one program that could not be put back"
 [[ ! -e "${BOX}/root/var/lib/casaos/casaOS.db-wal" ]] || fail "the new core's journal is left beside the old database when one program could not be put back"
 [[ -f "${BOX}/root/var/lib/casaos/update/undo/complete" ]] || fail "the copy is gone though a program was not put back"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=install\nundo=partly' "after one program that could not be put back"
 pass "one program that cannot be put back keeps the copy, and the journals go all the same"
+
+# update-failed cannot be written (a folder sits where it goes): the release is
+# put back and the services start all the same, and the run still fails.
+BOX="${WORK}/nomarker"
+new_box "${BOX}"
+mkdir -p "${BOX}/root/var/lib/casaos/update-failed/in-the-way"
+{
+    prelude "${BOX}"
+    echo "trap 'onExit \$?' EXIT"
+    echo "Save_For_Undo \"${BOX}/sysroot\""
+    echo "UNDO_SAVED=1"
+    replace "${BOX}"
+    echo "exit 1"
+} >"${BOX}/run.sh"
+bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a failed update whose update-failed cannot be written ended with status 0"
+is "${BOX}/root/usr/bin/casaos" "old core" "after a failed update whose update-failed cannot be written"
+[[ "$(grep -c "^systemctl start" "${BOX}/calls")" == 2 ]] || fail "an update-failed that cannot be written kept a service from starting: $(cat "${BOX}/calls")"
+grep -q "CasaOS upgrade failed" "${BOX}/out" || fail "the dashboard's line is missing: $(cat "${BOX}/out")"
+pass "an update-failed that cannot be written changes nothing of the way back"
 
 # The swap of a folder does not finish: the copy stays
 BOX="${WORK}/noswap"
@@ -599,6 +631,7 @@ new_box "${BOX}"
 bash "${BOX}/run.sh" >"${BOX}/out" 2>&1 && fail "a run that exits 1 ended with status 0"
 is "${BOX}/root/usr/bin/casaos" "new core" "after a failure past the services' check"
 is "${BOX}/root/var/lib/casaos/db/user.db" "migrated users" "after a failure past the services' check"
+[[ ! -e "${BOX}/root/var/lib/casaos/update-failed" ]] || fail "a failure after the services' check left update-failed: the install went through"
 pass "a failure after the services' check undoes nothing"
 
 ###############################################################################

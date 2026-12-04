@@ -34,7 +34,7 @@ tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
 # The functions under test, as install.sh defines them.
-FUNCTIONS=(Previous_Release Write_Telemetry_Markers Telemetry_Notice onExit)
+FUNCTIONS=(Previous_Release Write_Telemetry_Markers Write_Update_Failed_Marker Telemetry_Notice onExit)
 for f in "${FUNCTIONS[@]}"; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
@@ -54,6 +54,9 @@ line_of() {
 sudo_cmd=""
 NO_TELEMETRY=0
 POLICY_RC_D_ADDED=""
+CASAOS_INSTALL_RELEASE_TAG=v0.5.300
+PREVIOUS_RELEASE=""
+INSTALL_STAGE=install
 GREEN_LINE="-----"
 COLOUR_RESET=""
 aCOLOUR=('' '' '' '' '')
@@ -175,13 +178,55 @@ out="$(exit_after 0 1 v0.5.7)"
 reset removed
 exit_after 0 1 "" >/dev/null
 [[ ! -e "${CASA_STATE_DIR}/fork-release" ]] || fail "a failure after the copy, with no fork-release before it, left one"
+[[ -f "${CASA_STATE_DIR}/update-failed" ]] || fail "a failure after the copy left no update-failed for the statistics"
 reset completed
 exit_after 1 1 v0.5.7 >/dev/null
 [[ "$(cat "${CASA_STATE_DIR}/fork-release")" == v0.5.8 ]] || fail "a failure after the services' check changed fork-release"
+[[ ! -e "${CASA_STATE_DIR}/update-failed" ]] || fail "a failure after the services' check left update-failed: the install went through"
 reset before-copy
 exit_after 0 0 "" >/dev/null
 [[ "$(cat "${CASA_STATE_DIR}/fork-release")" == v0.5.8 ]] || fail "a failure before the copy changed fork-release"
 echo "ok: a run that fails after the copy onto / puts the previous fork-release back"
+
+# Write_Update_Failed_Marker <stage> <undo>: update-failed, root's alone, which
+# the core sends as update_failed at its next hourly check. previous is the
+# release Write_Telemetry_Markers saw, or, before it ran, the one fork-release
+# still names. It never stops the run that failed.
+reset failed-early
+fake_casaos
+PREVIOUS_RELEASE="" PATH="${BIN_DIR}:${PATH}" Write_Update_Failed_Marker docker none
+[[ "$(cat "${CASA_STATE_DIR}/update-failed")" == $'target=v0.5.300\nprevious=upstream\nstage=docker\nundo=none' ]] ||
+    fail "update-failed of an early failure: $(cat "${CASA_STATE_DIR}/update-failed")"
+expect_mode "${CASA_STATE_DIR}/update-failed" 600
+reset failed-late
+mkdir -p "${CASA_STATE_DIR}"
+printf 'v0.5.300\n' >"${CASA_STATE_DIR}/fork-release"
+PREVIOUS_RELEASE=v0.5.299 Write_Update_Failed_Marker install nothing_back
+[[ "$(cat "${CASA_STATE_DIR}/update-failed")" == $'target=v0.5.300\nprevious=v0.5.299\nstage=install\nundo=nothing_back' ]] ||
+    fail "update-failed of a late failure: $(cat "${CASA_STATE_DIR}/update-failed")"
+reset unwritable
+mkdir -p "${CASA_STATE_DIR}/update-failed/in-the-way"
+err="$(Write_Update_Failed_Marker docker none 2>&1)" || fail "an update-failed that cannot be written stopped the run"
+[[ -z "${err}" ]] || fail "an update-failed that cannot be written said: ${err}"
+echo "ok: Write_Update_Failed_Marker writes update-failed, 600, and never stops the run"
+
+# INSTALL_STAGE names the step a run is at, for update-failed: set before the
+# copy is kept, before the migrations and before the services' check; every word
+# is one the core takes, and the README lists it.
+keep="$(line_of -xF '    INSTALL_STAGE=keep_copy')"
+((keep < "$(line_of -F 'Save_For_Undo "${BUILD_DIR}/sysroot"')")) || fail "INSTALL_STAGE=keep_copy comes after Save_For_Undo"
+migrations="$(line_of -xF '    INSTALL_STAGE=migrations')"
+((migrations < "$(line_of -F 'for MIGRATION_SCRIPT in')")) || fail "INSTALL_STAGE=migrations comes after the migrations"
+services="$(line_of -xF 'INSTALL_STAGE=services')"
+((services < "$(line_of -x 'Check_Service_status')")) || fail "INSTALL_STAGE=services comes after the services' check"
+stages="$(grep -oE '^[[:space:]]*INSTALL_STAGE=[^[:space:]]*' "${INSTALL_SH}" | sed 's/.*=//' | sort -u)"
+[[ -n "${stages}" ]] || fail "install.sh sets no INSTALL_STAGE"
+README="$(tr -d '\r' <"${ROOT}/README.md")"
+for stage in ${stages} interrupted; do
+    [[ "${stage}" =~ ^[a-z0-9_]{1,24}$ ]] || fail "the stage '${stage}' is not a word the core takes"
+    [[ "${README}" == *"\`${stage}\`"* ]] || fail "the README does not list the stage '${stage}'"
+done
+echo "ok: INSTALL_STAGE is set before each step, in words the core takes and the README lists"
 
 # --no-telemetry or RECASAOS_TELEMETRY=0 (both set NO_TELEMETRY): telemetry-off,
 # root's alone. Without either, an earlier choice is left exactly as it is.
