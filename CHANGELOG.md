@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.274] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.285` (was `v0.4.284`). The others as in v0.5.273.
+
+A pre-release, like v0.5.273: it is held with the work for Rocky Linux and AlmaLinux, and goes out with it.
+
+### Changed
+
+- **The update window has a tab for each release you skipped.** Since v0.5.267 the window lists the notes of every release after the one installed, one after the other; it now shows one tab per release, the newest open, and the line that says older releases are left out sits under the tabs. With a single release on offer the window is as before. A box sees the tabs from the update after the one that installs this release, because the dashboard already installed draws the window. ([ReCasaOS/CasaOS-UI#322](https://github.com/ReCasaOS/CasaOS-UI/pull/322), asked in [ReCasaOS/CasaOS#243](https://github.com/ReCasaOS/CasaOS/issues/243))
+
+install check: result added after the check
+
 ## [0.5.273] - 2026-12-04
 
 Components: CasaOS `v0.4.152` (was `v0.4.151`). The others as in v0.5.271.
