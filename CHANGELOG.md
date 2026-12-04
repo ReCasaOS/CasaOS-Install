@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.270] - 2026-12-04
+
+Components: CasaOS `v0.4.151` (was `v0.4.150`). The others as in v0.5.269.
+
+A pre-release, like v0.5.269: it stays one until the work for Rocky Linux and AlmaLinux is released with its own components and proven on those systems.
+
+### Added
+
+- **The anonymous statistics say more, within what they already promised (versions, hardware, country).** Every event now carries the update channel and the night update's switch, the version of each installed module and the online catalogue of the modules the box read, the filesystem that holds `/DATA` and whether ZFS, a Btrfs mirror, mergerfs or LVM are used, the exact CPU (`Intel(R) N100`, or a board's chip such as `brcm,bcm2712`) and the graphics devices by their PCI identifiers, with their names when the box has `pci.ids`. Two events are new: `update_failed`, sent once after an install or an update that failed, from the marker the installer leaves since v0.5.269 (the release it was installing, the step it stopped at, what was put back), and `module_failed`, sent once after a module's job that failed. Every value is checked on the box and sent as `unknown` when it is not of its expected shape; nothing is sent while the statistics are off. *See what is sent*, in the settings, shows the new properties; the README lists them. ([ReCasaOS/CasaOS#250](https://github.com/ReCasaOS/CasaOS/pull/250), [ReCasaOS/CasaOS-Install#520](https://github.com/ReCasaOS/CasaOS-Install/pull/520))
+
+### Changed
+
+- The install check's capture leg also checks the new properties of `heartbeat`, and sends an `update_failed` from a marker it leaves, end to end.
+
+install check: result added after the check
+
 ## [0.5.269] - 2026-12-04
 
 Components: CasaOS `v0.4.150` (was `v0.4.149`), CasaOS-AppManagement `v0.4.153` (was `v0.4.148`), CasaOS-UI `v0.4.284` (was `v0.4.278`). The others as in v0.5.268.

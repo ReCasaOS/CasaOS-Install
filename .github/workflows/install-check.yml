@@ -2617,10 +2617,14 @@ jobs:
             -H 'content-type: application/json' -d '{"enabled":true}' | jq -e '.data.enabled == true' >/dev/null
           sudo install -m 0600 /dev/null /var/lib/casaos/upgraded-from
           printf 'new\n' | sudo tee /var/lib/casaos/upgraded-from >/dev/null
+          # the marker an install that failed leaves (install.sh, Write_Update_Failed_Marker):
+          # the core sends it once as update_failed, then deletes it
+          sudo install -m 0600 /dev/null /var/lib/casaos/update-failed
+          printf 'target=v0.5.999\nprevious=new\nstage=docker\nundo=none\n' | sudo tee /var/lib/casaos/update-failed >/dev/null
           sudo systemctl restart casaos.service
 
           for _ in $(seq 1 60); do
-            jq -s -e 'map(.event) | index("heartbeat") != null and index("version_changed") != null' capture.jsonl >/dev/null 2>&1 && break
+            jq -s -e 'map(.event) | index("heartbeat") != null and index("version_changed") != null and index("update_failed") != null' capture.jsonl >/dev/null 2>&1 && break
             sleep 2
           done
           events="$(jq -s -c . capture.jsonl)"
@@ -2634,11 +2638,25 @@ jobs:
               and .properties.arch == $arch and .properties.os == $os
               and .properties["$process_person_profile"] == false
               and .properties["$lib"] == "recasaos-core"
+              and (.properties | has("update_channel") and has("auto_update") and has("modules_catalogue")
+                and has("data_fs") and has("cpu_model") and has("gpu"))
               and (.properties | has("$geoip_disable") | not))' <<<"${events}" >/dev/null
           jq -e --arg tag "${CASAOS_RELEASE_TAG}" '
             map(select(.event == "version_changed")) | length == 1 and all(
               .properties.previous_distribution == "new" and .properties.distribution == $tag)' <<<"${events}" >/dev/null
-          echo "heartbeat and version_changed captured, from this release, on this machine"
+          jq -e --arg tag "${CASAOS_RELEASE_TAG}" '
+            map(select(.event == "update_failed")) | length == 1 and all(
+              .properties.target_distribution == "v0.5.999" and .properties.previous_distribution == "new"
+              and .properties.stage == "docker" and .properties.undo == "none" and .properties.distribution == $tag)' <<<"${events}" >/dev/null
+          for _ in $(seq 1 15); do
+            sudo test -e /var/lib/casaos/update-failed || break
+            sleep 1
+          done
+          if sudo test -e /var/lib/casaos/update-failed; then
+            echo "update-failed is still there after update_failed was sent" >&2
+            exit 1
+          fi
+          echo "heartbeat, version_changed and update_failed captured, from this release, on this machine; update-failed deleted"
 
           # The README's check: the core logs each event it sent. It logs once the
           # capture server has answered, so journald may lag the capture a little.
