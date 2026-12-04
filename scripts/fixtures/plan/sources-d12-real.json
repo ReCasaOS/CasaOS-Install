@@ -1,0 +1,83 @@
+{
+ "source": "the core's answer on the d12 leg's guest, run 47290495093 of os-plan-proof (2026-12-04): Debian's cloud image of Debian 12 after the installer, core of installer main",
+ "mirrors_note": "the guest of that run did not copy /etc/apt/mirrors: these are the two lists of Debian's cloud image as the core decided them (both Debian's), to be replaced by the copy of the next run",
+ "files": {
+  "sources.list": "# See /etc/apt/sources.list.d/debian.sources\n",
+  "sources.list.d/debian.sources": "Types: deb deb-src\nURIs: mirror+file:///etc/apt/mirrors/debian.list\nSuites: bookworm bookworm-updates bookworm-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\nTypes: deb deb-src\nURIs: mirror+file:///etc/apt/mirrors/debian-security.list\nSuites: bookworm-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n",
+  "sources.list.d/docker.list": "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable\n",
+  "sources.list.d/tailscale.list": "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian bookworm main\n"
+ },
+ "mirrors": {
+  "debian.list": "https://deb.debian.org/debian\n",
+  "debian-security.list": "https://deb.debian.org/debian-security\n"
+ },
+ "files_out": [
+  {
+   "file": "sources.list",
+   "action": "unchanged",
+   "lines": []
+  },
+  {
+   "file": "debian.sources",
+   "action": "rewritten",
+   "lines": [
+    {
+     "n": 3,
+     "before": "Suites: bookworm bookworm-updates bookworm-backports",
+     "after": "Suites: trixie trixie-updates",
+     "why": "suite,dropped"
+    },
+    {
+     "n": 9,
+     "before": "Suites: bookworm-security",
+     "after": "Suites: trixie-security",
+     "why": "suite"
+    }
+   ]
+  },
+  {
+   "file": "docker.list",
+   "action": "paused",
+   "lines": [
+    {
+     "n": 1,
+     "before": "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable",
+     "after": "",
+     "why": "paused"
+    }
+   ]
+  },
+  {
+   "file": "tailscale.list",
+   "action": "paused",
+   "lines": [
+    {
+     "n": 1,
+     "before": "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian bookworm main",
+     "after": "",
+     "why": "paused"
+    }
+   ]
+  }
+ ],
+ "paused": [
+  {
+   "file": "docker.list",
+   "hosts": [
+    "https://download.docker.com"
+   ],
+   "docker": true
+  },
+  {
+   "file": "tailscale.list",
+   "hosts": [
+    "https://pkgs.tailscale.com"
+   ],
+   "docker": false
+  }
+ ],
+ "dropped_backports": 1,
+ "firmware_added": 0,
+ "hash_current": "e0b3e911816597f0660ccad8311fe1f6e3a5eea14885e5a66aa7696d318ad681",
+ "hash_generated": "3fca264f55d7e427a10377f7aa2d6faa1a0e501227f780487c9dc98df5791e24"
+}

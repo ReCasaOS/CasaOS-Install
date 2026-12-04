@@ -874,7 +874,7 @@ if not os.environ.get("GUEST_ONLY"):
     invalid("no copy of the box's sources: they cannot be checked", "sources.index is missing or empty", lambda d: remove(d, "sources.index"), silent=[V_SOURCES])
     invalid("the copy of docker.list is missing", "the copy of sources.list.d/docker.list is missing", lambda d: remove(d, "src-d-docker.list"), silent=[V_SOURCES])
     invalid("an index line that is not a file of apt's sources", "sources.index has a line that is not a file of apt's sources", lambda d: put(d, "sources.index", "sources.list\n../../etc/passwd\n"), silent=[V_SOURCES])
-    invalid("a box whose sources are a host this leg does not compute", "are not of a shape this leg computes", src_text(sources_list="deb http://deb.debian.org/debian bullseye main\ndeb http://mirror.example.com/debian bullseye main\n"), silent=[V_SOURCES], has=["is of the host mirror.example.com"])
+    fails("the box's sources.list has a line of someone else's host that the plan does not put aside", V_SOURCES, src_text(sources_list=MEASURED_BOX["files"]["sources.list"] + "deb http://mirror.example.com/debian bullseye main "))
     invalid("a box with a line of snapshot.debian.org: it is a frozen copy, not the archive, and the core decides it by its Release file", "are not of a shape this leg computes",
             src_text(sources_list="deb http://snapshot.debian.org/archive/debian/20230101T000000Z bullseye main\n"), silent=[V_SOURCES], has=["is of the host snapshot.debian.org"])
     invalid("a box with a line of people.debian.org", "are not of a shape this leg computes", src_text(sources_list="deb http://deb.debian.org/debian bullseye main\ndeb http://people.debian.org/~x/repo bullseye main\n"), silent=[V_SOURCES],
@@ -1959,7 +1959,7 @@ if not os.environ.get("GUEST_ONLY"):
         ns = {}
         # the body of the report is in a try: its lines have their indent, which the slice loses
         start_, stop_ = report_text.rfind("\n", 0, start_) + 1, report_text.rfind("\n", 0, stop_) + 1
-        exec("import hashlib, json, math, os, re, sys\nMAX_SHOWN = 400\nL = %r\n" % dict(codename="bullseye", to_codename="bookworm") + report_text[masks_:masks_end_] + textwrap.dedent(report_text[start_:stop_]), ns)
+        exec("import hashlib, json, math, os, re, sys\nMAX_SHOWN = 400\nL = %r\n" % dict(codename="bullseye", to_codename="bookworm", deb822=False) + report_text[masks_:masks_end_] + textwrap.dedent(report_text[start_:stop_]), ns)
         check("the report masks the user name, the password and the query of a URL in the text it prints, and keeps the scheme, the host, the port and the path",
               ns["shown"]("deb http://user:pw@deb.debian.org/debian?token=abc bookworm main # https://u@h/p") == "deb http://***@deb.debian.org/debian?*** bookworm main # https://***@h/p"
               and ns["mask_url"]("http://h/p") == "http://h/p" and ns["mask_url"]("http://a:b@h:80/p?q=1&r=2") == "http://***@h:80/p?***" and ns["mask_url"]("http://h?x") == "http://h?***"
@@ -2067,8 +2067,8 @@ if not os.environ.get("GUEST_ONLY"):
         refused_ = []
         for what_, files_ in (("a deb822 file", {"sources.list": b"deb http://deb.debian.org/debian bullseye main\n", "sources.list.d/x.sources": b"Types: deb\n"}),
                               ("a line with a bracket in the components", {"sources.list": b"deb http://deb.debian.org/debian bullseye main [x]\n"}),
-                              ("a host that is not debian.org or Docker's", {"sources.list": b"deb http://example.com/debian bullseye main\n"}),
-                              ("a host that only ends like debian.org", {"sources.list": b"deb http://notdebian.org/debian bullseye main\n"}),
+                              ("no line of the distribution's: a host of someone else's is put aside", {"sources.list": b"deb http://example.com/debian bullseye main\n"}),
+                              ("a host under debian.org that is not the archive's", {"sources.list": b"deb http://deb.debian.org/debian bullseye main\ndeb http://people.debian.org/x bullseye main\n"}),
                               ("a NUL", {"sources.list": b"deb http://deb.debian.org/debian bullseye main\n\x00\n"}),
                               ("a file that is not UTF-8", {"sources.list": b"# \xff\ndeb http://deb.debian.org/debian bullseye main\n"})):
             try:
@@ -2077,6 +2077,56 @@ if not os.environ.get("GUEST_ONLY"):
             except ns["NotComputable"]:
                 pass
         check("the report's computation refuses what it does not compute (a deb822 file, a bracket, another host, a NUL, bytes that are not UTF-8) and never guesses", not refused_, refused_)
+        got_ = ns["expected_sources"]({"sources.list": b"deb http://deb.debian.org/debian bullseye main\ndeb [signed-by=/k.gpg] https://pkgs.tailscale.com/stable/debian bullseye main\n"})
+        check("a host outside debian.org and ubuntu.com, other than Docker's, is someone else's: its line is put aside, and it is not said to be Docker's",
+              got_[1] == [{"file": "sources.list", "line": 2, "hosts": ["https://pkgs.tailscale.com"], "docker": False}] and got_[0][0]["lines"][1]["why"] == "paused", got_[1])
+        # ---- the .sources files (deb822) of a hop that reads them: the report's copy of the core's rewriteDeb822 ----
+        ns12 = {}
+        exec("import hashlib, json, math, os, re, sys\nMAX_SHOWN = 400\nL = %r\n" % dict(codename="bookworm", to_codename="trixie", deb822=True) + report_text[masks_:masks_end_] + textwrap.dedent(report_text[start_:stop_]), ns12)
+        real_ = fxj("sources-d12-real")
+        ns12["MIRRORS"].update(real_["mirrors"])
+        files_ = {n: real_["files"][n].encode() for n in sorted(real_["files"], key=lambda n: (n != "sources.list", n))}
+        try:
+            got = ns12["expected_sources"](files_)
+            want = (real_["files_out"], real_["paused"], real_["dropped_backports"], real_["firmware_added"], real_["hash_current"], real_["hash_generated"])
+            got = (got[0], got[1], got[3], got[4], got[5], got[6])
+            diff_ = [i for i, (a_, b_) in enumerate(zip(got, want)) if json.loads(json.dumps(a_)) != json.loads(json.dumps(b_))]
+        except ns12["NotComputable"] as e_:
+            diff_ = ["not computed: %s" % e_]
+        check("the report's computation of the sources agrees with the core's real answer on the Debian 12 guest (debian.sources of the cloud image, Docker's and Tailscale's lists put aside, "
+              "the backports dropped from the suites, both hashes)", not diff_, diff_)
+        DEB_ = "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: %s\nComponents: %s\n"
+
+        def d822(text, mirrors=None):
+            ns12["MIRRORS"].clear()
+            ns12["MIRRORS"].update(mirrors or {})
+            return ns12["expected_sources"]({"sources.list": b"deb http://deb.debian.org/debian bookworm main\n", "sources.list.d/x.sources": text.encode()})
+        g_ = d822(DEB_ % ("bookworm-backports", "main") + "\n" + DEB_ % ("bookworm", "main non-free"))
+        check("a stanza of backports only is turned off (Enabled: no after its last line), and non-free gains non-free-firmware, as the core's rewriteDeb822 does",
+              g_[2]["parts/x.sources"] == DEB_ % ("bookworm-backports", "main") + "Enabled: no\n\n" + "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie\nComponents: main non-free non-free-firmware\n"
+              and [(c_["n"], c_["why"]) for c_ in g_[0][1]["lines"]] == [(4, "dropped"), (8, "suite"), (9, "firmware")]
+              and g_[3:5] == (1, 1), g_[:5])
+        g_ = d822("Types: deb\nURIs: http://archive.debian.org/debian\nSuites: bookworm\n  bookworm-updates\nComponents: main\n")
+        check("a field on two lines is written again on one, and the archive's host moves to deb.debian.org",
+              g_[2]["parts/x.sources"] == "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main\n" and g_[0][1]["lines"][-1]["why"] == "suite,host", g_[:3])
+        refused_ = []
+        for what_, text_, mirrors_ in (("a stanza its owner turned off", DEB_ % ("bookworm", "main") + "Enabled: no\n", None),
+                                       ("a field apt does not read", DEB_ % ("bookworm", "main") + "X-Repolib-Name: x\n", None),
+                                       ("a stanza of the distribution and of others", "Types: deb\nURIs: http://deb.debian.org/debian https://download.docker.com/linux/debian\nSuites: bookworm\n", None),
+                                       ("a list of mirrors the guest did not copy", "Types: deb\nURIs: mirror+file:///etc/apt/mirrors/debian.list\nSuites: bookworm\n", None),
+                                       ("a list of mirrors that mixes Debian's hosts and others", "Types: deb\nURIs: mirror+file:///etc/apt/mirrors/debian.list\nSuites: bookworm\n",
+                                        {"debian.list": "https://deb.debian.org/debian\nhttps://mirror.example.com/debian\n"}),
+                                       ("a suite of the target", DEB_ % ("trixie", "main"), None),
+                                       ("a stanza that is trusted", DEB_ % ("bookworm", "main") + "Trusted: yes\n", None),
+                                       ("a line that goes on from nothing", " Types: deb\n", None)):
+            try:
+                d822(text_, mirrors_)
+                refused_.append(what_)
+            except ns12["NotComputable"]:
+                pass
+        check("the report's copy of the deb822 rewrite refuses what the core refuses or what it does not follow, and never guesses", not refused_, refused_)
+        g_ = d822("Types: deb\nURIs: mirror+file:///etc/apt/mirrors/other.list\nSuites: bookworm\n", {"other.list": "https://mirror.example.com/debian\n"})
+        check("a .sources file whose list of mirrors is someone else's is put aside whole", g_[0][1]["action"] == "paused" and g_[1] == [{"file": "x.sources", "hosts": [], "docker": False}] and "parts/x.sources" not in g_[2], g_[:3])
 
     if os.environ.get("REPORT_ONLY"):
         if failures:
@@ -2735,7 +2785,7 @@ for alt in [a.strip() for a in flt.split("//")]:
 
     # ---- the dirt and the undo of every step, with stand-ins that keep the box in files ----
     SD = "$APT_DIR/sources.list.d"
-    for sid, fname, content in (("format", "osp-deb822.sources", "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: bullseye\nComponents: main\n"), ("cdrom", "osp-cdrom.list", "deb cdrom:[Plan proof disc 1]/ bullseye main\n"),
+    for sid, fname, content in (("format", "osp-deb822.sources", "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: bullseye\nComponents: main\nEnabled: no\n"), ("cdrom", "osp-cdrom.list", "deb cdrom:[Plan proof disc 1]/ bullseye main\n"),
                                 ("alias", "osp-alias.list", "deb http://deb.debian.org/debian stable main\n"), ("target", "osp-target.list", "deb http://deb.debian.org/debian bookworm main\n"),
                                 ("mixed", "osp-mixed.list", "deb http://deb.debian.org/debian bullseye main\ndeb https://download.docker.com/linux/debian bullseye stable\n"),
                                 ("deadmirror", "osp-deadmirror.list", "deb http://ftp9.zz.debian.org/debian bullseye main\n")):
