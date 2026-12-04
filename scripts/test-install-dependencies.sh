@@ -450,6 +450,8 @@ PAUSED="${OURS}/ubuntu jammy main" FAKE_CURL=404 tailscale_says ubuntu noble nob
 [[ ! -e "${LIST}" && -e "${LIST}.casaos-paused" && -z "${out}" ]] || fail "tailscale's source came back for a release Tailscale does not serve: ${out}"
 PAUSED="${OURS}/ubuntu jammy main" KEEP=/etc/apt/sources.list.d/tailscale.list tailscale_says ubuntu noble noble
 [[ "$(cat "${LIST}")" == kept && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "a source in place was replaced by the one aside: ${calls} ${out}"
+PAUSED="${OURS}/ubuntu jammy main" KEEP=/var/lib/casaos/os-upgrade/busy tailscale_says ubuntu noble noble
+[[ ! -e "${LIST}" && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "tailscale's source came back while an upgrade of the system is open: ${calls} ${out}"
 rm -f "${TS}/bin/tailscale"
 # and on a box where tailscale is not installed, before the install that follows
 PAUSED="${OURS}/ubuntu jammy main" tailscale_says ubuntu noble noble
