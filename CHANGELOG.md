@@ -10,6 +10,10 @@ Components: CasaOS `v0.4.145` (was `v0.4.144`). The others as in v0.5.260.
 
 - **The commands to put Docker's package source back by hand are printed as they are.** When the last block of an upgrade of the system leaves Docker's source aside, or stops on it, it prints the commands to put it back. For a source kept in a `.sources` file, one of those commands came out with a character missing on Debian and Ubuntu, so the line that was printed was not the one to copy. A source kept in a `.list` file, the usual case, was printed right. ([ReCasaOS/CasaOS#241](https://github.com/ReCasaOS/CasaOS/pull/241))
 
+### Proof
+
+The release run 47298229574 signed and published the installer on 2026-12-04; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 08:51Z. No leg upgrades the system, so none prints these commands: the change is proven by the core's own test of the text, and by hand under dash, where `echo` turns the `\1` of the command into a byte and `printf` prints it as it is. It is not yet seen on a real upgrade.
+
 ## [0.5.260] - 2026-12-04
 
 Components: CasaOS `v0.4.144` (was `v0.4.143`). The others as in v0.5.259.
