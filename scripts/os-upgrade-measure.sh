@@ -273,8 +273,8 @@ INTERNAL_SECRET_FILE="${INTERNAL_SECRET_FILE:-/var/run/casaos/internal.secret}"
 APT_LOG_DIR="${APT_LOG_DIR:-/var/log/apt}"
 DISTUP_LOG_DIR="${DISTUP_LOG_DIR:-/var/log/dist-upgrade}"
 AUTH_DIR=/root/.osm-auth
-# what the installer installs (install.sh, CASA_DEPANDS_PACKAGE) and its optional SMB discovery (wsdd: not in Debian 13, osresearch-debian.md section G)
-CASA_DEPS=(wget curl smartmontools parted ntfs-3g net-tools udevil samba cifs-utils mergerfs unzip git wsdd)
+# what the installer installs (install.sh, CASA_DEPANDS_PACKAGE) and its optional SMB discovery (wsdd, or wsdd2 where Debian 13 has no wsdd: osresearch-debian.md section G)
+CASA_DEPS=(wget curl smartmontools parted ntfs-3g net-tools udevil samba cifs-utils mergerfs unzip git wsdd wsdd2)
 # the witnesses that start by themselves after a reboot (docker's own rule for always and unless-stopped)
 COME_BACK=(p-always p-unless-stopped p-db p-web p-host)
 

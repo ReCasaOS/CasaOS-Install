@@ -1235,15 +1235,13 @@ Install_Optional_SMB_Discovery_Package() {
     ColorReset
 
     if ((install_status != 0)) || [[ ! -x "$(command -v "${command_name}" 2>/dev/null)" ]]; then
-        Show 3 "Optional SMB discovery dependency ${package_name} is unavailable; continuing without ${command_name}."
-    else
-        Show 0 "Optional SMB discovery dependency ${package_name} installed."
+        return 1
     fi
+    Show 0 "Optional SMB discovery dependency ${package_name} installed."
 }
 
 Install_SMB_Discovery_Depends() {
     local avahi_package
-    local wsdd_package="wsdd"
 
     if command -v apt-get >/dev/null 2>&1; then
         avahi_package="avahi-daemon"
@@ -1256,8 +1254,15 @@ Install_SMB_Discovery_Depends() {
         return 0
     fi
 
-    Install_Optional_SMB_Discovery_Package "${avahi_package}" "avahi-daemon"
-    Install_Optional_SMB_Discovery_Package "${wsdd_package}" "wsdd"
+    Install_Optional_SMB_Discovery_Package "${avahi_package}" "avahi-daemon" ||
+        Show 3 "Optional SMB discovery dependency ${avahi_package} is unavailable; continuing without avahi-daemon."
+
+    # Windows discovery: wsdd, or wsdd2 where wsdd cannot be installed (Debian 13).
+    # Never wsdd2 first: Debian 14 has wsdd again and no wsdd2.
+    [[ -x "$(command -v wsdd2 2>/dev/null)" ]] ||
+        Install_Optional_SMB_Discovery_Package wsdd wsdd ||
+        Install_Optional_SMB_Discovery_Package wsdd2 wsdd2 ||
+        Show 3 "Optional SMB discovery dependency wsdd (or wsdd2) is unavailable; continuing without Windows discovery."
 }
 
 # Check Docker running
