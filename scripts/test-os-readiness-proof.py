@@ -533,7 +533,7 @@ V_LOCK_KEPT = "with dpkg's lock held, the lock was still its holder's after the 
 V_CLEAN_NO_REFUSE = "a clean cloud image with ReCasaOS and Docker has no refuse"
 V_CLEAN_STATE = "the state of the clean box is ready or attention"
 V_CLEAN_AGREE = "the four answers on the unchanged box say the same thing (same codes, same severities)"
-V_CLEAN_DOCKER = "Docker's apt source alone is a note on the clean box: sources_third_party is info, names it in docker_files, has no other_files"
+V_CLEAN_DOCKER = "Docker's apt source is a note on the clean box, with Tailscale's when the installer wrote it: sources_third_party is info, names them in docker_files and tailscale_files, has no other_files"
 V_CLEAN_SNAPSHOT = "the reminder to take a snapshot is always there (snapshot_reminder, info)"
 V_CLEAN_SMART = "the clean box has smartctl, as the installer puts smartmontools on every box, and the core finds it: smart_failed is not `no_smartctl` (a virtio disk says `unavailable`, an info)"
 GLOBAL_VERDICTS = [V_ROUTE, V_SHAPE, V_COUNTS, V_HOP, V_FIELDS, V_TEXT, V_TIME, V_BUDGET, V_SYSOS, V_INV_FILES, V_INV_UNITS, V_INV_PORTS, V_LOCK_FAST, V_LOCK_BUSY, V_LOCK_KEPT,
@@ -1167,6 +1167,16 @@ if not os.environ.get("GUEST_ONLY"):
     fails("clean: an info that has other_files (another source is a warning, and only that)", V_CLEAN_DOCKER, third(lambda c: c["data"].update(other_files=["x.list"])), extra=["other_files x.list"])
     fails("clean: an empty other_files is still an other_files", V_CLEAN_DOCKER, third(lambda c: c["data"].update(other_files=[])), extra=["other_files"])
     fails("clean: the host is not Docker's", V_CLEAN_DOCKER, third(lambda c: c["data"].update(hosts=["repo.example.invalid"])), extra=["hosts repo.example.invalid"])
+    # Tailscale's source, which the installer writes in a file of its own, is a note with Docker's: named in tailscale_files, its host in hosts with Docker's
+    ts = dict(tailscale_files=["tailscale.list"], hosts=["download.docker.com", "pkgs.tailscale.com"])
+    case("clean: Tailscale's source with Docker's is the same note, named in tailscale_files", 0,
+         ["**PASS** " + V_CLEAN_DOCKER, "sources_third_party is info, docker_files docker.list, tailscale_files tailscale.list, hosts download.docker.com, pkgs.tailscale.com"], ["FAIL", "INVALID"],
+         mutate=third(lambda c: c["data"].update(ts)))
+    fails("clean: Tailscale's host and no tailscale_files", V_CLEAN_DOCKER, third(lambda c: c["data"].update(hosts=ts["hosts"])), extra=["hosts download.docker.com, pkgs.tailscale.com"])
+    fails("clean: tailscale_files and Docker's host alone", V_CLEAN_DOCKER, third(lambda c: c["data"].update(tailscale_files=["tailscale.list"])), extra=["tailscale_files tailscale.list"])
+    fails("clean: an empty tailscale_files", V_CLEAN_DOCKER, third(lambda c: c["data"].update(ts, tailscale_files=[])), extra=["tailscale_files"])
+    fails("clean: Tailscale's source warned of, as the core did before v0.4.144", V_CLEAN_DOCKER,
+          third(lambda c: [c.update(severity="warn"), c["data"].update(other_files=["tailscale.list"], hosts=ts["hosts"])]), extra=["other_files tailscale.list"])
     fails("clean: no host at all", V_CLEAN_DOCKER, third(lambda c: c["data"].pop("hosts")), extra=["no hosts"])
     fails("clean: no third-party check at all", V_CLEAN_DOCKER, lambda d: drop_check(d, "ready-base", "sources_third_party"), extra=["not in the answer"])
     fails("clean: the third-party check is ok (it says nothing of Docker's source)", V_CLEAN_DOCKER, lambda d: set_sev(d, "ready-base", "sources_third_party", "ok"))
@@ -2593,7 +2603,8 @@ if not os.environ.get("REPORT_ONLY"):
           and "as soon as the gateway, the core and AppManagement answer" not in wf_flat and "the first call of GET /v1/sys/os/readiness there is" in wf_flat, "")
     check("the workflow says that Docker's own source is a note on the clean box (info, named in docker_files, no other_files), that another vendor's source is what makes it a warning, and that the releases before the note fail that verdict",
           "alone it is a note (info) that names it in docker_files and has no other_files" in wf_flat and "a source that is not Docker's is what makes `sources_third_party` a warning, and only then does it have other_files" in wf_flat
-          and "the releases before that change (v0.5.25 among them) warn of Docker's source, and the clean-box verdict of Docker's source fails on them" in wf_flat, "")
+          and "the releases before that change (v0.5.25 among them) warn of Docker's source, and the clean-box verdict of Docker's source fails on them" in wf_flat
+          and "Tailscale's source, which the installer writes in a file of its own, is a note with it (named in tailscale_files, its host in hosts with Docker's)" in wf_flat, "")
     check("the workflow says which calls the invariance window sees and which it does not: the five calls of the route and GET /v1/sys/os, not the answer of the unchanged box nor the other calls of the matrix",
           "the five calls of the route and GET /v1/sys/os named above" in wf_flat and "not the answer of the unchanged box that the steps are compared with, nor the other calls of the matrix" in wf_flat, "")
     check("the workflow says what the control is and what the verdict on the units means: a wait of about five minutes (320 s), a service that PID 1's own journal of the control has an entry of is noise wherever else it changes, "
