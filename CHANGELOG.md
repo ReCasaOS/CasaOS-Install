@@ -20,6 +20,10 @@ Components: modules `mcp` `v0.5.0` (was `v0.4.0`), `virt` `v0.2.10` (was `v0.2.9
 - **A new VM can have its file systems frozen for a live snapshot, and AppData is no longer shared whole with a VM.** A new VM gets the channel of the QEMU guest agent: without it, freezing the guest's file systems before a live snapshot could never work, even with `qemu-guest-agent` in the guest. VMs made before keep their definition. A folder shared with a VM can no longer be `/DATA/AppData` itself, which handed the guest every app's data; one app's folder under it is still accepted. A box that has the module already gets this version from the online catalogue; this release makes it the one a new install takes. ([ReCasaOS/CasaOS-VirtManagement#21](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/21))
 - **The AI access module carries the version of the `recasaos` command line.** The release of the module now also holds `recasaos`, a command line for a terminal on the owner's computer, which talks to the module with a token from the *AI access* card and has the rights of that token. Nothing changes in what the module does on a box: a new install takes `v0.5.0` so that the module and the command line people download are at the same version. The installer does not install the command line.
 
+### Proof
+
+The release run 47330320773 signed and published the installer on 2026-12-04; the 12 install-check legs were green, Armbian included, and the promote job made the release Latest at 13:21Z. The module catalogue of the release (`modules-catalogue-v0.5.263.json`) names `mcp` `v0.5.0`, `virt` `v0.2.10` and `vuln-scan` `v0.2.5`, the versions the online catalogue offers. The release of `mcp` `v0.5.0` lists eight files in its `checksums.txt`: the build kept the two archives of the module. No leg installs a module, makes a VM or shares a folder with one: the two changes of the VM module are proven by its own tests, and are not seen on a real box yet.
+
 ## [0.5.262] - 2026-12-04
 
 Components: module `mcp` `v0.4.0` (was `v0.2.4`). The others as in v0.5.261.
