@@ -3332,6 +3332,30 @@ jobs:
             arch: arm64
             runner: ubuntu-24.04-arm
             timeout: 90
+          # Raspberry Pi OS Lite 64-bit, the image people write to a card. Its own
+          # kernels drive a Pi and nothing else (no virtio, no generic PCI host),
+          # so the guest is its system on Debian's arm64 kernel, installed into
+          # the image before it boots: the leg proves the installer and the box
+          # on Raspberry Pi OS's packages, repositories and settings, not on a
+          # Pi's kernel or firmware. The link follows the newest image: the next
+          # major release will fail the leg on its version, and that is the day
+          # to add a cell for it. Optional, on the owner's word: neither that day
+          # nor an outage of Raspberry Pi's server is to hold a release back, at
+          # the price of a real breakage on Raspberry Pi OS showing only as a red leg.
+          - name: Raspberry Pi OS (arm64, Trixie)
+            id: debian
+            version: '13'
+            url: https://downloads.raspberrypi.com/raspios_lite_arm64_latest
+            sums: .sha256
+            algo: sha256sum
+            packed: xz
+            format: raw
+            seed: chroot
+            variant: raspios
+            optional: true
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            timeout: 90
           # DietPi's VM image, the plain BIOS one. It keeps Debian's os-release and
           # has no cloud-init: the user is written into the disk, and DietPi then
           # sets itself up on first boot from /boot/dietpi.txt. The file is rebuilt
@@ -3360,6 +3384,8 @@ jobs:
       URL: ${{ matrix.url }}
       UEFI: ${{ matrix.uefi }}
       ARCH: ${{ matrix.arch }}
+      PACKED: ${{ matrix.packed }}
+      FORMAT: ${{ matrix.format || 'qcow2' }}
       SEED: ${{ matrix.seed }}
       VARIANT: ${{ matrix.variant }}
     steps:
@@ -3413,7 +3439,8 @@ jobs:
             # Check the file the link redirected to, not whatever it points at a moment later
             IMAGE_URL="$(curl -fsSL -o disk.img -w '%{url_effective}' "${URL}")"
             IMAGE="${IMAGE_URL##*/}"
-            SUMS_URL="${IMAGE_URL}.sha"
+            # Armbian puts the sum in <file>.sha, Raspberry Pi in <file>.sha256
+            SUMS_URL="${IMAGE_URL}${SUMS:-.sha}"
             echo "${IMAGE_URL}"
           else
             curl -fsSL -o disk.img "${BASE}/${IMAGE}"
@@ -3421,6 +3448,11 @@ jobs:
           fi
           # Debian lists "<sum>  name", Ubuntu "<sum> *name", Armbian "<sum> name"
           curl -fsSL "${SUMS_URL}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
+          # The sum is the packed file's: unpack once it is checked
+          if [ "${PACKED}" = xz ]; then
+            mv disk.img disk.img.xz
+            xz -d disk.img.xz
+          fi
 
       - name: Boot it
         run: |
@@ -3433,6 +3465,7 @@ jobs:
             [ "${UEFI}" != true ] || pkgs="${pkgs} ovmf"
           fi
           [ "${SEED}" != customize ] || pkgs="${pkgs} libguestfs-tools"
+          [ "${SEED}" != chroot ] || pkgs="${pkgs} cloud-guest-utils"
           # The runner's apt sometimes stalls without a word (it has taken a whole job
           # before): a few bounded tries, for that and for nothing else. The download
           # comes first, alone: a slow mirror once ran the 300 s out mid-unpack, and
@@ -3468,6 +3501,53 @@ jobs:
               --ssh-inject casa:file:vm_key.pub \
               --write /etc/sudoers.d/casa:'casa ALL=(ALL) NOPASSWD:ALL' \
               --chmod 0440:/etc/sudoers.d/casa "${dietpi[@]}"
+          elif [ "${SEED}" = chroot ]; then
+            # Raspberry Pi OS: the image is a raw disk of the runner's own
+            # architecture, so it is prepared from inside, at full speed. Its root
+            # is grown here because the Pi's first boot, which does it, is not run.
+            qemu-img resize -f raw disk.img 30G
+            loop="$(sudo losetup -fP --show disk.img)"
+            sudo growpart "${loop}" 2
+            sudo e2fsck -fp "${loop}p2" || [ "$?" -lt 4 ]
+            sudo resize2fs "${loop}p2"
+            sudo mkdir -p /mnt/pi
+            sudo mount "${loop}p2" /mnt/pi
+            sudo mount "${loop}p1" /mnt/pi/boot/firmware
+            # Plain binds: with what is mounted under /sys, the image could not be let go of
+            for d in dev proc sys; do sudo mount --bind "/${d}" "/mnt/pi/${d}"; done
+            sudo mv /mnt/pi/etc/resolv.conf /mnt/pi/etc/resolv.conf.image
+            sudo cp -L /etc/resolv.conf /mnt/pi/etc/resolv.conf
+            sudo install -m 0644 vm_key.pub /mnt/pi/tmp/vm_key.pub
+            # Debian's kernel, with what a virtual machine's disk and network need in
+            # its initramfs whatever the machine it is built on; the same user as the
+            # other legs; sshd's keys and sshd itself, which the Pi's first boot sees
+            # to; and no wait for somebody to name a user at the console.
+            sudo chroot /mnt/pi /bin/bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              echo MODULES=most > /etc/initramfs-tools/conf.d/ci-virt
+              printf "%s\n" virtio_pci virtio_blk virtio_net >> /etc/initramfs-tools/modules
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends linux-image-arm64
+              useradd -m -s /bin/bash casa
+              install -d -m 0700 -o casa -g casa /home/casa/.ssh
+              install -m 0600 -o casa -g casa /tmp/vm_key.pub /home/casa/.ssh/authorized_keys
+              echo "casa ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/casa
+              chmod 0440 /etc/sudoers.d/casa
+              ssh-keygen -A
+              systemctl enable ssh
+              systemctl disable userconfig
+              df -h / /boot/firmware
+            '
+            kernel="$(ls /mnt/pi/boot/vmlinuz-*-arm64 | sort -V | tail -1)"
+            sudo install -m 0644 "${kernel}" vmlinuz
+            sudo install -m 0644 "/mnt/pi/boot/initrd.img-${kernel##*/vmlinuz-}" initrd.img
+            echo "kernel: ${kernel##*/}"
+            # The root the Pi's own command line names, by its partition's id
+            root_arg="$(grep -o 'root=[^ ]*' /mnt/pi/boot/firmware/cmdline.txt)"
+            sudo mv /mnt/pi/etc/resolv.conf.image /mnt/pi/etc/resolv.conf
+            sudo umount -R /mnt/pi
+            sudo losetup -d "${loop}"
+            drives+=(-kernel vmlinuz -initrd initrd.img -append "${root_arg} rootfstype=ext4 rootwait console=ttyAMA0")
           else
             cat > user-data <<EOF
           #cloud-config
@@ -3494,7 +3574,7 @@ jobs:
             drives+=(-drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
                      -drive if=pflash,format=raw,unit=1,file=efivars.fd)
           fi
-          qemu-img resize disk.img 30G
+          qemu-img resize -f "${FORMAT}" disk.img 30G
           cat > ssh_config <<EOF
           Host vm
             HostName 127.0.0.1
@@ -3524,21 +3604,21 @@ jobs:
             boots=90
           fi
           "${qemu[@]}" -m 6144 -smp 4 -display none -daemonize \
-            -drive file=disk.img,if=virtio,format=qcow2 "${drives[@]}" \
+            -drive file=disk.img,if=virtio,format="${FORMAT}" "${drives[@]}" \
             -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=n0 \
             -serial file:serial.log
           for _ in $(seq 1 "${boots}"); do
             ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
             sleep 5
           done
-          ssh -F ssh_config vm 'cat /etc/os-release; nproc; free -m; df -h /'
+          ssh -F ssh_config vm 'cat /etc/os-release; uname -rm; nproc; free -m; df -h /'
 
       # The first Armbian guest woke at its image's build time, months back, and
       # apt then refused every repository as "not live until" today. A box on a
       # network gets the time from NTP: give it two minutes for that, and if it
       # does not, hand it the runner's clock and say so.
       - name: The clock is today's
-        if: matrix.variant == 'armbian'
+        if: matrix.variant == 'armbian' || matrix.variant == 'raspios'
         run: |
           set -euo pipefail
           # Armbian's first boot makes new SSH host keys and restarts sshd. An
