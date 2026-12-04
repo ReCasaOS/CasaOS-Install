@@ -2,6 +2,15 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.267] - 2026-12-04
+
+Components: CasaOS `v0.4.148` (was `v0.4.146`). The others as in v0.5.266.
+
+### Changed
+
+- **The update window shows the notes of every release you skipped.** It showed only the notes of the release on offer, so a box a few releases behind missed what the ones in between changed. It now lists each release after the one installed, up to the one on offer, newest first, and the title of each links to its page on GitHub. A box on releases reads the releases only, one on the pre-release channel the pre-releases too. Twenty at most, then a link to all releases. ([ReCasaOS/CasaOS#246](https://github.com/ReCasaOS/CasaOS/pull/246), asked in [ReCasaOS/CasaOS#243](https://github.com/ReCasaOS/CasaOS/issues/243))
+- CasaOS `v0.4.148` also carries the first part of the work for Rocky Linux and AlmaLinux: the Samba service is found by its name on the system (`smbd`, or `smb` there). Nothing changes on Debian and Ubuntu, where it stays `smbd`. ([ReCasaOS/CasaOS#245](https://github.com/ReCasaOS/CasaOS/pull/245))
+
 ## [0.5.266] - 2026-12-04
 
 Components: CasaOS `v0.4.146` (was `v0.4.145`), CasaOS-AppManagement `v0.4.148` (was `v0.4.147`), CasaOS-UI `v0.4.278` (was `v0.4.277`). The others as in v0.5.265.
