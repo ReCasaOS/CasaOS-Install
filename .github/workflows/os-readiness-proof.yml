@@ -62,6 +62,8 @@ name: os-readiness-proof
 # Left empty, the tag is the latest published release, which carries the route only once v0.5.25 is published: until then, give the tag of the candidate (a
 # pre-release is proved by its tag before it is made the latest). The note on Docker's source needs the core that says it: the releases before that change (v0.5.25
 # among them) warn of Docker's source, and the clean-box verdict of Docker's source fails on them, so a release that carries the note is proved by its tag.
+# Tailscale's source, which the installer writes in a file of its own, is a note with it (named in tailscale_files, its host in hosts with Docker's) from the
+# installer v0.5.260 on (core v0.4.144), which puts it back after the upgrade as it does Docker's: the releases before warn of it, and fail the same verdict.
 # By hand only; it publishes nothing and changes nothing outside the guests.
 
 on:

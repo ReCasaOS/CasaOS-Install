@@ -527,7 +527,7 @@ V_LOCK_KEPT = "with dpkg's lock held, the lock was still its holder's after the 
 V_CLEAN_NO_REFUSE = "a clean cloud image with ReCasaOS and Docker has no refuse"
 V_CLEAN_STATE = "the state of the clean box is ready or attention"
 V_CLEAN_AGREE = "the four answers on the unchanged box say the same thing (same codes, same severities)"
-V_CLEAN_DOCKER = "Docker's apt source alone is a note on the clean box: sources_third_party is info, names it in docker_files, has no other_files"
+V_CLEAN_DOCKER = "Docker's apt source is a note on the clean box, with Tailscale's when the installer wrote it: sources_third_party is info, names them in docker_files and tailscale_files, has no other_files"
 V_CLEAN_SNAPSHOT = "the reminder to take a snapshot is always there (snapshot_reminder, info)"
 V_CLEAN_SMART = "the clean box has smartctl, as the installer puts smartmontools on every box, and the core finds it: smart_failed is not `no_smartctl` (a virtio disk says `unavailable`, an info)"
 F_FIRES = "step %s: the dirty box makes `%s` %s"
@@ -928,15 +928,21 @@ if all(clean):
         verdict(V_CLEAN_AGREE, all(m == maps[0] for m in maps), "same %d codes" % len(maps[0]) if all(m == maps[0] for m in maps) else
                 "they differ in: " + few(sorted({k for m in maps for k in m if any(o.get(k) != m.get(k) for o in maps)})))
     # Docker's source is on every box of ReCasaOS and the upgrade rewrites it for the new release: alone, the core says it as a note (info) that names it in docker_files and has no
-    # other_files, which is only for the sources that are not Docker's (and only then is the finding a warning). hosts is then Docker's own host alone
+    # other_files, which is only for the sources that are not Docker's (and only then is the finding a warning). hosts is then Docker's own host alone. The installer also writes
+    # Tailscale's source, in a file of its own, and the upgrade puts that one back too (core v0.4.144): it is then named in tailscale_files and its host is in hosts with Docker's
     third = check_of(base, "sources_third_party")
     d3 = third.get("data") if third is not None and isinstance(third.get("data"), dict) else {}
-    docker_files, hosts = d3.get("docker_files"), d3.get("hosts")
+    docker_files, tailscale_files, hosts = d3.get("docker_files"), d3.get("tailscale_files"), d3.get("hosts")
+    if "tailscale_files" in d3:
+        hosts_ok = isinstance(tailscale_files, list) and bool(tailscale_files) and hosts == ["download.docker.com", "pkgs.tailscale.com"]
+    else:
+        hosts_ok = hosts == ["download.docker.com"]
     def listed(v):
         return few(v) if isinstance(v, list) else cell(v)
-    verdict(V_CLEAN_DOCKER, third is not None and third.get("severity") == "info" and isinstance(docker_files, list) and bool(docker_files) and "other_files" not in d3 and hosts == ["download.docker.com"],
-            "sources_third_party is not in the answer" if third is None else "sources_third_party is %s, %s%s, %s" % (
+    verdict(V_CLEAN_DOCKER, third is not None and third.get("severity") == "info" and isinstance(docker_files, list) and bool(docker_files) and "other_files" not in d3 and hosts_ok,
+            "sources_third_party is not in the answer" if third is None else "sources_third_party is %s, %s%s%s, %s" % (
                 cell(third.get("severity"), 10), "docker_files " + listed(docker_files) if docker_files else "no docker_files",
+                ", tailscale_files " + listed(tailscale_files) if "tailscale_files" in d3 else "",
                 ", other_files " + listed(d3["other_files"]) if "other_files" in d3 else "", "hosts " + listed(hosts) if hosts else "no hosts"))
     snap = check_of(base, "snapshot_reminder")
     verdict(V_CLEAN_SNAPSHOT, snap is not None and snap.get("severity") == "info", "snapshot_reminder is %s" % (snap.get("severity") if snap else "not in the answer"))
