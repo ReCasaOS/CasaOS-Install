@@ -118,6 +118,8 @@ A notification on your phone or an e-mail when a backup fails, a disk fails or f
 
 Moved to Vue 3, with a dark theme, a complete French translation, a settings panel that is grouped and compact, dialogs that share one layout, and a home page that fits a phone. System apps (App Store, Files, Virtual Machines, Statistics) carry a small gear mark so they are not taken for apps you installed. A new dashboard is offered as a beta in Settings: a health strip across the top and the system apps in a row of their own; the classic one stays the default and comes back with one button. An API widget turns any address that answers JSON into a card of the home page, without code: [docs/widgets.md](docs/widgets.md).
 
+An app can use the box's GPU with one switch in its settings; an NVIDIA card needs its driver and the container toolkit first: [docs/gpu.md](docs/gpu.md).
+
 ## Optional modules
 
 Some components are optional: they live in a repository of their own, ship their own releases and are installed only when you ask. A box that does not ask downloads and runs none of it. [docs/modules.md](docs/modules.md) is the contract for a module's author and says what is checked before anything is written to your box.
