@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.272] - 2026-12-04
+
+Components: CasaOS `v0.4.152` (was `v0.4.151`). The others as in v0.5.271.
+
+A pre-release, like v0.5.271: it is held with the work for Rocky Linux and AlmaLinux, and goes out with it.
+
+### Fixed
+
+- **Sharing a folder an app owns no longer takes it from the app.** A protected share gave its folder to the share account, so an app that owns its folder and takes it back when it starts (the `consume` folder of Paperless-ngx) locked the share out, and removing the share gave the folder to root. A folder that belongs to somebody other than root and the share accounts now keeps its owner where its filesystem supports access lists (ACLs): the share account is let in by an entry on the folder and on what is made in it, and what the share drops there belongs to the folder's owner, so the app can read and delete it. Removing the share takes the entries off. Where the entry would do nothing (FAT, exFAT, NTFS, a pool of disks merged in `/DATA`), and for a folder of root's, the folder goes to the share account as before. A share made before this keeps working as it was: share it again to have its folder keep its owner. ([ReCasaOS/CasaOS#251](https://github.com/ReCasaOS/CasaOS/pull/251), asked in [ReCasaOS/CasaOS#248](https://github.com/ReCasaOS/CasaOS/issues/248))
+- The installer brings `setfacl` (package `acl`) for it, when the system can install it: a box that cannot goes on, its shares hand their folder over as before. ([#523](https://github.com/ReCasaOS/CasaOS-Install/pull/523))
+
 ## [0.5.271] - 2026-12-04
 
 Components: CasaOS-Gateway `v0.4.44` (was `v0.4.43`), CasaOS-UserService `v0.4.43` (was `v0.4.42`), CasaOS-MessageBus `v0.4.33` (was `v0.4.32`), CasaOS-LocalStorage `v0.4.78` (was `v0.4.77`). The others as in v0.5.270.
