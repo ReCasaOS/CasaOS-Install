@@ -1452,6 +1452,22 @@ Install_Tailscale() {
     local url="https://pkgs.tailscale.com/stable/fedora/tailscale.repo"
     local rcd="${PREFIX}/usr/sbin/policy-rc.d"
     local fetch=(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60)
+    local paused="${list}.casaos-paused" line="" now="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
+    local ours='^(deb( \[[^]]*\])? https://pkgs\.tailscale\.com/stable/([a-z]+)) ([a-z]+) main$'
+
+    # An upgrade of the system by a core before v0.4.144 put Tailscale's source aside and never
+    # put it back: it is written again for the release the box is on now. A file that names that
+    # release is aside on purpose (an upgrade that has not turned the system yet), and one that
+    # is not the line this installer writes is the owner's: both stay.
+    if [[ -n "${now}" && -e "${paused}" && ! -e "${list}" ]]; then
+        line="$(cat "${paused}" 2>/dev/null)" || line=""
+        if [[ "${line}" =~ ${ours} && "${BASH_REMATCH[4]}" != "${now}" ]] &&
+            "${fetch[@]}" -o /dev/null "https://pkgs.tailscale.com/stable/${BASH_REMATCH[3]}/dists/${now}/InRelease"; then
+            if echo "${BASH_REMATCH[1]} ${now} main" | ${sudo_cmd} tee "${list}" >/dev/null && ${sudo_cmd} rm -f "${paused}"; then
+                Show 0 "tailscale's package source, put aside by an upgrade of the system, is back for ${now}."
+            fi
+        fi
+    fi
 
     if [[ -x "$(command -v tailscale)" ]]; then
         return 0

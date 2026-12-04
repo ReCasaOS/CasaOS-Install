@@ -368,6 +368,7 @@ tailscale_says() { # <ID> <VERSION_CODENAME> <UBUNTU_CODENAME>: the install neve
     rm -rf "${TS}/root" "${TS}/calls"
     mkdir -p "${TS}/root/usr/share/keyrings" "${TS}/root/etc/apt/sources.list.d" "${TS}/root/usr/sbin"
     if [[ -n "${KEEP:-}" ]]; then mkdir -p "${TS}/root${KEEP%/*}" && echo kept >"${TS}/root${KEEP}"; fi
+    if [[ -n "${PAUSED:-}" ]]; then echo "${PAUSED}" >"${TS}/root/etc/apt/sources.list.d/tailscale.list.casaos-paused"; fi
     out="$(
         exec 2>&1
         set -e
@@ -429,6 +430,26 @@ unset KEEP
 printf '#!/bin/sh\n' >"${TS}/bin/tailscale" && chmod +x "${TS}/bin/tailscale"
 tailscale_says debian bookworm ""
 [[ -z "${calls}" && -z "${out}" ]] || fail "tailscale already here: it was touched: ${calls} ${out}"
+# a source that an upgrade of the system left aside is written again for the release the box
+# is on, tailscale installed or not; it stays aside when it names that release (the upgrade
+# has not turned the system), when it is not this installer's line, when Tailscale does not
+# serve the release, and when a source is in place already
+OURS="deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable"
+PAUSED="${OURS}/ubuntu jammy main" tailscale_says ubuntu noble noble
+[[ "$(cat "${LIST}")" == "${OURS}/ubuntu noble main" && ! -e "${LIST}.casaos-paused" ]] || fail "tailscale's source left aside by an upgrade is not back: $(cat "${LIST}" 2>&1)"
+grep -q "^curl .* -o /dev/null https://pkgs.tailscale.com/stable/ubuntu/dists/noble/InRelease$" <<<"${calls}" || fail "tailscale's source: the new release was not asked for: ${calls}"
+grep -q "tailscale's package source, put aside by an upgrade of the system, is back for noble" <<<"${out}" || fail "tailscale's source back: not said: ${out}"
+[[ "$(wc -l <<<"${calls}")" == 1 ]] || fail "tailscale's source back, tailscale here: more than the one question was made: ${calls}"
+PAUSED="${OURS}/debian bullseye main" tailscale_says debian bookworm ""
+[[ "$(cat "${LIST}")" == "${OURS}/debian bookworm main" ]] || fail "tailscale's source on Debian is not back: $(cat "${LIST}" 2>&1)"
+PAUSED="${OURS}/ubuntu jammy main" tailscale_says ubuntu jammy jammy
+[[ ! -e "${LIST}" && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "tailscale's source aside for the release the box is on was touched: ${calls} ${out}"
+PAUSED="deb https://pkgs.tailscale.com/stable/ubuntu jammy main contrib" tailscale_says ubuntu noble noble
+[[ ! -e "${LIST}" && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "a source that is not the installer's line was touched: ${calls} ${out}"
+PAUSED="${OURS}/ubuntu jammy main" FAKE_CURL=404 tailscale_says ubuntu noble noble
+[[ ! -e "${LIST}" && -e "${LIST}.casaos-paused" && -z "${out}" ]] || fail "tailscale's source came back for a release Tailscale does not serve: ${out}"
+PAUSED="${OURS}/ubuntu jammy main" KEEP=/etc/apt/sources.list.d/tailscale.list tailscale_says ubuntu noble noble
+[[ "$(cat "${LIST}")" == kept && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "a source in place was replaced by the one aside: ${calls} ${out}"
 rm -f "${TS}/bin/tailscale"
 for KEEP in /run/tailscale /var/lib/tailscale /snap/bin/tailscale; do
     tailscale_says debian bookworm ""
