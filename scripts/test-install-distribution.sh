@@ -303,7 +303,7 @@ done
     check mint-name 0 "Linux Mint 22.3 (based on Ubuntu noble)"
 )
 # Rocky Linux and AlmaLinux: 9 and 10 are known, 8 and older are not, the rest of the family is untested.
-RHEL_LINE="On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, Docker and system updates, system upgrades and USB auto-mount: see the README."
+RHEL_LINE="On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, without Docker and system updates from the dashboard, without system upgrades and without USB auto-mount: see the README."
 OLD_LINE="Rocky Linux and AlmaLinux 8 and older are not supported: ReCasaOS needs release 9 or 10."
 for pair in "rocky:9.5" "almalinux:10.0" "almalinux:9"; do
     (

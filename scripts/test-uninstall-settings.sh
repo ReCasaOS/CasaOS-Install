@@ -40,7 +40,7 @@ CALLS="${WORK}/calls"
 SCRIPT="${WORK}/run.sh"
 mkdir -p "${BIN}"
 
-make_stub() { # <name>: records "name args"; FW_STATE, FW_FAIL and SE_FAIL steer the answers
+make_stub() { # <name>: records "name args"; FW_STATE, FW_FAIL (both sides), FW_RUNFAIL (running side) and SE_FAIL steer the answers
     cat >"${BIN}/$1" <<'STUB'
 #!/bin/sh
 name="${0##*/}"
@@ -51,6 +51,9 @@ firewall-cmd)
         [ "${FW_STATE:-running}" = running ] && echo running || echo "not running"
         [ "${FW_STATE:-running}" = running ]
         exit
+    fi
+    if [ "$1" != --permanent ]; then
+        case "$*" in *"${FW_RUNFAIL:-@@none@@}"*) exit 1 ;; esac
     fi
     case "$*" in *"${FW_FAIL:-@@none@@}"*) exit 1 ;; esac
     ;;
@@ -68,7 +71,7 @@ setup() { # a fresh state folder, every stand-in in place, nothing recorded
     mkdir -p "${STATE}" "${BIN}"
     for c in firewall-cmd setsebool dnf rpm systemctl; do make_stub "${c}"; done
     : >"${CALLS}"
-    unset FW_STATE FW_FAIL SE_FAIL
+    unset FW_STATE FW_FAIL FW_RUNFAIL SE_FAIL
 }
 
 # the function as a process of its own under errexit: a command that fails must not end it
@@ -86,6 +89,7 @@ run() {
     status=$?
     set -e
     out="$(<"${WORK}/out")"
+    ! grep -q -- '--reload' "${CALLS}" || fail "the firewall was reloaded: $(calls)"
 }
 
 calls() { tr '\n' '|' <"${CALLS}"; }
@@ -107,6 +111,7 @@ firewall-service=internal samba
 sebool=samba_export_all_rw
 sebool=samba_share_fusefs'
 P='firewall-cmd --permanent --zone'
+R='firewall-cmd --zone'
 
 # ---- the file the installer wrote: everything is undone, once, in order ------------
 
@@ -114,14 +119,13 @@ setup
 printf '%s\n' "${INSTALLED}" >"${STATE}/machine-settings"
 run
 finished "full file"
-[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${P}=public --remove-port=443/tcp|${P}=public --remove-service=samba|${P}=internal --remove-port=80/tcp|${P}=internal --remove-port=443/tcp|${P}=internal --remove-service=samba|setsebool -P samba_export_all_rw off|setsebool -P samba_share_fusefs off|firewall-cmd --reload|" ] ||
+[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${R}=public --remove-port=80/tcp|${P}=public --remove-port=443/tcp|${R}=public --remove-port=443/tcp|${P}=public --remove-service=samba|${R}=public --remove-service=samba|${P}=internal --remove-port=80/tcp|${R}=internal --remove-port=80/tcp|${P}=internal --remove-port=443/tcp|${R}=internal --remove-port=443/tcp|${P}=internal --remove-service=samba|${R}=internal --remove-service=samba|setsebool -P samba_export_all_rw off|setsebool -P samba_share_fusefs off|" ] ||
     fail "full file: calls: $(calls)"
-[ "$(grep -c -- '--reload' "${CALLS}")" -eq 1 ] || fail "full file: not one reload"
 [ "${out}" = "[2] The firewall and SELinux are back as the installer found them.
 reached-the-end" ] || fail "full file: said: ${out}"
 files_gone "full file"
 never_touched "full file"
-pass "every recorded port, service and boolean is undone, one reload, one sentence, the file is gone"
+pass "every recorded port, service and boolean is undone, on the permanent then the running firewall, no reload, one sentence, the file is gone"
 
 # ---- no file, an empty file: nothing is called, nothing is said ---------------------
 
@@ -142,7 +146,7 @@ setup
 printf 'firewall-port=public 80/tcp\nsebool=samba_export_all_rw\n' >"${STATE}/machine-settings.partial"
 run
 finished "partial alone"
-[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|setsebool -P samba_export_all_rw off|firewall-cmd --reload|" ] || fail "partial alone: calls: $(calls)"
+[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${R}=public --remove-port=80/tcp|setsebool -P samba_export_all_rw off|" ] || fail "partial alone: calls: $(calls)"
 files_gone "partial alone"
 pass "the lines of a .partial file alone are undone"
 
@@ -152,7 +156,7 @@ printf 'firewall-port=public 80/tcp\nsebool=samba_export_all_rw\n' >"${STATE}/ma
 printf 'firewall-port=public 80/tcp\nfirewall-port=public 443/tcp\nsebool=samba_export_all_rw\n' >"${STATE}/machine-settings.partial"
 run
 finished "both files"
-[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|setsebool -P samba_export_all_rw off|${P}=public --remove-port=443/tcp|firewall-cmd --reload|" ] || fail "both files: calls: $(calls)"
+[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${R}=public --remove-port=80/tcp|setsebool -P samba_export_all_rw off|${P}=public --remove-port=443/tcp|${R}=public --remove-port=443/tcp|" ] || fail "both files: calls: $(calls)"
 files_gone "both files"
 pass "a line present in both files is undone once"
 
@@ -192,7 +196,7 @@ something-else=whatever
 EOF
 run
 finished "bad lines"
-[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-service=samba|firewall-cmd --reload|" ] || fail "bad lines: calls: $(calls)"
+[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-service=samba|${R}=public --remove-service=samba|" ] || fail "bad lines: calls: $(calls)"
 for needle in httpd_can_network_connect 'pub lic' 'reboot' 'touch' '80/udp' 'smb'; do
     ! grep -Fq -- "${needle}" "${CALLS}" || fail "bad lines: '${needle}' reached a command: $(calls)"
 done
@@ -211,9 +215,9 @@ run
 finished "firewalld not running"
 [ "$(calls)" = "firewall-cmd --state|setsebool -P samba_export_all_rw off|setsebool -P samba_share_fusefs off|" ] || fail "firewalld not running: calls: $(calls)"
 [ "$(printf '%s\n' "${out}" | grep -c '^\[3\] ')" -eq 1 ] || fail "firewalld not running: not one notice: ${out}"
-for c in "--zone=public --remove-port=80/tcp" "--zone=public --remove-port=443/tcp" "--zone=public --remove-service=samba" "--zone=internal --remove-port=80/tcp" "--zone=internal --remove-port=443/tcp" "--zone=internal --remove-service=samba" "firewall-cmd --reload"; do
-    [[ "${out}" == *"${c}"* ]] || fail "firewalld not running: the notice lacks '${c}': ${out}"
-done
+[[ "${out}" == *"To close it, run: sudo ${P}=public --remove-port=80/tcp; sudo ${P}=public --remove-port=443/tcp; sudo ${P}=public --remove-service=samba; sudo ${P}=internal --remove-port=80/tcp; sudo ${P}=internal --remove-port=443/tcp; sudo ${P}=internal --remove-service=samba"$'\n'* ]] ||
+    fail "firewalld not running: the notice does not list exactly the permanent removals: ${out}"
+[[ "${out}" != *reload* ]] || fail "firewalld not running: the notice speaks of a reload: ${out}"
 [[ "${out}" == *"[2] SELinux is back as the installer found it."* ]] || fail "firewalld not running: SELinux is not said back: ${out}"
 files_gone "firewalld not running"
 unset FW_STATE
@@ -246,8 +250,8 @@ SE_FAIL=samba_export_all_rw
 export FW_FAIL SE_FAIL
 run
 finished "failing commands"
-[ "$(grep -c -- '--remove-' "${CALLS}")" -eq 6 ] && [ "$(grep -c '^setsebool' "${CALLS}")" -eq 2 ] && [ "$(grep -c -- '--reload' "${CALLS}")" -eq 1 ] || fail "failing commands: the others were not done: $(calls)"
-[[ "${out}" == *"[3] "*"${P}=public --remove-port=80/tcp"* && "${out}" == *"[3] "*"setsebool -P samba_export_all_rw off"* ]] || fail "failing commands: not said: ${out}"
+[ "$(grep -c -- '--remove-' "${CALLS}")" -eq 12 ] && [ "$(grep -c '^setsebool' "${CALLS}")" -eq 2 ] || fail "failing commands: the others were not done: $(calls)"
+[[ "${out}" == *"[3] Could not close 80/tcp in the firewall zone public. Run: sudo ${P}=public --remove-port=80/tcp"* && "${out}" == *"[3] Could not close 80/tcp in the running firewall, zone public, until firewalld next starts. Run: sudo ${R}=public --remove-port=80/tcp"* && "${out}" == *"[3] "*"setsebool -P samba_export_all_rw off"* ]] || fail "failing commands: not said: ${out}"
 files_gone "failing commands"
 unset FW_FAIL SE_FAIL
 
@@ -257,20 +261,22 @@ FW_FAIL='--remove-port'
 export FW_FAIL
 run
 finished "every removal failing"
-! grep -q -- '--reload' "${CALLS}" || fail "every removal failing: reloaded for nothing: $(calls)"
 [[ "${out}" != *"[2] "* ]] || fail "every removal failing: something is claimed: ${out}"
 unset FW_FAIL
 
 setup
 printf 'firewall-port=public 80/tcp\n' >"${STATE}/machine-settings"
-FW_FAIL='--reload'
-export FW_FAIL
+FW_RUNFAIL='--remove-port=80/tcp'
+export FW_RUNFAIL
 run
-finished "reload failing"
-[[ "${out}" == *"[3] "*"firewall-cmd --reload"* ]] || fail "reload failing: not said: ${out}"
-files_gone "reload failing"
-unset FW_FAIL
-pass "a failing removal, boolean or reload is said with the command to run by hand; the rest is done; the status is 0"
+finished "running removal failing"
+[ "$(calls)" = "firewall-cmd --state|${P}=public --remove-port=80/tcp|${R}=public --remove-port=80/tcp|" ] || fail "running removal failing: calls: $(calls)"
+[ "${out}" = "[3] Could not close 80/tcp in the running firewall, zone public, until firewalld next starts. Run: sudo ${R}=public --remove-port=80/tcp
+[2] The firewall is back as the installer found it.
+reached-the-end" ] || fail "running removal failing: said: ${out}"
+files_gone "running removal failing"
+unset FW_RUNFAIL
+pass "a failing removal (permanent or running) or boolean is said with the command to run by hand; the rest is done; the status is 0"
 
 # ---- the wiring in casaos-uninstall ---------------------------------------------------
 

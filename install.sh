@@ -870,7 +870,7 @@ Check_Distribution() {
     esac
     Show ${sType} "Your Linux Distribution is : ${name} ${notice}"
     if [[ ${rhel_known} == 1 ]]; then
-        Show 2 "On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, Docker and system updates, system upgrades and USB auto-mount: see the README."
+        Show 2 "On Rocky Linux and AlmaLinux, ReCasaOS runs without modules, without Docker and system updates from the dashboard, without system upgrades and without USB auto-mount: see the README."
     fi
 
     if [[ ${sType} == 1 ]]; then
@@ -1129,13 +1129,21 @@ Install_Mergerfs_Rpm() {
     *) Show 1 "mergerfs has no package for this system (version ${VERSION_ID:-unknown})." ;;
     esac
 
+    # this runs before the dependencies: wget, the first of them, may not be here yet
+    command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 ||
+        Show 1 "Neither curl nor wget is here to download mergerfs: install one of them and run this installer again."
+
     file="mergerfs-${MERGERFS_TAG}-1.el${el}.${arch}.rpm"
     url="${CASA_DOWNLOAD_DOMAIN}trapexit/mergerfs/releases/download/${MERGERFS_TAG}/${file}"
     unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for mergerfs"
 
     Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
     GreyStart
-    ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    if command -v curl >/dev/null 2>&1; then
+        ${sudo_cmd} curl -fsSL --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    else
+        ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    fi
     ColorReset
 
     pushd "${unpack}" >/dev/null
@@ -1167,7 +1175,7 @@ Install_Depends() {
             elif [ -x "$(command -v apt-get)" ]; then
                 ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
-                ${sudo_cmd} dnf install -y "$packagesNeeded"
+                ${sudo_cmd} dnf install -y "$packagesNeeded" || Show 1 "dnf could not install ${packagesNeeded}: its message is above. On Rocky Linux and AlmaLinux, ntfs-3g comes from EPEL (sudo dnf install epel-release)."
             elif [ -x "$(command -v zypper)" ]; then
                 ${sudo_cmd} zypper install "$packagesNeeded"
             elif [ -x "$(command -v yum)" ]; then
@@ -1283,8 +1291,10 @@ Check_Docker_Install() {
     if [[ -x "$(command -v docker)" ]]; then
         # Under set -e a failing command substitution ends the script on its own line,
         # so the question is asked in an if: a docker on the PATH whose daemon does not
-        # answer is said plainly, and nothing is reinstalled over it.
-        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); then
+        # answer is said plainly, and nothing is reinstalled over it. On the RHEL family
+        # the kernel modules of the running kernel are tried first, as at the final check.
+        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
+            ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
             Show 1 "Docker is installed but does not answer. Start it (sudo systemctl start docker) and run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
@@ -1301,7 +1311,7 @@ Check_Docker_Install() {
 # nothing is removed. Returns when there is no such conflict.
 Docker_Blocked_By_Podman() {
     if Is_RHEL_Family && { rpm -q podman >/dev/null 2>&1 || rpm -q runc >/dev/null 2>&1; }; then
-        Show 1 "Docker could not be installed next to podman or runc. Remove them (sudo dnf remove podman runc), then run this installer again."
+        Show 1 "Docker could not be installed. If podman or runc is what stands in its way, remove them (sudo dnf remove podman runc), then run this installer again."
     fi
     return 0
 }
@@ -1317,7 +1327,7 @@ Fix_Kernel_Modules_Extra() {
         return 1
     fi
     if ! ${sudo_cmd} dnf install -y "kernel-modules-extra-${kernel}"; then
-        Show 1 "Docker cannot start until this machine restarts: its kernel modules were installed for a newer kernel than the one running. Restart the machine, then run this installer again."
+        Show 1 "Docker cannot start: the kernel modules it needs are installed for another kernel than the one running, and those of the running kernel could not be installed. Restart the machine, then run this installer again."
     fi
     ${sudo_cmd} systemctl restart docker
 }
@@ -1998,8 +2008,7 @@ Get_Gateway_Port() {
 MACHINE_SETTINGS_PARTIAL=""
 
 Record_Machine_Setting() {
-    if ! printf '%s
-' "$1" | ${sudo_cmd} tee -a "${MACHINE_SETTINGS_PARTIAL}" >/dev/null; then
+    if ! printf '%s\n' "$1" | ${sudo_cmd} tee -a "${MACHINE_SETTINGS_PARTIAL}" >/dev/null; then
         Show 3 "Could not write down '$1' in ${MACHINE_SETTINGS_PARTIAL}: the change was made, but the uninstaller will not know about it."
     fi
 }
@@ -2017,7 +2026,7 @@ Open_Firewall_For_Dashboard_And_Samba() {
 
     local port zone first iface other i answer item query add line
     local -a zones=() words=() items=()
-    local added_ports="" added_zones="" samba_added=0 added=0 what ports_said="" zones_said="" n
+    local added_ports="" added_zones="" samba_added=0 added=0 what ports_said="" zones_said="" zone_word=zone n
 
     port=$(Get_Gateway_Port)
     zone=$(${sudo_cmd} firewall-cmd --get-default-zone 2>/dev/null) || zone=""
@@ -2051,34 +2060,38 @@ Open_Firewall_For_Dashboard_And_Samba() {
                 query="--query-port=${item}" add="--add-port=${item}" line="firewall-port=${zone} ${item}"
             fi
             answer=$(${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${query}" 2>/dev/null) || answer=""
-            if [[ "${answer}" == yes ]]; then continue; fi
-            if ${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${add}" >/dev/null 2>&1; then
-                Record_Machine_Setting "${line}"
-                added=1
-                if [[ "${item}" == samba ]]; then
-                    samba_added=1
+            if [[ "${answer}" != yes ]]; then
+                if ${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${add}" >/dev/null 2>&1; then
+                    Record_Machine_Setting "${line}"
+                    added=1
+                    if [[ "${item}" == samba ]]; then
+                        samba_added=1
+                    else
+                        n="${item%/tcp}"
+                        if [[ " ${added_ports} " != *" ${n} "* ]]; then added_ports+="${n} "; fi
+                    fi
+                    if [[ " ${added_zones} " != *" ${zone} "* ]]; then added_zones+="${zone} "; fi
                 else
-                    n="${item%/tcp}"
-                    if [[ " ${added_ports} " != *" ${n} "* ]]; then added_ports+="${n} "; fi
+                    Show 3 "Could not open ${item} in the firewall zone ${zone}. To do it yourself: sudo firewall-cmd --permanent --zone=${zone} ${add}"
                 fi
-                if [[ " ${added_zones} " != *" ${zone} "* ]]; then added_zones+="${zone} "; fi
-            else
-                Show 3 "Could not open ${item} in the firewall zone ${zone}. To do it yourself: sudo firewall-cmd --permanent --zone=${zone} ${add}"
+            fi
+            # the running firewall too, instead of a reload, which would drop the running
+            # rules of the admin and of other software (Docker's among them)
+            answer=$(${sudo_cmd} firewall-cmd --zone="${zone}" "${query}" 2>/dev/null) || answer=""
+            if [[ "${answer}" != yes ]] && ! ${sudo_cmd} firewall-cmd --zone="${zone}" "${add}" >/dev/null 2>&1; then
+                Show 3 "Could not open ${item} in the running firewall, zone ${zone}, until firewalld next starts. To open it now: sudo firewall-cmd --zone=${zone} ${add}"
             fi
         done
     done
 
     if ((added == 0)); then return 0; fi
-    if ! ${sudo_cmd} firewall-cmd --reload >/dev/null 2>&1; then
-        Show 3 "Could not reload the firewall. To do it yourself: sudo firewall-cmd --reload"
-    fi
 
     for n in ${added_ports}; do
         if [[ -n "${ports_said}" ]]; then ports_said+=" and "; fi
         ports_said+="${n}"
     done
     for n in ${added_zones}; do
-        if [[ -n "${zones_said}" ]]; then zones_said+=", "; fi
+        if [[ -n "${zones_said}" ]]; then zones_said+=" and " zone_word=zones; fi
         zones_said+="${n}"
     done
     what=""
@@ -2093,14 +2106,14 @@ Open_Firewall_For_Dashboard_And_Samba() {
         if [[ -n "${what}" ]]; then what+=" and "; fi
         what+="Samba"
     fi
-    Show 2 "The firewall now lets in ${what}, in zone ${zones_said}."
+    Show 2 "The firewall now lets in ${what}, in the ${zone_word} ${zones_said}."
 }
 
 # With SELinux on (enforcing or permissive): Samba may share /DATA through two
 # booleans, set when they are off. SELinux itself is never switched.
 Let_Samba_Share_Data_Under_SELinux() {
     command -v getenforce >/dev/null 2>&1 || return 0
-    local mode name current set_any=0
+    local mode name current set_names=""
     mode=$(${sudo_cmd} getenforce 2>/dev/null) || mode=""
     [[ "${mode}" == Enforcing || "${mode}" == Permissive ]] || return 0
 
@@ -2109,13 +2122,13 @@ Let_Samba_Share_Data_Under_SELinux() {
         [[ "${current}" == *"--> off" ]] || continue
         if ${sudo_cmd} setsebool -P "${name}" on >/dev/null 2>&1; then
             Record_Machine_Setting "sebool=${name}"
-            set_any=1
+            set_names+="${set_names:+, }${name}"
         else
-            Show 3 "Could not let SELinux allow ${name}. To do it yourself: sudo setsebool -P ${name} on"
+            Show 3 "Could not turn on the SELinux boolean ${name}. To do it by hand: sudo setsebool -P ${name} on"
         fi
     done
-    if ((set_any == 1)); then
-        Show 2 "SELinux stays as it is; Samba may now share /DATA (samba_export_all_rw, samba_share_fusefs)."
+    if [[ -n "${set_names}" ]]; then
+        Show 2 "SELinux stays as it is; Samba may now share /DATA (${set_names})."
     fi
 }
 
@@ -2805,7 +2818,8 @@ Check_Disk
 # Step 5: Install Depends
 Update_Package_Resource
 if Is_Rocky_Or_Alma; then
-    Enable_EPEL
+    # EPEL only while a package it brings is missing: an update never sets it again
+    command -v ntfs-3g >/dev/null 2>&1 || Enable_EPEL
     Install_Mergerfs_Rpm
 fi
 Install_Depends

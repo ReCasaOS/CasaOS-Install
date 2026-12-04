@@ -366,7 +366,7 @@ Unmount_Data() {
 # with the command to run by hand, and the uninstall goes on. epel-release, mergerfs, smb
 # and Docker are not touched.
 Undo_Machine_Settings() {
-    local file line rest zone port name fw_up="" reload=false fw_done=false se_done=false
+    local file line rest zone port name fw_up="" fw_done=false se_done=false
     local left_open="" seen=$'\n' cmd
 
     Fw_Is_Running() {
@@ -379,15 +379,21 @@ Undo_Machine_Settings() {
         [[ ${fw_up} == true ]]
     }
 
+    # the permanent firewall, then the running one: no reload, which would drop the
+    # running rules of the admin and of other software
     Fw_Remove() { # <what to remove, as an option> <zone> <what it is called in the messages>
         cmd="firewall-cmd --permanent --zone=$2 $1"
         if ! Fw_Is_Running; then
             left_open+="${left_open:+; }sudo ${cmd}"
-        elif ${sudo_cmd} firewall-cmd --permanent --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
-            reload=true
+            return 0
+        fi
+        if ${sudo_cmd} firewall-cmd --permanent --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
             fw_done=true
         else
             Show 3 "Could not close $3 in the firewall zone $2. Run: sudo ${cmd}"
+        fi
+        if ! ${sudo_cmd} firewall-cmd --zone="$2" "$1" </dev/null >/dev/null 2>&1; then
+            Show 3 "Could not close $3 in the running firewall, zone $2, until firewalld next starts. Run: sudo firewall-cmd --zone=$2 $1"
         fi
     }
 
@@ -434,10 +440,7 @@ Undo_Machine_Settings() {
     done
 
     if [[ -n ${left_open} ]]; then
-        Show 3 "firewalld is not running (or firewall-cmd is not here), so what the installer opened in the firewall was left open. To close it, run: ${left_open}; sudo firewall-cmd --reload"
-    fi
-    if [[ ${reload} == true ]] && ! ${sudo_cmd} firewall-cmd --reload </dev/null >/dev/null 2>&1; then
-        Show 3 "Could not reload the firewall: the closed ports stay open until you run: sudo firewall-cmd --reload"
+        Show 3 "firewalld is not running (or firewall-cmd is not here), so what the installer opened in the firewall was left open. To close it, run: ${left_open}"
     fi
 
     if [[ ${fw_done} == true && ${se_done} == true ]]; then
