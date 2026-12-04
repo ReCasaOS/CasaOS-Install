@@ -49,8 +49,8 @@ source /etc/os-release
 readonly MINIMUM_DISK_SIZE_GB="5"
 readonly MINIMUM_MEMORY="400"
 readonly MINIMUM_DOCKER_VERSION="20"
-readonly CASA_DEPANDS_PACKAGE=('wget' 'curl' 'smartmontools' 'parted' 'ntfs-3g' 'net-tools' 'udevil' 'samba' 'cifs-utils' 'mergerfs' 'unzip' 'bzip2' 'git' 'acl')
-readonly CASA_DEPANDS_COMMAND=('wget' 'curl' 'smartctl' 'parted' 'ntfs-3g' 'netstat' 'udevil' 'smbd' 'mount.cifs' 'mount.mergerfs' 'unzip' 'bzip2' 'git' 'setfacl')
+readonly CASA_DEPANDS_PACKAGE=('wget' 'curl' 'smartmontools' 'parted' 'ntfs-3g' 'net-tools' 'udevil' 'samba' 'cifs-utils' 'mergerfs' 'unzip' 'bzip2' 'git')
+readonly CASA_DEPANDS_COMMAND=('wget' 'curl' 'smartctl' 'parted' 'ntfs-3g' 'netstat' 'udevil' 'smbd' 'mount.cifs' 'mount.mergerfs' 'unzip' 'bzip2' 'git')
 
 # SYSTEM INFO
 PHYSICAL_MEMORY=$(LC_ALL=C free -m | awk '/Mem:/ { print $2 }')
@@ -1231,13 +1231,14 @@ Check_Dependency_Installation() {
 Install_Optional_SMB_Discovery_Package() {
     local package_name="$1"
     local command_name="$2"
+    local label="${3:-SMB discovery}"
     local install_status=0
 
     if [[ -x "$(command -v "${command_name}" 2>/dev/null)" ]]; then
         return 0
     fi
 
-    Show 2 "Install optional SMB discovery dependency: \e[33m${package_name}\e[0m"
+    Show 2 "Install optional ${label} dependency: \e[33m${package_name}\e[0m"
     GreyStart
     if command -v apk >/dev/null 2>&1; then
         ${sudo_cmd} apk add --no-cache "${package_name}" || install_status=$?
@@ -1261,7 +1262,7 @@ Install_Optional_SMB_Discovery_Package() {
     if ((install_status != 0)) || [[ ! -x "$(command -v "${command_name}" 2>/dev/null)" ]]; then
         return 1
     fi
-    Show 0 "Optional SMB discovery dependency ${package_name} installed."
+    Show 0 "Optional ${label} dependency ${package_name} installed."
 }
 
 Install_SMB_Discovery_Depends() {
@@ -2898,6 +2899,10 @@ fi
 Install_Depends
 Check_Dependency_Installation
 Install_SMB_Discovery_Depends
+# a share lets its account into a folder another owner keeps by a POSIX ACL; without setfacl it hands the
+# folder to the account, as before, so neither an install nor an update stops for it
+Install_Optional_SMB_Discovery_Package acl setfacl share ||
+    Show 3 "Optional share dependency acl is unavailable; a shared folder goes to its share account."
 
 # Step 6: Check And Install Docker
 INSTALL_STAGE=docker
