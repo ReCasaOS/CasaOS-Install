@@ -25,7 +25,7 @@ What the guest did (os-plan-proof.sh), in this order, on a fresh Debian 11 cloud
   - the runbook of that plan (every block read by sh -n on the guest; its tree against what this report computes itself from the box's real sources);
   - a second plan at once (same plan_id), a plan with a hold on base-files (another plan_id, blocked by dist_kept_back, no runbook: a plan that does not keep the held
     package back lost it, and is a FAIL, never NOT TESTABLE), the DIRTY matrix
-    (a .sources file, a cdrom line, an alias, a line already at bookworm, a mixed file, a mirror that does not resolve, dpkg's lock held, a small tmpfs
+    (a .sources file, a cdrom line, an alias, a line already at the release the hop goes to, a mixed file, a mirror that does not resolve, dpkg's lock held, a small tmpfs
     over /var/tmp: each asks the plan, asserts the exact code (the failed update also has to carry, in its data, the list of the files that the sandbox left out of apt's configuration,
     the plan's own), undoes the dirt, and looks for a sandbox directory left behind; and three CANARIES, a
     fragment of apt's configuration with a real hook of `apt-get update` in it that a filter of the text does not see (a comment spliced into a word, an
@@ -57,15 +57,19 @@ if len(sys.argv) != 3:
     sys.exit(2)
 out_dir, leg = sys.argv[1], sys.argv[2]
 
-LEGS = {"d11": dict(family="debian", version="11", codename="bullseye", to_version="12", to_codename="bookworm", hop="debian-11-12")}
+LEGS = {"d11": dict(family="debian", version="11", codename="bullseye", to_version="12", to_codename="bookworm", hop="debian-11-12", deb822=False),
+        "d12": dict(family="debian", version="12", codename="bookworm", to_version="13", to_codename="trixie", hop="debian-12-13", deb822=True)}
 PHASES = ("sources", "update", "upgrade", "dist-upgrade", "estimate", "parse")
 VERDICTS = ("ok", "needs_acceptance", "blocked")
 # the problems of a plan and their severity (the contract: pkg/osplan/plan.go)
 PROBLEMS = {"removal_protected": "blocked", "removal_essential": "blocked", "removal_manual": "needs_acceptance", "dist_kept_back": "blocked",
             "disk_short": "blocked", "downgrade": "blocked", "docker_held": "info"}
 BLOCKS = ("verify", "timers", "snapshot", "sources", "download", "minimal", "full", "prereboot", "after")
-EXPECTED_REMOVALS = ("fuse", "libsemanage1")                      # the measured removals of the Debian 11 to 12 plan (os-upgrade-measure-d11-12)
-MEASURED = {"dist_upgrade": dict(upgraded=384, new=75, removed=2, kept_back=0), "upgrade": dict(upgraded=274, new=0, removed=0, kept_back=111)}
+# the measured removals and counts of each leg's plan: apt's own, on a real box, by os-upgrade-measure (d11: its d11-12 leg; d12: its d12-13 leg, run 38118963780, 2026-10-11)
+MEASURED_BY_LEG = {
+    "d11": dict(removals=("fuse", "libsemanage1"), dist_upgrade=dict(upgraded=384, new=75, removed=2, kept_back=0), upgrade=dict(upgraded=274, new=0, removed=0, kept_back=111)),
+    "d12": dict(removals=("libblockdev-fs2", "libcups2", "libcurl3-gnutls", "libcurl4", "libdb5.3", "libefiboot1", "libefivar1", "libelf1", "libext2fs2", "libgdbm-compat4", "libgdbm6", "libglib2.0-0", "libgnutls30", "libgpgme11", "libhogweed6", "libmagic1", "libnettle8", "libnpth0", "libntfs-3g89", "libparted-fs-resize0", "libparted2", "libpcap0.8", "libpng16-16", "libpsl5", "librdmacm1", "libreadline8", "libssh2-1", "libssl3", "libtevent0", "libtirpc3", "libuv1"), dist_upgrade=dict(upgraded=379, new=123, removed=31, kept_back=0), upgrade=dict(upgraded=240, new=0, removed=0, kept_back=139)),
+}
 TOLERANCE = 0.15
 DOWNLOAD_MIN, DOWNLOAD_MAX = 100 * 10 ** 6, 2 * 10 ** 9           # plausible, and nothing more (the numbers re-tare the floors of the plan)
 EXTRA_MAX = 8 * 10 ** 9
@@ -113,10 +117,10 @@ class Step:
 
 # in the order the guest runs them: the ones that fail in the first phase, then the refusals, then the one that fetches the lists of the target and fails
 STEPS = [
-    Step("format", "a .sources (deb822) file in sources.list.d", "job", "sources_format", phase="sources", needle="osp-deb822.sources"),
+    Step("format", "a .sources (deb822) file in sources.list.d that the plan does not read", "job", "sources_format", phase="sources", needle="osp-deb822.sources"),
     Step("cdrom", "a cdrom: line", "job", "sources_cdrom", phase="sources", needle="osp-cdrom.list"),
     Step("alias", "a suite that is an alias (stable)", "job", "sources_alias", phase="sources", needle="osp-alias.list"),
-    Step("target", "a line that is already at bookworm", "job", "sources_target", phase="sources", needle="osp-target.list"),
+    Step("target", "a line that is already at the release the hop goes to", "job", "sources_target", phase="sources", needle="osp-target.list"),
     Step("mixed", "a file with a line of the distribution and one of another repository", "job", "sources_mixed_file", phase="sources", needle="osp-mixed.list"),
     Step("busy", "dpkg's lock held by another process", "refused", "busy"),
     Step("noroom", "a small tmpfs over /var/tmp", "refused", "no_room", data={"path": "/var/tmp", "need": 671088640}),   # 671088640 = 640 MiB, what /var/tmp has to have free (SANDBOX_FLOOR)
@@ -279,9 +283,11 @@ def strings(x, limit=MAX_LISTED):
 
 try:
     if leg not in LEGS:
-        invalid("the leg is d11, not %r" % leg)
+        invalid("the leg is %s, not %r" % (" or ".join(sorted(LEGS)), leg))
         finish()
     L = LEGS[leg]
+    MEASURED = MEASURED_BY_LEG[leg]
+    EXPECTED_REMOVALS = MEASURED["removals"]
 
 
     # ---- the guest and what it recorded of itself ----------------------------------------------------------------------------------------
@@ -528,6 +534,173 @@ try:
         return text, dict(typ=m.group(1), opts=(m.group(2) or "").strip(), uri=m.group(3), suite=m.group(4), comps=m.group(5).split(), comment=comment)
 
 
+    def foreign_host(path, n, h):
+        """a source that is not the distribution's: Docker's, or a host outside debian.org and ubuntu.com, whose Release file is not Debian's (the core asks it, this leg
+        does not read it). A host under debian.org that is not one of the archive's (snapshot, people) is decided by its Release file only: not computed here"""
+        if ":" in h:
+            raise NotComputable("%s line %d is of the host %s: a port, which the core leaves out of the host it names and this leg does not" % (path, n, h))
+        if h != DOCKER_HOST and (h == "" or re.search(r"(^|\.)(debian\.org|ubuntu\.com)$", h)):
+            raise NotComputable("%s line %d is of the host %s: the core decides it by its Release file, which this leg does not read" % (path, n, h or "(none)"))
+
+
+    # The .sources files (deb822), on a hop whose leg says deb822: a copy of the core's rewriteDeb822 (pkg/osplan/rewrite_deb822.go) for the shapes a box of the leg has.
+    # Anything the core refuses, or that this copy does not follow (a field that turns apt's checks off, an alias or the target as a suite), is not computed: the run is invalid
+    DEB822_FIELDS = ("types", "uris", "suites", "components", "enabled", "architectures", "architectures-add", "architectures-remove", "languages", "languages-add",
+                     "languages-remove", "targets", "targets-add", "targets-remove", "pdiffs", "by-hash", "signed-by", "inrelease-path", "allow-insecure", "allow-weak",
+                     "allow-downgrade-to-insecure", "trusted", "check-valid-until", "valid-until-min", "valid-until-max", "check-date", "date-max-future")
+    DEB822_WEAK = ("trusted", "allow-insecure", "allow-weak", "allow-downgrade-to-insecure")
+    MIRROR_LIST = re.compile(r"^mirror\+file:///etc/apt/mirrors/([A-Za-z0-9][A-Za-z0-9._-]*\.list)$")
+    DISTRO_URI = re.compile(r"^(?i:https?)://[A-Za-z0-9._~%!$&()*+,;=:@-]+(?:/[A-Za-z0-9._~%!$&()*+,;=:@/-]*)?$")
+    SUITE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+/-]*$")
+    MIRRORS = {}   # {name: text} of /etc/apt/mirrors/<name>, as the guest copied them (box_sources fills it)
+
+
+    def read_deb822(text):
+        """the core's osreadiness.ReadDeb822: [{fields: [[key, [lines], first, last]], first, last}], or None for a line that goes on from nothing or has no key"""
+        stanzas, open_ = [], False
+        for n, line in enumerate(text.split("\n"), 1):
+            if line.startswith("#"):
+                continue
+            if not line.strip():
+                open_ = False
+            elif line[0] in " \t":
+                if not open_:
+                    return None
+                st = stanzas[-1]
+                f = st["fields"][-1]
+                f[1].append(line.strip())
+                f[3] = st["last"] = n
+            else:
+                key, colon, value = line.partition(":")
+                if not colon or not key.strip():
+                    return None
+                if not open_:
+                    stanzas.append(dict(fields=[], first=n, last=n))
+                    open_ = True
+                stanzas[-1]["fields"].append([key.strip(), [value.strip()], n, n])
+                stanzas[-1]["last"] = n
+        return stanzas
+
+
+    def mirror_list_distro(path, n, uri):
+        """the core's mirrorListDistro: a list of mirrors is Debian's when every address in it is http or https on an archive host, someone else's when none is"""
+        data = MIRRORS.get(MIRROR_LIST.match(uri).group(1))
+        if data is None:
+            raise NotComputable("%s line %d names %s, which the guest did not copy" % (path, n, uri))
+        own = others = 0
+        for ln in data.split("\n"):
+            w = ln.split()
+            if not w or w[0].startswith("#"):
+                continue
+            m = URI.match(w[0])
+            if m and m.group(1).lower() in ("http", "https") and "@" not in m.group(2) and official(m.group(2).split(":")[0].lower()):
+                own += 1
+            else:
+                others += 1
+        if bool(own) == bool(others):
+            raise NotComputable("%s line %d: %s mixes Debian's hosts and others, or has none (the core refuses it: undecided)" % (path, n, uri))
+        return own > 0
+
+
+    def field_shown(key, words):
+        return shown(key + ": " + " ".join(words))
+
+
+    def expected_deb822(path, name, text):
+        """(file {file, action, lines}, paused [..], content in the tree or None, dropped, firmware, kept) of a .sources file, as the core's rewriteDeb822 makes them"""
+        stanzas = read_deb822(text)
+        lines = text.split("\n")
+        if stanzas is None or any(len(l.encode()) > 4096 for l in lines):
+            raise NotComputable("%s is not read by the core's reader of .sources files (deb822_form or long_line)" % path)
+        read = []
+        for st in stanzas:
+            fields = {}
+            for f in st["fields"]:
+                k = f[0].lower()
+                if k in fields or k not in DEB822_FIELDS or k == "enabled" or (k != "signed-by" and re.search(r"[^\x20-\x7e]", " ".join(f[1]))):
+                    raise NotComputable("%s line %d: the field %s is refused by the core (field_twice, field, enabled or chars)" % (path, f[2], shown(f[0])))
+                fields[k] = f
+            words = lambda k: " ".join(fields[k][1]).split() if k in fields else []
+            s = dict(st=st, fields=fields, types=words("types"), uris=words("uris"), suites=words("suites"), comps=words("components"))
+            if not s["types"] or not s["uris"] or not s["suites"] or any(t not in ("deb", "deb-src") for t in s["types"]):
+                raise NotComputable("%s line %d: a stanza with no type, address or suite, or a type that is not deb or deb-src (fields, type)" % (path, st["first"]))
+            n_uri, decided = fields["uris"][2], set()
+            for u in s["uris"]:
+                if MIRROR_LIST.match(u):
+                    decided.add(mirror_list_distro(path, n_uri, u))
+                    continue
+                if not URI.match(u) or u.lower().startswith(("cdrom:", "file:", "copy:")):
+                    raise NotComputable("%s line %d: %s is not an address the core reads (uri, cdrom)" % (path, n_uri, shown(u)))
+                h = host_of(u).split("://")[1]
+                if official(h):
+                    decided.add(True)
+                else:
+                    foreign_host(path, n_uri, h)
+                    decided.add(False)
+            if len(decided) > 1:
+                raise NotComputable("%s line %d: a stanza of the distribution and of others (sources_mixed_file)" % (path, n_uri))
+            s["distro"] = decided.pop()
+            read.append(s)
+        if len({s["distro"] for s in read}) > 1:
+            raise NotComputable("%s has stanzas of the distribution and of others (sources_mixed_file)" % path)
+        if read and not read[0]["distro"]:
+            hosts = sorted({host_of(u) for s in read for u in s["uris"]} - {""})
+            docker = all(host_of(u).split("://")[-1] == DOCKER_HOST for s in read for u in s["uris"])
+            changes = [dict(n=s["fields"]["uris"][2], before=field_shown(s["fields"]["uris"][0], s["uris"]), after="", why="paused") for s in read]
+            return dict(file=name, action="paused", lines=changes), [dict(file=name, hosts=hosts, docker=docker)], None, 0, 0, 0
+        replace, drop, after, changes = {}, set(), {}, []
+        dropped = firmware = kept = 0
+
+        def set_field(f, new):
+            replace[f[2]] = f[0] + ": " + " ".join(new)
+            drop.update(n for n in range(f[2] + 1, f[3] + 1) if not lines[n - 1].startswith("#"))
+
+        for s in read:
+            f = s["fields"]
+            if (any(not DISTRO_URI.match(u) and not MIRROR_LIST.match(u) for u in s["uris"]) or any(not SUITE_TOKEN.match(w) for w in s["suites"] + s["comps"])
+                    or any(k in f for k in DEB822_WEAK)):
+                raise NotComputable("%s line %d: a stanza of the distribution whose address, suite, component or checks this leg does not compute" % (path, s["st"]["first"]))
+            suites, gone = [], 0
+            for suite in s["suites"]:
+                base, suffix = split_suite(suite)
+                if base != L["codename"] or not (suffix in DISTRO_SUFFIX or suffix in DROPPED_SUFFIX):
+                    raise NotComputable("%s line %d has the suite %s: this leg computes %s only" % (path, f["suites"][2], shown(suite), L["codename"]))
+                if suffix in DROPPED_SUFFIX:
+                    gone += 1
+                else:
+                    suites.append(L["to_codename"] + DISTRO_SUFFIX[suffix])
+            dropped += gone
+            if not suites:
+                # a stanza of backports only: turned off, with its suites as they are
+                after.setdefault(s["st"]["last"], []).append("Enabled: no")
+                changes.append(dict(n=s["st"]["last"], before="", after="Enabled: no", why="dropped"))
+                continue
+            kept += 1
+            reasons = ["suite"] + (["dropped"] if gone else [])
+            uris = [re.sub(r"^([^:/]+://)archive\.debian\.org(?=/|$)", r"\1deb.debian.org", u, flags=re.I) for u in s["uris"]]
+            if uris != s["uris"]:
+                reasons.append("host")
+                set_field(f["uris"], uris)
+                changes.append(dict(n=f["uris"][2], before=field_shown(f["uris"][0], s["uris"]), after=field_shown(f["uris"][0], uris), why="host"))
+            if "non-free" in s["comps"] and "non-free-firmware" not in s["comps"]:
+                comps = s["comps"] + ["non-free-firmware"]
+                set_field(f["components"], comps)
+                changes.append(dict(n=f["components"][2], before=field_shown(f["components"][0], s["comps"]), after=field_shown(f["components"][0], comps), why="firmware"))
+                firmware += 1
+            set_field(f["suites"], suites)
+            changes.append(dict(n=f["suites"][2], before=field_shown(f["suites"][0], s["suites"]), after=field_shown(f["suites"][0], suites), why=",".join(reasons)))
+        changes.sort(key=lambda c: c["n"])
+        out = ""
+        for i, l in enumerate(lines):
+            n, last = i + 1, i == len(lines) - 1
+            if n in drop:
+                continue
+            out += replace.get(n, l) + ("" if last else "\n")
+            if after.get(n):
+                out += ("\n" if last else "") + "\n".join(after[n]) + "\n"
+        return dict(file=name, action="rewritten" if changes else "unchanged", lines=changes), [], out, dropped, firmware, kept
+
+
     def expected_sources(files):
         """what the core has to say of the sources of this box, from their text: (files [{file, action, lines}], paused [{file, line?, hosts, docker}], tree {path:
         content}, dropped, firmware, hash_current, hash_generated). `files` is {path: bytes} in apt's order (sources.list, then sources.list.d/<name>)"""
@@ -536,14 +709,22 @@ try:
         for path, raw_bytes in files.items():
             name = path.split("/")[-1]
             in_parts = path.startswith("sources.list.d/")
-            if name.endswith(".sources"):
-                raise NotComputable("%s is a deb822 file: the core refuses it (sources_format), and this leg does not compute that" % path)
+            if name.endswith(".sources") and not L["deb822"]:
+                raise NotComputable("%s is a deb822 file: the core refuses it on this hop (sources_format), and this leg does not compute that" % path)
             try:
                 text = raw_bytes.decode("utf-8")
             except UnicodeDecodeError:
                 raise NotComputable("%s is not UTF-8" % path)
             if "\r" in text or "\x00" in text:
                 raise NotComputable("%s has a carriage return or a NUL" % path)
+            if name.endswith(".sources"):
+                f_out, f_paused, content, f_dropped, f_firmware, f_kept = expected_deb822(path, name, text)
+                out_files.append(f_out)
+                paused += f_paused
+                dropped, firmware, kept = dropped + f_dropped, firmware + f_firmware, kept + f_kept
+                if content is not None:
+                    tree["parts/" + name] = content
+                continue
             raw = text.split("\n")
             if raw[-1] == "":
                 raw = raw[:-1]
@@ -551,13 +732,12 @@ try:
             repos = [(i, rec) for i, (_, rec) in enumerate(parsed) if rec]
             distro = [rec is not None and official(host_of(rec["uri"]).split("://")[1]) for _, rec in parsed]
             for i, rec in repos:
-                h = host_of(rec["uri"]).split("://")[1]
-                if not distro[i] and h != DOCKER_HOST:
-                    raise NotComputable("%s line %d is of the host %s: this leg computes Debian's own archive hosts and Docker's own source only" % (path, i + 1, h))
+                if not distro[i]:
+                    foreign_host(path, i + 1, host_of(rec["uri"]).split("://")[1])
             n_distro = sum(1 for i, _ in repos if distro[i])
             if in_parts and repos and n_distro == 0:
                 hosts = sorted({host_of(rec["uri"]) for _, rec in repos})
-                paused.append(dict(file=name, hosts=hosts, docker=True))   # a host that is not debian.org's is refused above unless it is Docker's: what is put aside is Docker's
+                paused.append(dict(file=name, hosts=hosts, docker=all(host_of(rec["uri"]).split("://")[1] == DOCKER_HOST for _, rec in repos)))
                 out_files.append(dict(file=name, action="paused", lines=[dict(n=i + 1, before=shown(parsed[i][0].strip()), after="", why="paused") for i, _ in repos]))
                 continue
             if in_parts and repos and n_distro < len(repos):
@@ -567,7 +747,7 @@ try:
                 old = parsed[i][0]
                 if not distro[i]:
                     new = "# casaos-paused: " + old.strip()
-                    paused.append(dict(file=name, line=i + 1, hosts=[host_of(rec["uri"])], docker=True))
+                    paused.append(dict(file=name, line=i + 1, hosts=[host_of(rec["uri"])], docker=host_of(rec["uri"]).split("://")[1] == DOCKER_HOST))
                     why = "paused"
                 else:
                     base, suffix = split_suite(rec["suite"])
@@ -633,6 +813,11 @@ try:
                 invalid("the copy of %s is missing" % n)
                 return None
             files[n] = data
+        # the lists of mirrors that a .sources file of Debian's cloud images names (mirror+file:///etc/apt/mirrors/<name>): the core reads them to decide whose they are
+        for n in (read("mirrors.index", "") or "").split():
+            data = read_bytes("mir-" + n) if MIRROR_LIST.match("mirror+file:///etc/apt/mirrors/" + n) else None
+            if data is not None:
+                MIRRORS[n] = data.decode("utf-8", "replace")
         return dict(sorted(files.items(), key=lambda kv: (kv[0] != "sources.list", kv[0])))
 
 
@@ -925,8 +1110,8 @@ try:
     V_VERDICT = "the plan's verdict is ok or needs_acceptance (not blocked)"
     V_VERDICT_RULE = "the verdict follows the problems, and every problem is one of the contract's, with its severity and its data"
     V_REMOVALS = "no removal is protected or essential, and a protected one is named with its pattern"
-    V_COUNTS_DIST = "the counts of the full upgrade are within 15 % (rounded up to a whole package) of the measured 384 upgraded, 75 new, 2 removed, 0 kept back"
-    V_COUNTS_UP = "the counts of the minimal upgrade are within 15 % (rounded up to a whole package) of the measured 274 upgraded, 0 new, 0 removed, 111 kept back"
+    V_COUNTS_DIST = "the counts of the full upgrade are within 15 %% (rounded up to a whole package) of the measured %(upgraded)d upgraded, %(new)d new, %(removed)d removed, %(kept_back)d kept back" % MEASURED["dist_upgrade"]
+    V_COUNTS_UP = "the counts of the minimal upgrade are within 15 %% (rounded up to a whole package) of the measured %(upgraded)d upgraded, %(new)d new, %(removed)d removed, %(kept_back)d kept back" % MEASURED["upgrade"]
     V_ESTIMATES = "apt's sizes are known and plausible: a download of 100 MB to 2 GB, and some room taken"
     V_DISK = "the disk has its three rows (apt's archives, /usr and /), each with what it needs and what it has, and all of them are met"
     V_SANDBOX = "the sandbox took less than the 640 MiB that is asked to be free, and each of the six phases has its time"
@@ -1841,7 +2026,7 @@ try:
             bad.append("the detail is not printable ASCII")
         for u in URL_IN_TEXT.findall(detail):
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://[A-Za-z0-9.-]+(?::[0-9]+)?", u.rstrip(".,;:'\")")):
-                bad.append("the detail has a URL that is more than its scheme and host: %s" % cell(u, 60))
+                bad.append("the detail has a URL that is more than its scheme and host: %s" % shown(u))
                 break
         return bad
 

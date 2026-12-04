@@ -1935,8 +1935,8 @@ exit "$(cat "$FAKE/journal.rc" 2>/dev/null || echo 0)"
                 print("ok: " + label)
 
     # ---- the text-only functions ----
-    p_ = run_bash(sandbox(tempfile.mkdtemp())[0], "for l in d11 u22; do leg_facts $l; done; leg_facts d12 || echo no-leg")
-    check("leg_facts says what each leg is, and refuses another", p_.stdout.split() == "debian 11 bullseye 12 bookworm ubuntu 22.04 jammy 24.04 noble no-leg".split(), p_.stdout + p_.stderr[-200:])
+    p_ = run_bash(sandbox(tempfile.mkdtemp())[0], "for l in d11 u22 d12; do leg_facts $l; done; leg_facts d13 || echo no-leg")
+    check("leg_facts says what each leg is, and refuses another", p_.stdout.split() == "debian 11 bullseye 12 bookworm ubuntu 22.04 jammy 24.04 noble debian 12 bookworm 13 trixie no-leg".split(), p_.stdout + p_.stderr[-200:])
     p_ = run_bash(sandbox(tempfile.mkdtemp())[0], "major_of 5:29.8.2-1~ubuntu.24.04~noble; major_of 1.7.27-1")
     check("major_of reads the major of an apt version", p_.stdout.split() == ["29", "1"], p_.stdout)
     p_ = run_bash(sandbox(tempfile.mkdtemp())[0], "echo sourced")

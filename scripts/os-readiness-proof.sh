@@ -43,6 +43,7 @@
 leg_facts() {
     case "$1" in
     d11) echo "debian 11 bullseye 12 bookworm" ;;
+    d12) echo "debian 12 bookworm 13 trixie" ;;
     u22) echo "ubuntu 22.04 jammy 24.04 noble" ;;
     *) return 1 ;;
     esac

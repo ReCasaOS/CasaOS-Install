@@ -29,7 +29,7 @@ name: os-plan-proof
 #   - the RUNBOOK of that plan: its blocks read by `sh -n` on the guest (never run), its tree equal to what the report computes, its plan_id the plan's, its text no more than 256 KiB;
 #   - the plan_id: the same for a second plan at once, another for a plan with base-files on hold (which apt keeps back: blocked by dist_kept_back, and no runbook), and the
 #     first one again after everything below has been undone;
-#   - the DIRTY matrix, one change at a time (a .sources file, a cdrom line, an alias, a line already at bookworm, a mixed file, a country mirror of Debian's own list that does not exist (ftp9.zz.debian.org),
+#   - the DIRTY matrix, one change at a time (a .sources file, a cdrom line, an alias, a line already at the release the hop goes to, a mixed file, a country mirror of Debian's own list that does not exist (ftp9.zz.debian.org),
 #     dpkg's lock held, a small tmpfs over /var/tmp): each asks for a plan, asserts the exact code (sources_format, sources_cdrom, sources_alias, sources_target,
 #     sources_mixed_file, sandbox_update_failed of the kind network, busy, no_room), undoes the dirt (a trap runs the undo when the script dies in the middle), and looks for a
 #     sandbox directory left in /var/tmp; a failed job has no runbook. Three of its steps are CANARIES, which prove that the hooks and the options of the box do not run in the sandbox
@@ -45,6 +45,7 @@ name: os-plan-proof
 # (not_root: the core runs as root; a protected package removed: a clean image removes none; the codes that nothing here can make apt say).
 #
 #   d11  Debian 11, to Debian 12 (the installer's --use-debian-archive, Docker 28.0.4)
+#   d12  Debian 12, to Debian 13 (Docker 28.0.4)
 # `legs` chooses the cells (scripts/os-plan-proof-legs.json): all of them or one. The answers the harness judges are the real core's own, dumped from it
 # (scripts/fixtures/plan): what the real tools say on a real guest is what this leg shows, and the numbers it prints (the sandbox's size, the seconds of each phase, apt's
 # download and room taken, the counts) are the first real-guest data of the rung, which re-tare the floors of the disk and of /var/tmp.
@@ -64,13 +65,14 @@ on:
         default: ''
         type: string
       legs:
-        description: Which legs to run, all of them or one (d11 is Debian 11)
+        description: Which legs to run, all of them or one (d11 is Debian 11, d12 Debian 12)
         required: false
         default: all
         type: choice
         options:
           - all
           - d11
+          - d12
 
 permissions:
   contents: read

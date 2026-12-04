@@ -8,6 +8,7 @@
 # the dashboard does: through the gateway, with the loopback secret (Authorization: Internal <secret>) the services use among themselves.
 #
 #   os-plan-proof.sh d11   Debian 11 (installed with --use-debian-archive): the plan of the hop to Debian 12
+#   os-plan-proof.sh d12   Debian 12: the plan of the hop to Debian 13
 #
 # In this order:
 #   0. the machine as the readiness proof prepares it (timers off, the installer, Docker 28.0.4, the four witness containers that come back by themselves, PackageKit
@@ -168,6 +169,16 @@ copy_sources() {
         echo "sources.list.d/${name}" >>"${OUT}/sources.index"
         cp "${f}" "${OUT}/src-d-${name}"
     done
+    # the lists of mirrors that Debian's cloud images name in their debian.sources (mirror+file:///etc/apt/mirrors/<name>.list): the core reads them to decide whose
+    # the source is. mirrors.index names them, mir-<name> is each one
+    : >"${OUT}/mirrors.index"
+    for f in "${APT_DIR}"/mirrors/*.list; do
+        [ -f "${f}" ] || continue
+        name="${f##*/}"
+        [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.list$ ]] || continue
+        echo "${name}" >>"${OUT}/mirrors.index"
+        cp "${f}" "${OUT}/mir-${name}"
+    done
 }
 
 # copy_aptconf: the fragments of apt's configuration that apt reads, and apt.conf: the report works out from them which files the plan has to say it left out of the sandbox's
@@ -249,8 +260,9 @@ window() {
 
 # ---- the dirty matrix: dirty_<id>, undo_<id>, undone_<id> for every id of PLAN_STEPS (and for the hold) ------------------------------------------------------
 
-# a deb822 file: apt reads it, the plan does not
-dirty_format() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: %s\nComponents: main\n' "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-deb822.sources"; }
+# a deb822 file that apt reads and the plan does not: any .sources file on a hop that does not read them (Debian 11), and one with a stanza its owner turned off
+# (Enabled: no, which the plan refuses: it writes that field itself) on a hop that does (Debian 12)
+dirty_format() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: %s\nComponents: main\nEnabled: no\n' "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-deb822.sources"; }
 undo_format() { rm -f "${APT_DIR}/sources.list.d/osp-deb822.sources"; }
 undone_format() { [ ! -e "${APT_DIR}/sources.list.d/osp-deb822.sources" ]; }
 
@@ -270,7 +282,7 @@ undone_target() { src_undone osp-target.list; }
 
 # a file that cannot be put aside as a file and rewritten as a file: a line of the distribution and one of another repository (Docker's own: a third party by its host name, which the
 # plan decides without a Release file; a host that is not Debian's archive and has none in apt's lists is "undecided" for the plan, which refuses it for that and not for this)
-dirty_mixed() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'deb http://deb.debian.org/debian %s main\ndeb https://download.docker.com/linux/debian bullseye stable\n' "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-mixed.list"; }
+dirty_mixed() { mkdir -p "${APT_DIR}/sources.list.d" && printf 'deb http://deb.debian.org/debian %s main\ndeb https://download.docker.com/linux/debian %s stable\n' "${FROM_CODENAME}" "${FROM_CODENAME}" >"${APT_DIR}/sources.list.d/osp-mixed.list"; }
 undo_mixed() { src_undo osp-mixed.list; }
 undone_mixed() { src_undone osp-mixed.list; }
 
@@ -396,8 +408,8 @@ main() {
     set -euo pipefail
     LEG="${1:-}"
     local facts
-    [ "${LEG}" = d11 ] || { echo "usage: $0 d11" >&2; exit 2; }
-    facts="$(leg_facts "${LEG}")" || { echo "usage: $0 d11" >&2; exit 2; }
+    case "${LEG}" in d11 | d12) ;; *) echo "usage: $0 d11|d12" >&2; exit 2 ;; esac
+    facts="$(leg_facts "${LEG}")" || { echo "usage: $0 d11|d12" >&2; exit 2; }
     read -r FAMILY FROM_VERSION FROM_CODENAME TO_VERSION TO_CODENAME <<<"${facts}"
     [[ "${PLAN_DISPOSABLE:-}" == 1 ]] ||
         { echo "This installs Docker, holds dpkg's lock, mounts over /var/tmp, puts a package on hold and plans an upgrade: run it on a disposable machine (PLAN_DISPOSABLE=1)." >&2; exit 2; }
