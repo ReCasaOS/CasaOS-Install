@@ -321,4 +321,196 @@ for pair in "rocky 9.5 absent" "debian 12 present"; do
     fi
 done
 
+# --- Apply_Machine_Settings: firewall, SELinux, Samba, once ---------------------
+for f in Open_Firewall_For_Dashboard_And_Samba Let_Samba_Share_Data_Under_SELinux Start_Samba_If_Installed Apply_Machine_Settings; do
+    eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
+    declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
+done
+CASA_STATE_DIR="${WORK}/state"
+STATE_FILE="${CASA_STATE_DIR}/machine-settings"
+Get_Gateway_Port() { echo "${GW_PORT:-80}"; }
+for tool in install tee; do ln -sf "$(command -v "${tool}")" "${BIN}/${tool}"; done
+ln -sf "$(command -v mkdir)" "${BIN}/mkdir"
+for tool in firewall-cmd getenforce getsebool setsebool ip; do ln -sf stub "${BIN}/${tool}"; done
+
+# What the machine answers: firewalld running (default zone public, the card of the default
+# route in internal), SELinux off, no smb.service; each case changes what it needs.
+msetup() {
+    fresh
+    unset FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SMB_ABSENT SMB_FAIL GW_PORT
+    export FW_STATE FW_DEFAULT FW_IFZONE FW_IFFAIL FW_OPEN FW_FAIL IP_ROUTE SE_MODE SE_ON SE_FAIL SMB_ABSENT SMB_FAIL GW_PORT
+    SE_MODE=Disabled SMB_ABSENT=1
+    rm -rf "${CASA_STATE_DIR}"
+    for tool in firewall-cmd getenforce getsebool setsebool ip; do ln -sf stub "${BIN}/${tool}"; done
+    hook firewall-cmd 'case "$*" in
+  --state) echo "${FW_STATE-running}"; [[ "${FW_STATE-running}" == running ]] || exit 1 ;;
+  --get-default-zone) echo "${FW_DEFAULT-public}" ;;
+  --get-zone-of-interface=*) [[ -z "${FW_IFFAIL-}" ]] || exit 1; echo "${FW_IFZONE-internal}" ;;
+  *--query-*) case "$*" in *"${FW_OPEN:-NOTHING}"*) echo yes ;; *) echo no; exit 1 ;; esac ;;
+  *--add-*) case "$*" in *"${FW_FAIL:-NOTHING}"*) exit 1 ;; esac ;;
+esac'
+    hook ip 'echo "${IP_ROUTE-default via 10.0.0.1 dev eth0 proto dhcp metric 100}"'
+    hook getenforce 'echo "${SE_MODE}"'
+    hook getsebool 'case " ${SE_ON-} " in *" $1 "*) echo "$1 --> on" ;; *) echo "$1 --> off" ;; esac'
+    hook setsebool '[[ "$2" == "${SE_FAIL:-NOTHING}" ]] && exit 1 || true'
+    hook systemctl 'if [[ "$1" == list-unit-files && -n "${SMB_ABSENT-}" ]]; then exit 1; fi; if [[ "$1" == enable && -n "${SMB_FAIL-}" ]]; then exit 1; fi'
+}
+adds() { grep -E '^(firewall-cmd .*--add-|setsebool|systemctl enable)' "${CALLS}" | tr '\n' '|'; }
+state() { tr '\n' '|' <"${STATE_FILE}"; }
+apply() { run "${1:-rocky}" "${2:-9.5}" Apply_Machine_Settings; }
+
+# firewalld running, two zones: everything in both, one reload, never docker, six lines
+msetup
+apply
+[[ "${status}" -eq 0 ]] || fail "machine settings: status ${status}: ${out}"
+P=firewall-cmd\ --permanent\ --zone
+[[ "$(adds)" == "${P}=public --add-port=80/tcp|${P}=public --add-port=443/tcp|${P}=public --add-service=samba|${P}=internal --add-port=80/tcp|${P}=internal --add-port=443/tcp|${P}=internal --add-service=samba|" ]] || fail "machine settings: adds: $(adds)"
+[[ "$(grep -c '^firewall-cmd --reload$' "${CALLS}")" -eq 1 && "$(grep '^firewall-cmd' "${CALLS}" | tail -n 1)" == "firewall-cmd --reload" ]] || fail "machine settings: not one reload at the end: $(calls)"
+! grep -q 'zone=docker' "${CALLS}" || fail "machine settings: the docker zone was touched"
+[[ "$(state)" == "firewall-port=public 80/tcp|firewall-port=public 443/tcp|firewall-service=public samba|firewall-port=internal 80/tcp|firewall-port=internal 443/tcp|firewall-service=internal samba|" ]] || fail "machine settings: state: $(state)"
+[[ "$(stat -c %a "${STATE_FILE}")" == 644 ]] || fail "machine settings: state file mode $(stat -c %a "${STATE_FILE}")"
+[[ "${out}" == "[2] The firewall now lets in the dashboard (ports 80 and 443) and Samba, in zone public, internal." ]] || fail "machine settings: message: ${out}"
+! grep -qE '^(systemctl enable|setsebool)' "${CALLS}" || fail "machine settings: SELinux off and no smb, yet: $(calls)"
+
+# no zone for the interface, a failing question, an empty route, the same zone: the default zone alone
+for variant in 'FW_IFZONE=no\ zone' 'FW_IFFAIL=1' 'IP_ROUTE=' 'FW_IFZONE=public'; do
+    msetup
+    eval "export ${variant}"
+    apply
+    [[ "${status}" -eq 0 ]] || fail "${variant}: status ${status}: ${out}"
+    [[ "$(adds)" == "${P}=public --add-port=80/tcp|${P}=public --add-port=443/tcp|${P}=public --add-service=samba|" ]] || fail "${variant}: adds: $(adds)"
+    [[ "${out}" == "[2] The firewall now lets in the dashboard (ports 80 and 443) and Samba, in zone public." ]] || fail "${variant}: message: ${out}"
+done
+
+# already open: neither opened again nor noted
+msetup
+FW_OPEN='--query-port=443/tcp'
+apply
+[[ "$(adds)" == "${P}=public --add-port=80/tcp|${P}=public --add-service=samba|${P}=internal --add-port=80/tcp|${P}=internal --add-service=samba|" ]] || fail "443 open: adds: $(adds)"
+[[ "$(state)" == "firewall-port=public 80/tcp|firewall-service=public samba|firewall-port=internal 80/tcp|firewall-service=internal samba|" ]] || fail "443 open: state: $(state)"
+[[ "${out}" == "[2] The firewall now lets in the dashboard (port 80) and Samba, in zone public, internal." ]] || fail "443 open: message: ${out}"
+msetup
+FW_OPEN='--query-'
+apply
+[[ -z "$(adds)" && "$(state)" == "" ]] || fail "all open: something was added or noted: $(adds) $(state)"
+! grep -q '^firewall-cmd --reload' "${CALLS}" || fail "all open: a reload with nothing added"
+[[ -z "${out}" ]] || fail "all open: ${out}"
+
+# firewalld absent or not running: no add, a state file with nothing in it
+msetup
+rm -f "${BIN}/firewall-cmd"
+apply
+[[ "${status}" -eq 0 && -f "${STATE_FILE}" && ! -s "${STATE_FILE}" && -z "${out}" ]] || fail "no firewalld: status ${status}, state file wrong, out ${out}"
+msetup
+FW_STATE=not\ running
+apply
+! grep -qE '^firewall-cmd .*--(add|query)' "${CALLS}" || fail "firewalld stopped: $(calls)"
+[[ "${status}" -eq 0 && -f "${STATE_FILE}" && ! -s "${STATE_FILE}" ]] || fail "firewalld stopped: state file wrong"
+
+# the docker zone is never opened, even as the default
+msetup
+FW_DEFAULT=docker
+apply
+[[ "$(adds)" == "${P}=internal --add-port=80/tcp|${P}=internal --add-port=443/tcp|${P}=internal --add-service=samba|" ]] || fail "docker default: adds: $(adds)"
+! grep -q 'zone=docker' "${CALLS}" || fail "docker default: the docker zone was asked"
+msetup
+FW_DEFAULT=docker IP_ROUTE=''
+apply
+[[ -z "$(adds)" && -z "$(state)" && -z "${out}" ]] || fail "docker alone: $(adds) $(state) ${out}"
+! grep -q '^firewall-cmd --reload' "${CALLS}" || fail "docker alone: a reload"
+
+# the dashboard on 443: asked and opened once per zone
+msetup
+GW_PORT=443
+apply
+[[ "$(grep -c 'zone=public --query-port=443/tcp' "${CALLS}")" -eq 1 ]] || fail "port 443: asked more than once: $(calls)"
+[[ "$(adds)" == "${P}=public --add-port=443/tcp|${P}=public --add-service=samba|${P}=internal --add-port=443/tcp|${P}=internal --add-service=samba|" ]] || fail "port 443: adds: $(adds)"
+[[ "${out}" == "[2] The firewall now lets in the dashboard (port 443) and Samba, in zone public, internal." ]] || fail "port 443: message: ${out}"
+
+# another dashboard port
+msetup
+GW_PORT=8080
+apply
+grep -qF "${P}=public --add-port=8080/tcp" "${CALLS}" || fail "port 8080: not opened: $(adds)"
+[[ "${out}" == "[2] The firewall now lets in the dashboard (ports 8080 and 443) and Samba, in zone public, internal." ]] || fail "port 8080: message: ${out}"
+
+# a command that fails: said with the manual command, not noted, the rest goes on, status 0
+msetup
+FW_FAIL='--add-port=80/tcp'
+SE_MODE=Enforcing SE_FAIL=samba_export_all_rw SMB_ABSENT='' SMB_FAIL=1
+apply
+[[ "${status}" -eq 0 ]] || fail "failing commands: status ${status}: ${out}"
+grep -qF "[3] Could not open 80/tcp in the firewall zone public. To do it yourself: sudo firewall-cmd --permanent --zone=public --add-port=80/tcp" <<<"${out}" || fail "failing add-port: no notice: ${out}"
+grep -qF "[3] Could not let SELinux allow samba_export_all_rw. To do it yourself: sudo setsebool -P samba_export_all_rw on" <<<"${out}" || fail "failing setsebool: no notice: ${out}"
+grep -qF "[3] Could not start Samba. To do it yourself: sudo systemctl enable --now smb" <<<"${out}" || fail "failing enable: no notice: ${out}"
+[[ "$(state)" == "firewall-port=public 443/tcp|firewall-service=public samba|firewall-port=internal 443/tcp|firewall-service=internal samba|sebool=samba_share_fusefs|" ]] || fail "failing commands: state: $(state)"
+[[ "${out}" == *"[2] The firewall now lets in the dashboard (port 443) and Samba, in zone public, internal."* ]] || fail "failing add-port: message: ${out}"
+[[ "$(grep -c '^firewall-cmd --reload$' "${CALLS}")" -eq 1 ]] || fail "failing add-port: no reload"
+msetup
+FW_FAIL='--add-'
+apply
+[[ "${status}" -eq 0 && -f "${STATE_FILE}" && ! -s "${STATE_FILE}" ]] || fail "every add fails: status ${status}, state file wrong"
+! grep -q '^firewall-cmd --reload' "${CALLS}" || fail "every add fails: a reload"
+! grep -q 'The firewall now lets in' <<<"${out}" || fail "every add fails: the firewall is said to be open: ${out}"
+
+# SELinux: Enforcing and Permissive, off booleans set and noted; one on is left; Disabled is left
+for mode in Enforcing Permissive; do
+    msetup
+    SE_MODE="${mode}"
+    rm -f "${BIN}/firewall-cmd"
+    apply
+    [[ "$(adds)" == "setsebool -P samba_export_all_rw on|setsebool -P samba_share_fusefs on|" ]] || fail "${mode}: adds: $(adds)"
+    [[ "$(state)" == "sebool=samba_export_all_rw|sebool=samba_share_fusefs|" ]] || fail "${mode}: state: $(state)"
+    [[ "${out}" == "[2] SELinux stays as it is; Samba may now share /DATA (samba_export_all_rw, samba_share_fusefs)." ]] || fail "${mode}: message: ${out}"
+    ! grep -qE '^setenforce' "${CALLS}" || fail "${mode}: setenforce"
+done
+msetup
+SE_MODE=Enforcing SE_ON=samba_export_all_rw
+rm -f "${BIN}/firewall-cmd"
+apply
+[[ "$(adds)" == "setsebool -P samba_share_fusefs on|" && "$(state)" == "sebool=samba_share_fusefs|" ]] || fail "one boolean on: $(adds) $(state)"
+msetup
+SE_MODE=Enforcing SE_ON='samba_export_all_rw samba_share_fusefs'
+rm -f "${BIN}/firewall-cmd"
+apply
+[[ -z "$(adds)" && -z "${out}" && ! -s "${STATE_FILE}" ]] || fail "both booleans on: $(adds) ${out}"
+msetup
+rm -f "${BIN}/firewall-cmd"
+apply
+! grep -qE '^(setsebool|getsebool)' "${CALLS}" || fail "SELinux Disabled: $(calls)"
+msetup
+rm -f "${BIN}/firewall-cmd" "${BIN}/getenforce"
+apply
+[[ "${status}" -eq 0 && -f "${STATE_FILE}" ]] || fail "no SELinux tools: status ${status}"
+
+# the lines come in the order they were made: the firewall, then SELinux; Samba is not noted
+msetup
+GW_PORT=443 IP_ROUTE=''
+SE_MODE=Enforcing SMB_ABSENT=''
+apply
+[[ "$(state)" == "firewall-port=public 443/tcp|firewall-service=public samba|sebool=samba_export_all_rw|sebool=samba_share_fusefs|" ]] || fail "order: $(state)"
+[[ "$(adds)" == *"|systemctl enable --now smb|" ]] || fail "smb: not enabled and started last: $(adds)"
+! grep -qi 'nmb' "${CALLS}" || fail "nmb was named"
+msetup
+SMB_ABSENT=1
+apply
+! grep -q '^systemctl enable' "${CALLS}" || fail "no smb.service: enabled anyway"
+
+# already done: no command at all, the state file as it was
+msetup
+mkdir -p "${CASA_STATE_DIR}"
+printf 'sebool=samba_share_fusefs\n' >"${STATE_FILE}"
+SE_MODE=Enforcing SMB_ABSENT=''
+apply
+[[ "${status}" -eq 0 && ! -s "${CALLS}" && -z "${out}" ]] || fail "state file there: a command was run or said: $(calls) ${out}"
+[[ "$(state)" == "sebool=samba_share_fusefs|" ]] || fail "state file there: rewritten: $(state)"
+
+# not Rocky or Alma: nothing done, nothing written
+for pair in "debian 13" "fedora 43"; do
+    msetup
+    SE_MODE=Enforcing SMB_ABSENT=''
+    apply ${pair}
+    [[ "${status}" -eq 0 && ! -s "${CALLS}" && ! -e "${STATE_FILE}" && -z "${out}" ]] || fail "${pair}: something was done: $(calls) ${out}"
+done
+
 echo "test-install-rhel.sh: all cases passed"

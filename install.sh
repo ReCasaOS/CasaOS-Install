@@ -1991,6 +1991,158 @@ Get_Gateway_Port() {
     echo "${port}"
 }
 
+# The machine settings the installer changed, one line each, as the uninstaller
+# reads them back (see Apply_Machine_Settings).
+MACHINE_SETTINGS=""
+
+# On Rocky Linux and AlmaLinux with firewalld running: the dashboard's port, 443
+# and Samba are let in, in the default zone and in the zone of the interface that
+# holds the default route (never docker). What is already open is left alone and
+# not noted; a command that fails is said with its manual form, and the install
+# goes on.
+Open_Firewall_For_Dashboard_And_Samba() {
+    command -v firewall-cmd >/dev/null 2>&1 || return 0
+    local state
+    state=$(${sudo_cmd} firewall-cmd --state 2>/dev/null) || state=""
+    [[ "${state}" == running ]] || return 0
+
+    local port zone first iface other i answer item query add line
+    local -a zones=() words=() items=()
+    local added_ports="" added_zones="" samba_added=0 added=0 what ports_said="" zones_said="" n
+
+    port=$(Get_Gateway_Port)
+    zone=$(${sudo_cmd} firewall-cmd --get-default-zone 2>/dev/null) || zone=""
+    if [[ -n "${zone}" ]]; then zones+=("${zone}"); fi
+
+    first=$(ip route show default 2>/dev/null) || first=""
+    first="${first%%$'\n'*}"
+    read -ra words <<<"${first}" || true
+    iface=""
+    for ((i = 0; i < ${#words[@]} - 1; i++)); do
+        if [[ "${words[i]}" == dev ]]; then
+            iface="${words[i + 1]}"
+            break
+        fi
+    done
+    if [[ -n "${iface}" ]]; then
+        other=$(${sudo_cmd} firewall-cmd --get-zone-of-interface="${iface}" 2>/dev/null) || other=""
+        if [[ -n "${other}" && "${other}" != "no zone" && "${other}" != "${zone}" ]]; then zones+=("${other}"); fi
+    fi
+
+    items=("${port}/tcp")
+    if [[ "${port}" != 443 ]]; then items+=("443/tcp"); fi
+    items+=(samba)
+
+    for zone in "${zones[@]}"; do
+        if [[ "${zone}" == docker ]]; then continue; fi
+        for item in "${items[@]}"; do
+            if [[ "${item}" == samba ]]; then
+                query="--query-service=samba" add="--add-service=samba" line="firewall-service=${zone} samba"
+            else
+                query="--query-port=${item}" add="--add-port=${item}" line="firewall-port=${zone} ${item}"
+            fi
+            answer=$(${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${query}" 2>/dev/null) || answer=""
+            if [[ "${answer}" == yes ]]; then continue; fi
+            if ${sudo_cmd} firewall-cmd --permanent --zone="${zone}" "${add}" >/dev/null 2>&1; then
+                MACHINE_SETTINGS+="${line}"$'\n'
+                added=1
+                if [[ "${item}" == samba ]]; then
+                    samba_added=1
+                else
+                    n="${item%/tcp}"
+                    if [[ " ${added_ports} " != *" ${n} "* ]]; then added_ports+="${n} "; fi
+                fi
+                if [[ " ${added_zones} " != *" ${zone} "* ]]; then added_zones+="${zone} "; fi
+            else
+                Show 3 "Could not open ${item} in the firewall zone ${zone}. To do it yourself: sudo firewall-cmd --permanent --zone=${zone} ${add}"
+            fi
+        done
+    done
+
+    if ((added == 0)); then return 0; fi
+    if ! ${sudo_cmd} firewall-cmd --reload >/dev/null 2>&1; then
+        Show 3 "Could not reload the firewall. To do it yourself: sudo firewall-cmd --reload"
+    fi
+
+    for n in ${added_ports}; do
+        if [[ -n "${ports_said}" ]]; then ports_said+=" and "; fi
+        ports_said+="${n}"
+    done
+    for n in ${added_zones}; do
+        if [[ -n "${zones_said}" ]]; then zones_said+=", "; fi
+        zones_said+="${n}"
+    done
+    what=""
+    if [[ -n "${added_ports}" ]]; then
+        if [[ "${added_ports% }" == *" "* ]]; then
+            what="the dashboard (ports ${ports_said})"
+        else
+            what="the dashboard (port ${ports_said})"
+        fi
+    fi
+    if ((samba_added == 1)); then
+        if [[ -n "${what}" ]]; then what+=" and "; fi
+        what+="Samba"
+    fi
+    Show 2 "The firewall now lets in ${what}, in zone ${zones_said}."
+}
+
+# With SELinux on (enforcing or permissive): Samba may share /DATA through two
+# booleans, set when they are off. SELinux itself is never switched.
+Let_Samba_Share_Data_Under_SELinux() {
+    command -v getenforce >/dev/null 2>&1 || return 0
+    local mode name current set_any=0
+    mode=$(${sudo_cmd} getenforce 2>/dev/null) || mode=""
+    [[ "${mode}" == Enforcing || "${mode}" == Permissive ]] || return 0
+
+    for name in samba_export_all_rw samba_share_fusefs; do
+        current=$(${sudo_cmd} getsebool "${name}" 2>/dev/null) || current=""
+        [[ "${current}" == *"--> off" ]] || continue
+        if ${sudo_cmd} setsebool -P "${name}" on >/dev/null 2>&1; then
+            MACHINE_SETTINGS+="sebool=${name}"$'\n'
+            set_any=1
+        else
+            Show 3 "Could not let SELinux allow ${name}. To do it yourself: sudo setsebool -P ${name} on"
+        fi
+    done
+    if ((set_any == 1)); then
+        Show 2 "SELinux stays as it is; Samba may now share /DATA (samba_export_all_rw, samba_share_fusefs)."
+    fi
+}
+
+# Rocky Linux and AlmaLinux ship Samba's unit disabled; the shares need it running.
+# Not noted: the uninstaller leaves Samba as it is.
+Start_Samba_If_Installed() {
+    if ! ${sudo_cmd} systemctl list-unit-files smb.service >/dev/null 2>&1; then return 0; fi
+    if ! ${sudo_cmd} systemctl enable --now smb >/dev/null 2>&1; then
+        Show 3 "Could not start Samba. To do it yourself: sudo systemctl enable --now smb"
+    fi
+}
+
+# Once, on Rocky Linux and AlmaLinux: firewall, SELinux and Samba, then the state
+# file ${CASA_STATE_DIR}/machine-settings with one line per change the installer
+# made (firewall-port=<zone> <port>/tcp, firewall-service=<zone> samba,
+# sebool=<name>). It is written even when empty: its presence means "done", and
+# the uninstaller undoes exactly what it lists. The box already works at this
+# point, so nothing here may stop the install.
+Apply_Machine_Settings() {
+    Is_Rocky_Or_Alma || return 0
+    local state_file="${CASA_STATE_DIR}/machine-settings"
+    if [[ -e "${state_file}" ]]; then return 0; fi
+    MACHINE_SETTINGS=""
+
+    Open_Firewall_For_Dashboard_And_Samba
+    Let_Samba_Share_Data_Under_SELinux
+    Start_Samba_If_Installed
+
+    if ! { ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" &&
+        ${sudo_cmd} install -m 0644 /dev/null "${state_file}" &&
+        printf '%s' "${MACHINE_SETTINGS}" | ${sudo_cmd} tee "${state_file}" >/dev/null; }; then
+        Show 3 "Could not write ${state_file}: the settings above were made, but the uninstaller will not know about them."
+    fi
+    return 0
+}
+
 # Get the physical NIC IP
 Get_IPs() {
     PORT=$(Get_Gateway_Port)
@@ -2654,6 +2806,7 @@ DownloadAndInstallCasaOS
 
 # Step 9: Check Service Status
 Check_Service_status
+Apply_Machine_Settings
 ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed
