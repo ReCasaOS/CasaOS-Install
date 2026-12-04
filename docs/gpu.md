@@ -127,3 +127,48 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 ## After an operating system upgrade
 
 When you upgrade the operating system to a new version from the dashboard, the box pauses third-party package sources. NVIDIA's stays paused until you turn it back on. Until then the toolkit keeps working, but it is no longer updated.
+
+## A card for a virtual machine
+
+A virtual machine can have a whole graphics card to itself, for example to run CUDA or other AI work in a Linux VM with no screen. This is a different thing from **Use the GPU** above: the card goes to the machine, not to the apps.
+
+### What reserving does
+
+Open a virtual machine managed by the dashboard, then its **Graphics card** tab. Each card of the box has a line. **Reserve for virtual machines** hands the card over to virtual machines.
+
+- **The apps lose the card.** From then on no app sees it. An app that asks for it starts without it, and its settings read `Reserved for virtual machines`.
+- **The box does not stop anything for you.** If a running app uses the card, the window lists it and the button stays blocked until you stop that app yourself.
+- **The box does not restart.** Reserving and giving back both happen while it runs.
+- **The box remembers.** When it starts again, it tries to take the card again. If it cannot, the tab says why.
+
+To get the card back, press **Give back to the box** on the card's line. It is refused while a running virtual machine holds the card.
+
+Then switch the card on for a virtual machine that is turned off. The machine sees it as a PCI device. If the card has an audio function (HDMI audio, for instance), it goes along with the card.
+
+### What the box must have
+
+The tab says, for each card, whether it can be given to a virtual machine, and if not, why. Two things have to be true first.
+
+1. **VT-d (Intel) or AMD-Vi (AMD) is on in the BIOS.** It is sometimes called IOMMU or virtualization for I/O, and is separate from the plain virtualization switch.
+2. **The kernel uses it.** Some kernels leave the IOMMU off on Intel. Ubuntu 22.04 does: add `intel_iommu=on` to the kernel's command line (in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`), run `sudo update-grub` and reboot. The dashboard does not write this line for you, and it reads the real state of the box rather than guess it from the version.
+
+### A group shared with other devices
+
+The IOMMU puts devices in groups, and a group goes to a virtual machine as a whole. When the card's group holds something else, such as a disk controller or a network card, the tab refuses it and names the group.
+
+The box does not work around this. Kernel options that force the groups apart weaken the wall between the virtual machine and the box, so the dashboard does not offer them. On some boards another slot gives the card a group of its own: your board's manual says which.
+
+### The driver goes inside the virtual machine
+
+The box installs nothing for this. Install the card's driver inside the virtual machine, as you would on a computer of its own. For NVIDIA, check it there with `nvidia-smi`.
+
+### What it does not do
+
+- It does not share a card between the box and a virtual machine. A reserved card belongs to virtual machines.
+- It refuses the only graphics card of a box. The box needs one for itself.
+- It needs a virtual machine started in UEFI mode. A machine in BIOS mode is refused.
+- It does not connect or remove a card while the machine runs. Turn the machine off first.
+- It does not take a live snapshot or pause a machine that holds a card. A snapshot of a machine that is off works.
+- The machine's memory is locked while it holds a card, so memory ballooning has no effect.
+- It does not manage a virtual machine created outside the dashboard: if one of those holds the card, the dashboard does not see it.
+- It does not install a driver, on the box or in the machine, and it does not change how the box starts.
