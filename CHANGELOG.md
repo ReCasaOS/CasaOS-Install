@@ -64,7 +64,9 @@ A pre-release, like v0.5.268: it stays one until the work for Rocky Linux and Al
 - **A login of Docker Hub is used for the images of Docker Hub.** It was looked for under the first part of the image's name, where `docker login` files it under Docker Hub's own address, so it was never found. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117))
 - **The update check signs in with the password as typed.** A password with a `?` or a `~` at some places pulled its image and failed its update check. ([ReCasaOS/CasaOS-AppManagement#117](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/117))
 
-install check: result added after the check
+### Proof
+
+The release run 47434544899 signed and published the installer on 2026-12-04 as a pre-release; the 15 install-check legs were green at the first try, the two of Armbian and the two of Raspberry Pi OS included, and the promote job did not run (`release/PRERELEASE`). The lock file of the release (`components.lock`) names CasaOS `v0.4.150`, CasaOS-AppManagement `v0.4.153` and CasaOS-UI `v0.4.284`. The legs ask the dashboard's page and get it (200) from the build made with Vite; none runs it in a browser. No leg has a graphics card and none opens the new windows: the graphics card work is proven by the tests of its services and by runs of the real services on Debian 12, Debian 13 and Ubuntu 24.04 under WSL2 with a real NVIDIA card, where the toolkit was installed from the button, Docker was not restarted and an app got the card. Not seen yet: a Linux box with its own NVIDIA driver, arm64, a real transcode, a login to a real private registry from the window, and the dashboard built with Vite on a real box.
 
 ## [0.5.268] - 2026-12-04
 
