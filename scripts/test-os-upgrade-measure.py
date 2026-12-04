@@ -70,7 +70,7 @@ LEGS = {s["leg"]: s for s in (DEB11, DEB12, UBU22, UBU24)}
 CONTAINERS = {"p-always": "always", "p-unless-stopped": "unless-stopped", "p-no": "no", "p-on-failure": "on-failure", "p-db": "unless-stopped", "p-web": "unless-stopped", "p-host": "unless-stopped"}
 STAYS = ("p-no", "p-on-failure")     # what does not start again by itself
 ENGINE = ["docker-ce", "docker-ce-cli", "containerd.io", "docker-ce-rootless-extras", "docker-buildx-plugin", "docker-compose-plugin"]
-CASA_DEPS = ["wget", "curl", "smartmontools", "parted", "ntfs-3g", "net-tools", "udevil", "samba", "cifs-utils", "mergerfs", "unzip", "git", "wsdd"]
+CASA_DEPS = ["wget", "curl", "smartmontools", "parted", "ntfs-3g", "net-tools", "udevil", "samba", "cifs-utils", "mergerfs", "unzip", "git", "wsdd", "wsdd2"]
 CASA_UNITS = ["casaos.service", "casaos-gateway.service", "casaos-app-management.service", "casaos-message-bus.service", "casaos-user-service.service", "casaos-local-storage.service"]
 OTHER_UNITS = ["ssh.service", "smbd.service", "nmbd.service", "docker.service", "containerd.service", "cron.service", "dbus.service", "systemd-logind.service", "osm-poller.service"]
 
@@ -144,7 +144,7 @@ def package_set(s, when, spec):
     new = when != "before"
     pk = {"libc6": s["libc"][1 if new else 0], "systemd": s["systemd"][1 if new else 0], "dbus": s["dbus"][1 if new else 0], "bash": "5.2" if new else "5.1", "apt": "2.9" if new else "2.2",
           "openssh-server": "1:9.2p1-2" if new else "1:8.4p1-5", "linux-image-cloud-amd64": s["kernel"][1 if new else 0], "osm-orphan": "1.0", "osm-orphan-held": "1.0"}
-    for n in CASA_DEPS[:-1]:
+    for n in CASA_DEPS[:-2]:
         pk[n] = "1.0"
     for n in ENGINE:
         pk[n] = s["dockerpkg"]
@@ -368,7 +368,7 @@ def build(d, s, spec=None):
         put(d, "kernel-%s.txt" % tag, "uname %s\nboot-file /boot/vmlinuz-%s %d\nboot-file /boot/initrd.img-%s %d\nboot-total %d\ndf-boot 900 %d %d /boot\nimages linux-image-cloud-amd64=%s\nreboot-required %s\n" % (
             s["kernel"][k], s["kernel"][k], 8000000, s["kernel"][k], 60000000, 70000000 * (2 if tag != "before" else 1), 250 * (2 if tag != "before" else 1), 650, s["kernel"][k], "yes" if tag == "hop" else "no"))
     for tag in ("before", "hop", "after"):
-        put(d, "deps-%s.txt" % tag, "".join("%s %s\n" % (n, "none" if n == "wsdd" else "ii ") for n in CASA_DEPS))
+        put(d, "deps-%s.txt" % tag, "".join("%s %s\n" % (n, "none" if n in ("wsdd", "wsdd2") else "ii ") for n in CASA_DEPS))
     put(d, "settle-baseline", "2\n")
     put(d, "baseline-started", "p-no\np-on-failure\n")
     put(d, "baseline-wait", "result ok\nwaited 6\nlimit 180\ngateway 200\ncore 200\nam 200\n")

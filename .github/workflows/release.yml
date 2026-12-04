@@ -69,6 +69,9 @@ jobs:
       - name: Check what the installer does on Rocky Linux and AlmaLinux
         run: bash scripts/test-install-rhel.sh
 
+      - name: Check which optional SMB discovery packages the installer installs
+        run: bash scripts/test-install-smb-discovery.sh
+
       - name: Check what the installer does on derivatives and appliances
         run: bash scripts/test-install-distribution.sh
 

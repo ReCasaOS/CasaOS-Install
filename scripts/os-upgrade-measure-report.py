@@ -1404,7 +1404,7 @@ if ran_hop:
     miss_after = [ln.split()[0] for ln in read("deps-after.txt").splitlines() if ln.split() and ln.split()[1:] and ln.split()[1] not in ("ii", "hi")]
     miss_before = [ln.split()[0] for ln in read("deps-before.txt").splitlines() if ln.split() and ln.split()[1:] and ln.split()[1] not in ("ii", "hi")]
     gone_deps = sorted(set(miss_after) - set(miss_before))
-    P("The installer's dependencies (and wsdd, its optional one) that were installed and are not any more: %s." % (", ".join(gone_deps) or "none"))
+    P("The installer's dependencies (and wsdd or wsdd2, its optional ones) that were installed and are not any more: %s." % (", ".join(gone_deps) or "none"))
     fact("the installer's dependencies that the hop removed", ", ".join(gone_deps) or "none")
     P("")
 
