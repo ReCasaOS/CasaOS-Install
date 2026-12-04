@@ -1297,13 +1297,39 @@ Check_Docker_Install() {
     fi
 }
 
+# Docker's packages conflict with podman and runc on the RHEL family: said, and
+# nothing is removed. Returns when there is no such conflict.
+Docker_Blocked_By_Podman() {
+    if Is_RHEL_Family && { rpm -q podman >/dev/null 2>&1 || rpm -q runc >/dev/null 2>&1; }; then
+        Show 1 "Docker could not be installed next to podman or runc. Remove them (sudo dnf remove podman runc), then run this installer again."
+    fi
+    return 0
+}
+
+# Docker pulled in kernel-modules-extra of the newest kernel of the repository, not
+# of the running one: netfilter is missing until a restart. Installs the modules of
+# the running kernel and restarts Docker. Returns 1, changing nothing, when that is
+# not the situation; the machine itself is never restarted here.
+Fix_Kernel_Modules_Extra() {
+    local kernel
+    kernel="$(uname -r)"
+    if rpm -q "kernel-modules-extra-${kernel}" >/dev/null 2>&1 || ! rpm -q kernel-modules-extra >/dev/null 2>&1; then
+        return 1
+    fi
+    if ! ${sudo_cmd} dnf install -y "kernel-modules-extra-${kernel}"; then
+        Show 1 "Docker cannot start until this machine restarts: its kernel modules were installed for a newer kernel than the one running. Restart the machine, then run this installer again."
+    fi
+    ${sudo_cmd} systemctl restart docker
+}
+
 # Check Docker installed
 Check_Docker_Install_Final() {
     if [[ -x "$(command -v docker)" ]]; then
         # asked in an if for the reason given at Check_Docker_Install; and a Docker
         # that does not answer straight after it was installed is said, not installed
         # again by the function that installs it
-        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); then
+        if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
+            ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
             Show 1 "Docker was installed but does not answer. See 'sudo systemctl status docker', then run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
@@ -1313,6 +1339,7 @@ Check_Docker_Install_Final() {
             Check_Docker_Running
         fi
     else
+        Docker_Blocked_By_Podman
         Show 1 "Installation failed, please run 'curl -fsSL https://get.docker.com | bash' and rerun the CasaOS installation script."
         exit 1
     fi
@@ -1380,7 +1407,7 @@ EOT
 #Install Docker
 Install_Docker() {
     Show 2 "Install the necessary dependencies: \e[33mDocker \e[0m"
-    if [[ ! -d "${PREFIX}/etc/apt/sources.list.d" ]]; then
+    if ! Is_RHEL_Family && [[ ! -d "${PREFIX}/etc/apt/sources.list.d" ]]; then
         ${sudo_cmd} mkdir -p "${PREFIX}/etc/apt/sources.list.d"
     fi
     local docker_status=0 base
@@ -1408,6 +1435,7 @@ Install_Docker() {
     fi
     ColorReset
     if [[ ${docker_status} -ne 0 ]]; then
+        Docker_Blocked_By_Podman
         Show 1 "Installation failed, please try again."
         exit 1
     else

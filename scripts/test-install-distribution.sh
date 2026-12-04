@@ -27,7 +27,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Docker_Base_Repo Install_Docker_From_Repo Install_Docker Distribution_Variant Is_RHEL_Family Is_Rocky_Or_Alma Check_Distribution Previous_Release; do
+for f in Docker_Base_Repo Install_Docker_From_Repo Docker_Blocked_By_Podman Install_Docker Distribution_Variant Is_RHEL_Family Is_Rocky_Or_Alma Check_Distribution Previous_Release; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done

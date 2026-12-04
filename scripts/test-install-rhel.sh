@@ -230,4 +230,95 @@ run fedora 43 eval "${MAIN}"
 [[ "${status}" -eq 0 ]] || fail "main sequence on fedora: status ${status}: ${out}"
 ! grep -qE 'epel-release|^wget|mergerfs-2' "${CALLS}" || fail "fedora got EPEL or the mergerfs rpm: $(calls)"
 
+# --- Docker -------------------------------------------------------------------
+for f in Docker_Blocked_By_Podman Fix_Kernel_Modules_Extra Check_Docker_Running Check_Docker_Install_Final Install_Docker; do
+    eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
+    declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
+done
+MINIMUM_DOCKER_VERSION=20
+PREFIX="${WORK}/prefix"
+for tool in mkdir grep; do ln -s "$(command -v "${tool}")" "${BIN}/${tool}"; done
+for tool in docker systemctl sleep curl; do ln -s stub "${BIN}/${tool}"; done
+no_reboot() { ! grep -qE "^(reboot|shutdown|init|systemctl reboot)" "${CALLS}"; }
+
+# Docker is there but silent until restarted; kernel-modules-extra is for another kernel
+docker_setup() {
+    fresh
+    hook uname 'if [[ "$1" == -r ]]; then echo 6.12.0-1.el10.x86_64; else echo x86_64; fi'
+    hook rpm "$1"
+    hook docker 'if [[ "$1" == version ]]; then grep -q "^systemctl restart docker" "${CALLS}" && echo 27.3.1 || exit 1; fi'
+    hook systemctl '[[ "$1" == is-active ]] && echo active || true'
+}
+OTHER='[[ "$2" == kernel-modules-extra-6.12.0-1.el10.x86_64 ]] && exit 1; exit 0'
+
+docker_setup "${OTHER}"
+run almalinux 10.0 Check_Docker_Install_Final
+[[ "${status}" -eq 0 ]] || fail "modules of another kernel: status ${status}: ${out}"
+grep -qF "dnf install -y kernel-modules-extra-6.12.0-1.el10.x86_64" "${CALLS}" || fail "modules of another kernel: the running kernel's modules were not installed: $(calls)"
+grep -qF "systemctl restart docker" "${CALLS}" || fail "modules of another kernel: docker was not restarted: $(calls)"
+no_reboot || fail "modules of another kernel: a restart of the machine was run: $(calls)"
+
+docker_setup "${OTHER}"
+hook dnf 'exit 1'
+run almalinux 10.0 Check_Docker_Install_Final
+[[ "${status}" -eq 1 ]] || fail "dnf fails: status ${status}: ${out}"
+grep -qF "[1] Docker cannot start until this machine restarts: its kernel modules were installed for a newer kernel than the one running. Restart the machine, then run this installer again." <<<"${out}" || fail "dnf fails: ${out}"
+no_reboot || fail "dnf fails: a restart of the machine was run: $(calls)"
+
+# the modules of the running kernel are there, or the package is not: nothing is touched
+for answer in 'exit 0' '[[ "$2" == kernel-modules-extra ]] && exit 1; exit 1'; do
+    docker_setup "${answer}"
+    run almalinux 10.0 Check_Docker_Install_Final
+    [[ "${status}" -eq 1 ]] || fail "nothing to fix: status ${status}: ${out}"
+    grep -qF "[1] Docker was installed but does not answer. See 'sudo systemctl status docker', then run this installer again." <<<"${out}" || fail "nothing to fix: ${out}"
+    ! grep -qE '^(dnf|systemctl restart)' "${CALLS}" || fail "nothing to fix: something was changed: $(calls)"
+done
+
+# not on the family: the message is the one of today
+docker_setup "${OTHER}"
+rm -f "${BIN}/dnf"
+run debian 12 Check_Docker_Install_Final
+ln -s stub "${BIN}/dnf"
+grep -qF "[1] Docker was installed but does not answer." <<<"${out}" || fail "debian: ${out}"
+! grep -q '^rpm' "${CALLS}" || fail "debian: rpm was asked: $(calls)"
+
+# get.docker.com fails next to podman or runc: said, nothing removed
+PODMAN='[[ "$2" == podman ]] && exit 0; exit 1'
+for what in podman runc; do
+    fresh
+    hook rpm "[[ \"\$2\" == ${what} ]] && exit 0; exit 1"
+    hook curl 'exit 1'
+    run rocky 9.5 Install_Docker
+    [[ "${status}" -eq 1 ]] || fail "${what}: status ${status}: ${out}"
+    grep -qF "[1] Docker could not be installed next to podman or runc. Remove them (sudo dnf remove podman runc), then run this installer again." <<<"${out}" || fail "${what}: ${out}"
+    ! grep -q '^dnf remove' "${CALLS}" || fail "${what}: something was removed: $(calls)"
+    no_reboot || fail "${what}: a restart of the machine was run"
+done
+fresh
+hook rpm "${PODMAN}"
+rm -f "${BIN}/docker"
+run rocky 9.5 Check_Docker_Install_Final
+ln -s stub "${BIN}/docker"
+grep -qF "[1] Docker could not be installed next to podman or runc." <<<"${out}" || fail "podman, docker absent at the end: ${out}"
+# no podman: the generic message
+fresh
+hook rpm 'exit 1'
+hook curl 'exit 1'
+run rocky 9.5 Install_Docker
+grep -qF "[1] Installation failed, please try again." <<<"${out}" || fail "no podman: ${out}"
+
+# /etc/apt is made on Debian, not on the family
+for pair in "rocky 9.5 absent" "debian 12 present"; do
+    set -- ${pair}
+    fresh
+    hook curl 'exit 1'
+    rm -rf "${PREFIX}"
+    run "$1" "$2" Install_Docker
+    if [[ "$3" == absent ]]; then
+        [[ ! -e "${PREFIX}/etc/apt" ]] || fail "$1: ${PREFIX}/etc/apt was created"
+    else
+        [[ -d "${PREFIX}/etc/apt/sources.list.d" ]] || fail "$1: ${PREFIX}/etc/apt/sources.list.d was not created"
+    fi
+done
+
 echo "test-install-rhel.sh: all cases passed"
