@@ -3806,7 +3806,7 @@ jobs:
       # The cloud image ships without a firewall, while a machine installed from
       # the ISO has one: give the guest one, as a user would have. On release 10
       # Docker's kernel modules are installed for the newest kernel, so the
-      # guest is brought to it, and restarted, first.
+      # guest is brought to it, and restarted, first (its boot id must change).
       - name: A firewall, and the newest kernel
         if: matrix.family == 'rhel'
         timeout-minutes: 15
@@ -3816,12 +3816,23 @@ jobs:
           test "$(ssh -F ssh_config vm getenforce)" = Enforcing
           if [ "${REFRESH}" = true ]; then
             ssh -F ssh_config vm 'sudo dnf upgrade -y -q'
+            # the restart is proven by the boot id, not by an ssh that answers: the old boot's sshd may still be up
+            before="$(ssh -F ssh_config vm 'cat /proc/sys/kernel/random/boot_id')"
+            test -n "${before}"
+            echo "boot id before the restart: ${before}; kernel $(ssh -F ssh_config vm 'uname -r')"
             ssh -F ssh_config vm 'sudo systemctl reboot' || true
             sleep 20
+            after=
             for _ in $(seq 1 90); do
-              ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
+              now="$(ssh -F ssh_config -o ConnectTimeout=5 vm 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null || true)"
+              if [ -n "${now}" ] && [ "${now}" != "${before}" ]; then after="${now}"; break; fi
               sleep 5
             done
+            if [ -z "${after}" ]; then
+              echo '::error::The guest did not come back from its restart'
+              exit 1
+            fi
+            echo "boot id after the restart: ${after}; kernel $(ssh -F ssh_config vm 'uname -r')"
             ssh -F ssh_config vm 'uname -r; systemctl is-active firewalld; getenforce'
             test "$(ssh -F ssh_config vm systemctl is-active firewalld)" = active
           fi
