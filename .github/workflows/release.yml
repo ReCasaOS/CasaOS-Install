@@ -66,6 +66,9 @@ jobs:
       - name: Check what the installer says when a dependency cannot be installed
         run: bash scripts/test-install-dependencies.sh
 
+      - name: Check what the installer does on Rocky Linux and AlmaLinux
+        run: bash scripts/test-install-rhel.sh
+
       - name: Check what the installer does on derivatives and appliances
         run: bash scripts/test-install-distribution.sh
 

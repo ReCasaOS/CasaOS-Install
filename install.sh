@@ -98,6 +98,7 @@ readonly CASAOS_UI_TAG="__CASAOS_UI_TAG__"
 readonly CASAOS_APPSTORE_TAG="__CASAOS_APPSTORE_TAG__"
 readonly RCLONE_TAG="__RCLONE_TAG__"
 readonly RESTIC_TAG="__RESTIC_TAG__"
+readonly MERGERFS_TAG="__MERGERFS_TAG__"
 readonly CASAOS_UPDATE_LOG="/var/log/casaos/upgrade.log"
 # The root-only copy of this file that an update started inside casaos.service goes on from.
 readonly CASAOS_DETACHED_INSTALLER="/var/lib/casaos/update/install-detached.sh"
@@ -128,6 +129,11 @@ readonly RCLONE_SHA256_ARM7="__RCLONE_SHA256_ARM7__"
 readonly RESTIC_SHA256_AMD64="__RESTIC_SHA256_AMD64__"
 readonly RESTIC_SHA256_ARM64="__RESTIC_SHA256_ARM64__"
 readonly RESTIC_SHA256_ARM7="__RESTIC_SHA256_ARM7__"
+# mergerfs publishes no checksum file: these are the digests of its rpms the day of the release
+readonly MERGERFS_SHA256_EL9_X86_64="__MERGERFS_SHA256_EL9_X86_64__"
+readonly MERGERFS_SHA256_EL9_AARCH64="__MERGERFS_SHA256_EL9_AARCH64__"
+readonly MERGERFS_SHA256_EL10_X86_64="__MERGERFS_SHA256_EL10_X86_64__"
+readonly MERGERFS_SHA256_EL10_AARCH64="__MERGERFS_SHA256_EL10_AARCH64__"
 readonly CASAOS_APPSTORE_SHA256="__CASAOS_APPSTORE_SHA256__"
 readonly CASAOS_COMPAT_OVERLAY_SHA256="__CASAOS_COMPAT_OVERLAY_SHA256__"
 readonly CASAOS_UNINSTALL_SHA256="__CASAOS_UNINSTALL_SHA256__"
@@ -991,6 +997,8 @@ Update_Package_Resource() {
         fi
     elif [ -x "$(command -v dnf)" ]; then
         ${sudo_cmd} dnf check-update || refreshed=$?
+        # 100 is "updates are available", not a failure
+        if ((refreshed == 100)); then refreshed=0; fi
     elif [ -x "$(command -v zypper)" ]; then
         ${sudo_cmd} zypper update || refreshed=$?
     elif [ -x "$(command -v yum)" ]; then
@@ -1086,10 +1094,70 @@ Package_Install_Failed() {
     Show 1 "Dependency \e[33m$package \e[0mcould not be installed."
 }
 
+# EPEL, the extra repository of Rocky Linux and AlmaLinux: ntfs-3g comes from it.
+Enable_EPEL() {
+    if rpm -q epel-release >/dev/null 2>&1; then
+        return 0
+    fi
+    GreyStart
+    ${sudo_cmd} dnf install -y epel-release || Show 1 "Could not enable EPEL, the extra repository of this family (ntfs-3g comes from it)."
+    ColorReset
+    Show 0 "EPEL, the extra repository of this family, is now enabled: ntfs-3g, snapraid and wsdd come from it."
+}
+
+# mergerfs on Rocky Linux and AlmaLinux: neither the system nor EPEL has it, so
+# the rpm of its own project, pinned to a digest. One already there that is the
+# same or newer is left alone.
+Install_Mergerfs_Rpm() {
+    local el="${VERSION_ID%%.*}" machine arch sum installed file url unpack
+    installed="$(rpm -q --qf '%{VERSION}' mergerfs 2>/dev/null)" || installed=""
+    if [[ -n "${installed}" && "$(printf '%s\n%s\n' "${installed}" "${MERGERFS_TAG}" | sort -V | tail -n 1)" == "${installed}" ]]; then
+        return 0
+    fi
+
+    machine="$(uname -m)"
+    case "${machine}" in
+    x86_64) arch="x86_64" ;;
+    aarch64) arch="aarch64" ;;
+    *) Show 1 "mergerfs has no package for this architecture (${machine}) on this system." ;;
+    esac
+    case "${el}-${arch}" in
+    9-x86_64) sum="${MERGERFS_SHA256_EL9_X86_64}" ;;
+    9-aarch64) sum="${MERGERFS_SHA256_EL9_AARCH64}" ;;
+    10-x86_64) sum="${MERGERFS_SHA256_EL10_X86_64}" ;;
+    10-aarch64) sum="${MERGERFS_SHA256_EL10_AARCH64}" ;;
+    *) Show 1 "mergerfs has no package for this system (version ${VERSION_ID:-unknown})." ;;
+    esac
+
+    file="mergerfs-${MERGERFS_TAG}-1.el${el}.${arch}.rpm"
+    url="${CASA_DOWNLOAD_DOMAIN}trapexit/mergerfs/releases/download/${MERGERFS_TAG}/${file}"
+    unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for mergerfs"
+
+    Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
+    GreyStart
+    ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+    ColorReset
+
+    pushd "${unpack}" >/dev/null
+    Verify_Fork_Package "${file}" "${sum}"
+    GreyStart
+    ${sudo_cmd} dnf install -y "${unpack}/${file}" || Show 1 "Failed to install mergerfs"
+    ColorReset
+    popd >/dev/null
+    ${sudo_cmd} rm -rf "${unpack}"
+
+    Show 0 "mergerfs ${MERGERFS_TAG} installed."
+}
+
 # Install depends package
 Install_Depends() {
+    # udevil has no package on the Red Hat family
+    if Is_RHEL_Family; then
+        Show 3 "USB drives are not mounted by themselves on this system: udevil is not packaged for it."
+    fi
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
+        if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 2 "Install the necessary dependencies: \e[33m$packagesNeeded \e[0m"
@@ -1099,7 +1167,7 @@ Install_Depends() {
             elif [ -x "$(command -v apt-get)" ]; then
                 ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
-                ${sudo_cmd} dnf install "$packagesNeeded"
+                ${sudo_cmd} dnf install -y "$packagesNeeded"
             elif [ -x "$(command -v zypper)" ]; then
                 ${sudo_cmd} zypper install "$packagesNeeded"
             elif [ -x "$(command -v yum)" ]; then
@@ -1119,6 +1187,7 @@ Install_Depends() {
 Check_Dependency_Installation() {
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
+        if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 1 "Dependency \e[33m$packagesNeeded \e[0m installation failed, please try again manually!"
@@ -2537,6 +2606,10 @@ Check_Disk
 
 # Step 5: Install Depends
 Update_Package_Resource
+if Is_Rocky_Or_Alma; then
+    Enable_EPEL
+    Install_Mergerfs_Rpm
+fi
 Install_Depends
 Check_Dependency_Installation
 Install_SMB_Discovery_Depends
