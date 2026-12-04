@@ -451,6 +451,11 @@ PAUSED="${OURS}/ubuntu jammy main" FAKE_CURL=404 tailscale_says ubuntu noble nob
 PAUSED="${OURS}/ubuntu jammy main" KEEP=/etc/apt/sources.list.d/tailscale.list tailscale_says ubuntu noble noble
 [[ "$(cat "${LIST}")" == kept && -e "${LIST}.casaos-paused" && -z "${calls}${out}" ]] || fail "a source in place was replaced by the one aside: ${calls} ${out}"
 rm -f "${TS}/bin/tailscale"
+# and on a box where tailscale is not installed, before the install that follows
+PAUSED="${OURS}/ubuntu jammy main" tailscale_says ubuntu noble noble
+[[ "$(cat "${LIST}")" == "${OURS}/ubuntu noble main" && ! -e "${LIST}.casaos-paused" ]] || fail "tailscale's source left aside, tailscale not installed: $(cat "${LIST}" 2>&1)"
+grep -q "is back for noble" <<<"${out}" && grep -q 'tailscale installed' <<<"${out}" || fail "tailscale's source back, then the install: ${out}"
+rm -f "${TS}/bin/tailscale"
 for KEEP in /run/tailscale /var/lib/tailscale /snap/bin/tailscale; do
     tailscale_says debian bookworm ""
     only_looked "tailscale with ${KEEP}"
