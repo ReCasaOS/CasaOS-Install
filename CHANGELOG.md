@@ -10,6 +10,10 @@ Components: CasaOS-UI `v0.4.277` (was `v0.4.276`). The others as in v0.5.264.
 
 - **The global variables have a screen.** The variables given to every app of the box, an API key for example, could only be set through the API. *Settings* now has a *Global variables* line, for the owner of the box: it lists the variables with their values hidden, shows one value on request, and adds, edits or deletes one variable at a time. Each change brings the running apps up again to take it: the screen says so before it is made, with how many apps restart, and asks nothing when no app runs. A name takes letters, digits and `_`, and no digit first. ([ReCasaOS/CasaOS-UI#311](https://github.com/ReCasaOS/CasaOS-UI/pull/311))
 
+### Proof
+
+The release run 47362574066 signed and published the installer on 2026-12-04; the 13 install-check legs were green in the end, and the promote job made the release Latest at 16:43Z. The first try of the Armbian x86 leg was cut by the 45 minutes of its job: its image took 30 minutes to come, then the runner's apt stalled. A cut leg is cancelled, not failed, so the run was cancelled and the release not offered though the leg is optional; the leg was run again and passed. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.277`. No leg opens the global variables screen: it is proven by the dashboard's own tests and was seen in a browser against the development stub, not on a real box yet.
+
 ## [0.5.264] - 2026-12-04
 
 Components: CasaOS-UI `v0.4.276` (was `v0.4.274`). The others as in v0.5.263.
