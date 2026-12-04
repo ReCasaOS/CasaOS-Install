@@ -1,0 +1,24 @@
+name: docs line
+
+# A release says what it did to the documentation (docs.recasaos.org, ReCasaOS/docs):
+# the newest section of CHANGELOG.md carries "Docs: ReCasaOS/docs#N", or "Docs: none, …"
+# when no reader sees a difference. Checked on the pull requests of release branches.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  docs-line:
+    name: The release says what it did to the docs
+    if: startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Look for the Docs line of the newest release
+        run: bash scripts/check-changelog-docs.sh CHANGELOG.md

@@ -87,6 +87,9 @@ jobs:
       - name: Check that nobody is offered a release before the install check
         run: bash scripts/test-release-workflow.sh
 
+      - name: Check the check that a release says what it did to the docs
+        run: bash scripts/test-check-changelog-docs.sh
+
       - name: Check how a pre-release is told from a release
         run: bash scripts/test-release-prerelease.sh
 
