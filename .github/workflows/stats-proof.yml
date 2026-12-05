@@ -50,7 +50,7 @@ jobs:
     env:
       LEGS: ${{ inputs.legs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -91,7 +91,7 @@ jobs:
       SSH_CONFIG: ssh_config
       GW_PORT: "8080"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -210,7 +210,7 @@ jobs:
           ssh -F ssh_config vm 'sudo sh /usr/local/lib/sp/guest.sh diag' || true
           tail -30 serial.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: stats-proof-${{ matrix.leg }}

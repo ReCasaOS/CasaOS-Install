@@ -87,7 +87,7 @@ jobs:
     env:
       LEGS: ${{ inputs.legs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -127,7 +127,7 @@ jobs:
       INSTALLER_ARGS: ${{ matrix.args }}
       DOCKER_FROM: ${{ matrix.docker_from }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -234,7 +234,7 @@ jobs:
           ssh -F ssh_config vm 'systemctl --failed --no-pager; ls -la /var/tmp; sudo journalctl -u casaos.service -u casaos-app-management.service -u docker.service --no-pager -o short-iso | tail -150' || true
           tail -30 serial.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: os-plan-proof-${{ matrix.leg }}

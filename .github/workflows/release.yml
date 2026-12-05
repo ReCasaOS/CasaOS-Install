@@ -46,7 +46,7 @@ jobs:
       modules: ${{ steps.modules.outputs.files }}
     steps:
       - name: Checkout installer
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -56,7 +56,7 @@ jobs:
       # tables are those of Unicode 13.0: it refuses 5318 characters that the core
       # takes. 3.12 has 15.0, so the version is pinned here and not left to the image.
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -131,7 +131,7 @@ jobs:
           fi
 
       - name: Checkout CasaOS
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS
@@ -139,7 +139,7 @@ jobs:
           path: work/CasaOS
 
       - name: Checkout CasaOS-Gateway
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS-Gateway
@@ -147,7 +147,7 @@ jobs:
           path: work/CasaOS-Gateway
 
       - name: Checkout CasaOS-UserService
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS-UserService
@@ -155,7 +155,7 @@ jobs:
           path: work/CasaOS-UserService
 
       - name: Checkout CasaOS-LocalStorage
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS-LocalStorage
@@ -163,7 +163,7 @@ jobs:
           path: work/CasaOS-LocalStorage
 
       - name: Checkout CasaOS-MessageBus
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS-MessageBus
@@ -171,7 +171,7 @@ jobs:
           path: work/CasaOS-MessageBus
 
       - name: Checkout CasaOS-AppManagement
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.repository_owner }}/CasaOS-AppManagement
@@ -188,7 +188,7 @@ jobs:
 
       # Only a release that lists a module builds the core, to run it: prove_modules_core.
       - name: Set up Go for the proof of the module assistant
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: work/CasaOS/go.mod
           cache: false
@@ -276,7 +276,7 @@ jobs:
         run: echo "value=$(bash scripts/release-is-prerelease.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Hand dist to the jobs that sign and publish
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -298,12 +298,12 @@ jobs:
       install_sha256: ${{ steps.digest.outputs.sha256 }}
     steps:
       - name: Checkout installer
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/installer-sign/go.mod
           cache: false
@@ -312,7 +312,7 @@ jobs:
         run: go -C tools/installer-sign build -o "${RUNNER_TEMP}/installer-sign" .
 
       - name: Fetch the assembled installer
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
@@ -330,7 +330,7 @@ jobs:
         run: echo "sha256=$(sha256sum dist/install.sh | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Hand the signature to the job that publishes
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signature
           path: dist/install.sh.sig
@@ -349,18 +349,18 @@ jobs:
     steps:
       # the SBOM describes the source the installer was built from
       - name: Checkout installer
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Fetch the assembled release
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
       - name: Fetch the signature
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signature
           path: dist
@@ -412,7 +412,7 @@ jobs:
           sbom-path: installer-${{ github.ref_name }}.spdx.json
 
       - name: Publish release assets
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.ref_name }}
           body_path: dist/release-notes.md

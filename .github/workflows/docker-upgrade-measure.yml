@@ -55,7 +55,7 @@ jobs:
       MODE: ${{ matrix.mode }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -87,7 +87,7 @@ jobs:
           test -s work/out/timeline.tsv || { echo "the run left no timeline: nothing to report" | tee -a "${GITHUB_STEP_SUMMARY}"; exit 1; }
           python3 scripts/docker-upgrade-report.py work/out "${ARCH}" "${MODE}" | tee -a "${GITHUB_STEP_SUMMARY}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: docker-upgrade-${{ matrix.runner }}-${{ matrix.mode }}
@@ -131,7 +131,7 @@ jobs:
       SUMS: ${{ matrix.sums }}
       ALGO: ${{ matrix.algo }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -217,7 +217,7 @@ jobs:
           test -s out/timeline.tsv || { echo "the run left no timeline: nothing to report" | tee -a "${GITHUB_STEP_SUMMARY}"; exit 1; }
           python3 scripts/docker-upgrade-report.py out amd64 "${MODE}" | tee -a "${GITHUB_STEP_SUMMARY}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: docker-upgrade-${{ matrix.name }}-${{ matrix.mode }}
