@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.275] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.286` (was `v0.4.285`). The others as in v0.5.274.
+
+Docs: none, the dashboard links to pages already on docs.recasaos.org.
+
+### Added
+
+- **The dashboard links to its documentation.** A "?" in the header of six windows opens the page of [docs.recasaos.org](https://docs.recasaos.org) that explains it, on a tab of its own: Backups, Storage Manager, App Store (on its first screen), Fleet (in the settings and as a page) and Alerts. The footer has a Documentation icon, first of its row, and the welcome screen a "New here? Read the first steps" link. The labels are in English and French; the other languages show the English ones. ([ReCasaOS/CasaOS-UI#324](https://github.com/ReCasaOS/CasaOS-UI/pull/324))
+
+### Changed
+
+- The dashboard's code is checked with ESLint 10 (was 8). The few rewrites it asked for were read one by one; no window looks or works differently. ([ReCasaOS/CasaOS-UI#323](https://github.com/ReCasaOS/CasaOS-UI/pull/323))
+
 ## [0.5.274] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.285` (was `v0.4.284`). The others as in v0.5.273.
