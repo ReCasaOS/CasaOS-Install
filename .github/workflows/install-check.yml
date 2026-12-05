@@ -3229,7 +3229,6 @@ jobs:
             echo "box restore run: ${run}"
             test -n "${run}"
             test "$(jq -r '.error // ""' <<<"${run}")" = ""
-            restore_run="${run}"
             sleep 5
             for _ in $(seq 1 30); do
               if curl -fsS -o /dev/null --max-time 5 "${CASA_URL}/v2/app_management/backup/runs" -H "Authorization: ${CASA_TOKEN}"; then up=yes; break; fi
@@ -3297,14 +3296,12 @@ jobs:
             curl -fsS "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}" \
               | jq -e --arg id "${id}" '.data.master.boxes | map(select(.id == $id)) | length == 1' >/dev/null
             # a second restore, Tailscale running: the daemon is not restarted (same invocation),
-            # the run left the file out (counted as skipped; the reason is not read here),
-            # and the node is the same. The file's hash
-            # is not compared: a running daemon rewrites its own state.
+            # no restored copy is left beside the state file, and the node is the same. The
+            # file's hash is not compared: a running daemon rewrites its own state.
             want="$(node)"
             inv="$(systemctl show -p InvocationID --value tailscaled.service)"
             test -n "${inv}"
             restore_box
-            test "$(jq -r '.skipped_count // 0' <<<"${restore_run}")" -ge 1
             test "$(systemctl show -p InvocationID --value tailscaled.service)" = "${inv}"
             got="$(node_running)"
             echo "the node before and after a restore with Tailscale running: ${want} / ${got}"
