@@ -855,6 +855,201 @@ jobs:
           api -X PUT "${base}/sync/tasks" -d '{"tasks":[]}' | jq -c .data
           sudo rm -rf /var/lib/casaos/conf/install-check-rebuild /DATA/Documents/rebuild-sync
 
+      # A clone of a box: the box and its app come back from backups as a rebuild does,
+      # except what makes the box this one. CI has one machine, so source and clone are
+      # the same box: after the backup it is made to differ from it (witness files in
+      # fleet and tls, a new session key, a telemetry id), and the clone must leave all
+      # of that as it is. Closing the report switches off every schedule and sync that came
+      # with the settings, and a schedule switched on toward the destination needs a yes.
+      # Skipped on a release whose AppManagement does not know the clone mode.
+      - name: A clone of a box, which keeps what is its own
+        if: ${{ !matrix.engine_only }}
+        run: |
+          set -euo pipefail
+          trap 'echo "the clone step stopped at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json'; }
+          base="${CASA_URL}/v2/app_management"
+          data=/var/lib/casaos
+          key="${data}/db/user-service.key"
+          tel="${data}/telemetry.json"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")"
+          if [ "${code}" = 400 ] || [ "${code}" = 404 ]; then echo "this release cannot rebuild a box"; exit 0; fi
+          test "${code}" = 204
+          sudo test -f "${key}"
+
+          # waits for a service of the box to answer
+          up() {
+            for _ in $(seq 1 60); do
+              if curl -fsS -o /dev/null --max-time 5 "${CASA_URL}/v1/users/status"; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          # a new session key signs every session out: sign in again, and keep the token for the
+          # steps after this one. AppManagement checks a token against a key it fetches every ten
+          # seconds, so the token counts once an API call with it is answered
+          signin() {
+            local t=""
+            for _ in $(seq 1 40); do
+              t="$(curl -sS --max-time 10 -X POST "${CASA_URL}/v1/users/login" -H 'content-type: application/json' \
+                -d '{"username":"smoke","password":"Smoke-test-1"}' | jq -r '.data.token.access_token // empty' 2>/dev/null || true)"
+              if [ -n "${t}" ] && curl -fsS -o /dev/null --max-time 5 "${base}/backup/runs" -H "Authorization: ${t}"; then
+                CASA_TOKEN="${t}"
+                echo "::add-mask::${t}"
+                echo "CASA_TOKEN=${t}" >> "$GITHUB_ENV"
+                return 0
+              fi
+              sleep 3
+            done
+            return 1
+          }
+          # waits for the run of $1 started after $2 to be over and without an error
+          finished() {
+            local run=""
+            for _ in $(seq 1 60); do
+              run="$(api "${base}/backup/runs" | jq -c --arg a "$1" --arg b "$2" '.data // [] | map(select(.app == $a and .restore != true and .started_at > $b)) | first // empty')"
+              [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+              sleep 3
+            done
+            echo "run: ${run}" >&2
+            test -n "${run}" || return 1
+            test "$(jq -r '.error // ""' <<<"${run}")" = "" || return 1
+            jq -r '.stamp' <<<"${run}"
+          }
+          # the files that tell the box from its backup, read with the services that own them stopped
+          hashes() {
+            sudo systemctl stop casaos-local-storage
+            sudo sha256sum "${key}" "${data}/db/local-storage.db"
+            sudo systemctl start casaos-local-storage
+          }
+          # the telemetry file is edited with the core stopped
+          set_tel() {
+            sudo systemctl stop casaos
+            if [ -n "$1" ]; then printf '%s\n' "$1" | sudo tee "${tel}" >/dev/null; else sudo rm -f "${tel}"; fi
+            sudo systemctl start casaos
+            up
+          }
+          # leave the box as the next steps expect it
+          settle() {
+            sudo rm -rf "${data}/fleet/install-check-clone" "${data}/tls/install-check-clone" "${data}/conf/install-check-clone" "${data}/clone.json" /DATA/Documents/clone-sync
+            if [ "${had_tel}" = yes ]; then set_tel "${tel_before}"; else set_tel ""; fi
+            signin
+            api -X PUT "${base}/backup/schedules?confirm_shared=true" -d "${schedules_before}" | jq -c .message
+            api -X PUT "${base}/sync/tasks" -d "{\"tasks\":${syncs_before}}" | jq -c .data
+            sudo mkdir -p /DATA/AppData/smoke/html /DATA/AppData/smoke/cache
+            echo "hello from ${CASAOS_RELEASE_TAG}" | sudo tee /DATA/AppData/smoke/html/index.html >/dev/null
+          }
+
+          # what is on before the step, put back at its end
+          schedules_before="$(api "${base}/backup/schedules" | jq -c '.data // []')"
+          syncs_before="$(api "${base}/sync/tasks" | jq -c '.data // []')"
+          at="$(date -d '+12 hours' +%H:%M)"
+          # the box's own schedule and an app's, and a sync, all to the destination in use
+          api -X PUT "${base}/backup/schedules" \
+            -d "$(jq -nc --arg at "${at}" '[("smoke", "casaos-system") | {app: ., destination: "smoke", every: "daily", at: $at, weekday: 0, keep: 0, hold_still: false, enabled: true}]')" | jq -c .message
+          sudo mkdir -p /DATA/Documents/clone-sync
+          echo "synced" | sudo tee /DATA/Documents/clone-sync/a.txt >/dev/null
+          api -X PUT "${base}/sync/tasks" -d '{"tasks":[{"name":"clone","destination":"smoke","remote_path":"clone-sync","local_path":"/DATA/Documents/clone-sync","direction":"upload","mirror":false,"archive":false,"archive_days":0,"every":"daily","at":"03:00","weekday":0,"enabled":true}]}' | jq -c .data
+
+          # the backups: a setting, and an id in the telemetry file, go out with the box
+          had_tel=no; tel_before=""
+          if sudo test -f "${tel}"; then had_tel=yes; tel_before="$(sudo cat "${tel}")"; fi
+          tel_base="${tel_before}"; [ -n "${tel_base}" ] || tel_base='{}'
+          tel_seed="$(jq -c '.id = "install-check-backup"' <<<"${tel_base}")"
+          enabled_backup="$(jq -r '.enabled // false' <<<"${tel_seed}")"
+          set_tel "${tel_seed}"
+          echo "clone marker ${CASAOS_RELEASE_TAG}" | sudo tee "${data}/conf/install-check-clone" >/dev/null
+          before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+          api -X POST "${base}/compose/smoke/backup" -d '{"destination":"smoke","hold_still":true}' | jq -c .
+          app_stamp="$(finished smoke "${before}")"
+          before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+          api -X POST "${base}/backup/system" -d '{"destination":"smoke","hold_still":true}' | jq -c .
+          box_stamp="$(finished casaos-system "${before}")"
+
+          # after them this box differs from its backup, without a key being damaged
+          sudo mkdir -p "${data}/fleet" "${data}/tls"
+          echo "witness" | sudo tee "${data}/fleet/install-check-clone" "${data}/tls/install-check-clone" >/dev/null
+          sudo systemctl stop casaos-user-service
+          sudo rm -f "${key}"
+          sudo systemctl start casaos-user-service
+          for _ in $(seq 1 30); do sudo test -f "${key}" && break; sleep 2; done
+          sudo test -f "${key}"
+          signin
+          set_tel "$(jq -c '.id = "install-check"' <<<"${tel_seed}")"
+          sudo rm -f "${data}/conf/install-check-clone"
+          up
+          hashes | tee hashes-before.txt
+
+          # the box loses its app and the app's data
+          api -X DELETE "${base}/compose/smoke?delete_config_folder=true" | jq -c .
+          for _ in $(seq 1 30); do
+            docker ps -a --format '{{.Names}}' | grep '^smoke$' >/dev/null || break
+            sleep 2
+          done
+          sudo rm -rf /DATA/AppData/smoke
+
+          code="$(curl -sS -o clone-start.json -w '%{http_code}' -X POST "${base}/backup/rebuild" \
+            -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' \
+            -d "{\"destination\":\"smoke\",\"box_stamp\":\"${box_stamp}\",\"mode\":\"clone\",\"apps\":[{\"name\":\"smoke\",\"stamp\":\"${app_stamp}\",\"data\":false}]}")"
+          cat clone-start.json; echo
+          if [ "${code}" = 400 ] && jq -r '.message // ""' clone-start.json | grep -qi mode; then
+            echo "this release does not know the clone mode"
+            # the app is put back the way the restore step does it, the rest by the exit path
+            before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+            api -X POST "${base}/backup/restore" -d "{\"destination\":\"smoke\",\"app\":\"smoke\",\"stamp\":\"${app_stamp}\"}" | jq -c .
+            for _ in $(seq 1 100); do
+              run="$(api "${base}/backup/runs" | jq -c --arg b "${before}" '.data // [] | map(select(.app == "smoke" and .restore == true and .started_at > $b)) | first // empty')"
+              [ -n "${run}" ] && break
+              sleep 3
+            done
+            test -n "${run}"
+            settle
+            exit 0
+          fi
+          test "${code}" -ge 200 && test "${code}" -lt 300
+
+          job=""
+          for _ in $(seq 1 200); do
+            # the box restore stops services and restarts the gateway: no answer is not a failure
+            job="$(curl -sS --max-time 10 "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}" | jq -c '.data // empty' 2>/dev/null || true)"
+            case "$(jq -r '.phase // ""' <<<"${job:-null}")" in report|failed|interrupted) break ;; esac
+            sleep 3
+          done
+          echo "clone: ${job}"
+          test "$(jq -r '.phase' <<<"${job}")" = report
+          test "$(jq -r '.mode' <<<"${job}")" = clone
+          test "$(jq -r '.apps[0].state' <<<"${job}")" = done
+          test "$(jq -r '.apps[0].data // false' <<<"${job}")" = false
+          # everything that came with the settings is held, the box's own schedule too
+          jq -e '.planned_pauses | (map(select(.kind == "backup" and .name == "casaos-system")) | length == 1) and (map(select(.kind == "backup" and .name == "smoke")) | length == 1) and (map(select(.kind == "sync" and .name == "clone")) | length == 1)' <<<"${job}" >/dev/null
+
+          # what is this box's own is where it was left. The run record names only what a restore
+          # could not put back, not what a clone leaves out: the witness files say it
+          sudo test -f "${data}/fleet/install-check-clone"
+          sudo test -f "${data}/tls/install-check-clone"
+          up
+          hashes > hashes-after.txt
+          diff hashes-before.txt hashes-after.txt
+          sudo cat "${tel}" | jq -e --arg e "${enabled_backup}" '.id == "" and ((.enabled // false) | tostring) == $e' >/dev/null
+          # and the rest came from the backup
+          test "$(sudo cat "${data}/conf/install-check-clone")" = "clone marker ${CASAOS_RELEASE_TAG}"
+          docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
+          test -z "$(sudo find /DATA/AppData/smoke -type f)"
+          # the accounts came back with the backup and the key stayed the new one
+          signin
+
+          api -X DELETE "${base}/backup/rebuild" | jq -c .data
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")" = 204
+          api "${base}/backup/schedules" | tee schedules-after.json | jq -c '.data | map({app, destination, enabled})'
+          jq -e '.data | length > 0 and all(.[]; .enabled == false)' schedules-after.json >/dev/null
+          api "${base}/sync/tasks" | jq -e '.data | map(select(.name == "clone")) | (length == 1) and all(.[]; .enabled == false)' >/dev/null
+          sudo cat "${data}/clone.json" | jq -e '.destinations | index("smoke") != null' >/dev/null
+          # switching one on toward that destination needs a yes
+          on="$(jq -c '.data | map(.enabled = true)' schedules-after.json)"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "${base}/backup/schedules" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' -d "${on}")" = 409
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "${base}/backup/schedules?confirm_shared=true" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' -d "${on}")" = 200
+          settle
+
       # A backup somebody asks for carries a retention since v0.4.84: once it has
       # landed, older backups of that app at that destination beyond `keep` are
       # deleted, by the arithmetic a schedule already used. Two backups with
