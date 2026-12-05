@@ -3191,6 +3191,125 @@ jobs:
           echo "a route outside the table, relayed: ${code}"
           test "${code}" = 403
 
+          # A restored box is the same node of the relay's private network: backed up with the
+          # master on the relay, made to look new (tailscaled off and disabled, its state file
+          # moved away), restored, it comes back with the same node id and address; restored
+          # again with Tailscale running, it leaves the state file and the node as they are.
+          # An AppManagement whose box manifest does not name the state file skips all of it.
+          ts_state=/var/lib/tailscale/tailscaled.state
+          ts_moved="${RUNNER_TEMP:-/tmp}/tailscaled.state.moved"
+          # "id address state" of this box on the relay's network
+          node() { sudo tailscale status --json | jq -r '[.Self.ID, .Self.TailscaleIPs[0], .BackendState] | join(" ")'; }
+          # the node, once it is Running (printed), up to 60 s
+          node_running() {
+            local n=""
+            for _ in $(seq 1 30); do
+              n="$(node 2>/dev/null || true)"
+              if [ "${n##* }" = Running ]; then echo "${n}"; return 0; fi
+              sleep 2
+            done
+            echo "the node is not Running after 60 s: ${n}" >&2
+            return 1
+          }
+          # the plain restore of "This box", waited for as in "The box itself, out and back"
+          restore_box() {
+            local before run up=""
+            before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            sleep 1
+            curl -fsS -X POST "${CASA_URL}/v2/app_management/backup/restore" \
+              -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' \
+              -d "{\"destination\":\"smoke\",\"app\":\"casaos-system\",\"stamp\":\"${ts_stamp}\"}" | jq -c .
+            for _ in $(seq 1 60); do
+              # the restore restarts the gateway: a refused connection is not a failure
+              run="$(curl -sS "${CASA_URL}/v2/app_management/backup/runs" -H "Authorization: ${CASA_TOKEN}" \
+                | jq -c --arg b "${before}" '.data // [] | map(select(.app == "casaos-system" and .restore == true and .started_at > $b)) | first // empty' || true)"
+              [ -n "${run}" ] && break
+              sleep 3
+            done
+            echo "box restore run: ${run}"
+            test -n "${run}"
+            test "$(jq -r '.error // ""' <<<"${run}")" = ""
+            sleep 5
+            for _ in $(seq 1 30); do
+              if curl -fsS -o /dev/null --max-time 5 "${CASA_URL}/v2/app_management/backup/runs" -H "Authorization: ${CASA_TOKEN}"; then up=yes; break; fi
+              sleep 2
+            done
+            test "${up}" = yes
+            for unit in casaos casaos-gateway casaos-user-service casaos-local-storage rclone; do test "$(systemctl is-active ${unit}.service)" = active; done
+            # the backup's copy of the state is fetched into a private .restored-* folder, gone on every path
+            test -z "$(sudo ls -A "$(dirname "${ts_state}")" | grep '^\.restored' || true)"
+            # the restore brings the accounts back as they were at the backup: the token still
+            # serves, or the box signs in again
+            if ! curl -fsS -o /dev/null --max-time 10 "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}"; then
+              CASA_TOKEN="$(curl -fsS -X POST "${CASA_URL}/v1/users/login" -H 'content-type: application/json' \
+                -d '{"username":"smoke","password":"Smoke-test-1"}' | jq -r '.data.token.access_token')"
+              test -n "${CASA_TOKEN}" && test "${CASA_TOKEN}" != null
+              echo "::add-mask::${CASA_TOKEN}"
+            fi
+          }
+          relay_identity_proof() {
+            local before run stamp want got
+            test "$(node | awk '{print $3}')" = Running
+            want="$(node)"
+            echo "the node before the backup: ${want}"
+            before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            sleep 1
+            curl -fsS -X POST "${CASA_URL}/v2/app_management/backup/system" \
+              -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' \
+              -d '{"destination":"smoke","hold_still":true}' | jq -c .
+            for _ in $(seq 1 60); do
+              run="$(curl -sS "${CASA_URL}/v2/app_management/backup/runs" -H "Authorization: ${CASA_TOKEN}" \
+                | jq -c --arg b "${before}" '.data // [] | map(select(.app == "casaos-system" and .restore != true and .started_at > $b)) | first // empty' || true)"
+              [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+              sleep 3
+            done
+            echo "box backup run: ${run}"
+            test -n "${run}"
+            test "$(jq -r '.error // ""' <<<"${run}")" = ""
+            stamp="$(jq -r '.stamp' <<<"${run}")"
+            sudo cat "/var/tmp/casaos-backup-smoke/casaos-system/${stamp}/manifest.json" > relay-box-manifest.json
+            if ! jq -e --arg p "${ts_state}" '.operations | map(select(.source == $p or .target == $p)) | length >= 1' relay-box-manifest.json >/dev/null; then
+              # named by the manifest as left out, with a relay on this box: a failure, not an older release
+              if jq -e --arg p "${ts_state}" '(.skipped // []) | map(select(.path == $p)) | length >= 1' relay-box-manifest.json >/dev/null; then
+                echo "the box manifest skips ${ts_state} while the master is on the relay"
+                return 1
+              fi
+              echo "::notice title=Fleet relay::node identity not checked: the box backup of this release does not carry ${ts_state}"
+              return 0
+            fi
+            ts_stamp="${stamp}"
+            # the master and the token came through the backup; now the machine looks new
+            sudo systemctl disable --now tailscaled.service
+            sudo mv "${ts_state}" "${ts_moved}"
+            echo "the state file moved to ${ts_moved}"
+            test "$(systemctl is-active tailscaled.service || true)" != active
+            test "$(systemctl is-enabled tailscaled.service || true)" != enabled
+            restore_box
+            test "$(systemctl is-enabled tailscaled.service)" = enabled
+            test "$(systemctl is-active tailscaled.service)" = active
+            got="$(node_running)"
+            echo "the node after the restore: ${got}"
+            test "${got}" = "${want}"
+            sudo test -s "${ts_state}"
+            test "$(sudo stat -c %a "${ts_state}")" = 600
+            # the master still answers, with this box in its table
+            curl -fsS "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}" \
+              | jq -e --arg id "${id}" '.data.master.boxes | map(select(.id == $id)) | length == 1' >/dev/null
+            # a second restore, Tailscale running: the daemon is not restarted (same invocation),
+            # no restored copy is left beside the state file, and the node is the same. The
+            # file's hash is not compared: a running daemon rewrites its own state.
+            want="$(node)"
+            inv="$(systemctl show -p InvocationID --value tailscaled.service)"
+            test -n "${inv}"
+            restore_box
+            test "$(systemctl show -p InvocationID --value tailscaled.service)" = "${inv}"
+            got="$(node_running)"
+            echo "the node before and after a restore with Tailscale running: ${want} / ${got}"
+            test "${got}" = "${want}"
+            sudo rm -f "${ts_moved}"
+          }
+          relay_identity_proof
+
           curl -fsS --max-time 150 -X PUT "${CASA_URL}/v1/fleet/master" -H "Authorization: ${CASA_TOKEN}" \
             -H 'content-type: application/json' -d '{"enabled":false}' | jq -e '.data.role == "none"' >/dev/null
           state="$(systemctl is-active tailscaled.service || true)"
