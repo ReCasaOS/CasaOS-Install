@@ -118,6 +118,36 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 | `NVIDIA — the container toolkit is missing.` | Press **Install** next to the line (step 2). |
 | `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Press **Install** next to the line. Or, by hand, follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
 
+## How busy the card is
+
+If the box has an NVIDIA or an AMD graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
+
+- how busy the card is, in %;
+- how much of the card's own memory is in use, out of its total;
+- the card's power draw in watts and its temperature, when the card reports them.
+
+A small curve shows the load over the last 15 minutes.
+
+Like the other cards, it can be moved or hidden from the home's layout window. Accounts that may see the box's load see it.
+
+Load, memory and temperature are kept for 7 days in the **Statistics** window: load and memory on one chart, temperature on another.
+
+With two graphics cards, the one dashboard card has one row per card, with the load and the memory of each. A third card is not followed.
+
+A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown.
+
+When a card has no figures, the card says why:
+
+| Line | Meaning |
+|---|---|
+| `Reserved for virtual machines` | The card is set aside for virtual machines. The box no longer sees it, so there is nothing to measure. |
+| `Asleep` | The system has put the card to sleep. ReCasaOS does not wake it just to measure it. |
+| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card has no driver, or an older one that does not report its load. |
+
+Intel graphics have no card yet: they do not report their load in a way ReCasaOS reads today.
+
+The card says how busy the graphics card is, not which app uses it.
+
 ## What the switch does not do
 
 - It does not set up the app itself. Hardware transcoding must still be turned on inside Jellyfin, Plex, Immich and the like.
