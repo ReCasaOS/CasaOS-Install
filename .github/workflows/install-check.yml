@@ -3237,6 +3237,8 @@ jobs:
             done
             test "${up}" = yes
             for unit in casaos casaos-gateway casaos-user-service casaos-local-storage rclone; do test "$(systemctl is-active ${unit}.service)" = active; done
+            # the backup's copy of the state is fetched into a private .restored-* folder, gone on every path
+            test -z "$(sudo ls -A "$(dirname "${ts_state}")" | grep '^\.restored' || true)"
             # the restore brings the accounts back as they were at the backup: the token still
             # serves, or the box signs in again
             if ! curl -fsS -o /dev/null --max-time 10 "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}"; then
@@ -3290,12 +3292,13 @@ jobs:
             echo "the node after the restore: ${got}"
             test "${got}" = "${want}"
             sudo test -s "${ts_state}"
+            test "$(sudo stat -c %a "${ts_state}")" = 600
             # the master still answers, with this box in its table
             curl -fsS "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}" \
               | jq -e --arg id "${id}" '.data.master.boxes | map(select(.id == $id)) | length == 1' >/dev/null
             # a second restore, Tailscale running: the daemon is not restarted (same invocation),
-            # the run left the file out (counted as skipped; the reason is not read here), no
-            # restored copy sits beside the state file, and the node is the same. The file's hash
+            # the run left the file out (counted as skipped; the reason is not read here),
+            # and the node is the same. The file's hash
             # is not compared: a running daemon rewrites its own state.
             want="$(node)"
             inv="$(systemctl show -p InvocationID --value tailscaled.service)"
@@ -3303,7 +3306,6 @@ jobs:
             restore_box
             test "$(jq -r '.skipped_count // 0' <<<"${restore_run}")" -ge 1
             test "$(systemctl show -p InvocationID --value tailscaled.service)" = "${inv}"
-            sudo test ! -e "${ts_state}.restored"
             got="$(node_running)"
             echo "the node before and after a restore with Tailscale running: ${want} / ${got}"
             test "${got}" = "${want}"
