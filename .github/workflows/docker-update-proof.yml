@@ -176,7 +176,7 @@ jobs:
       KILL_INSTALL: ${{ matrix.kill_install }}
       HOLD_DOCKER: ${{ matrix.hold_docker }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -288,7 +288,7 @@ jobs:
           ssh -F ssh_config vm 'systemctl --failed --no-pager; sudo journalctl -u casaos.service -u docker.service -u containerd.service -u casaos-docker-update.service --no-pager -o short-iso | tail -150' || true
           tail -30 serial.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: docker-update-proof-${{ matrix.leg }}-${{ matrix.id }}-${{ matrix.version }}

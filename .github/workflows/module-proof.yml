@@ -85,7 +85,7 @@ jobs:
     env:
       LEGS: ${{ inputs.legs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -128,7 +128,7 @@ jobs:
       SSH_CONFIG: ssh_config
       GW_PORT: "8080"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -145,14 +145,14 @@ jobs:
           bash -n scripts/module-proof.sh
           bash -n scripts/os-readiness-proof.sh
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ReCasaOS/CasaOS-VirtManagement
           ref: ${{ inputs.module_ref }}
           path: module
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: module/go.mod
           cache: false
@@ -270,7 +270,7 @@ jobs:
           ssh -F ssh_config vm 'sudo sh /usr/local/lib/mp/guest.sh diag' || true
           tail -30 serial.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: module-proof-${{ matrix.leg }}
