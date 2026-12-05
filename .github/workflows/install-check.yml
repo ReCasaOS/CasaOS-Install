@@ -3229,6 +3229,7 @@ jobs:
             echo "box restore run: ${run}"
             test -n "${run}"
             test "$(jq -r '.error // ""' <<<"${run}")" = ""
+            restore_run="${run}"
             sleep 5
             for _ in $(seq 1 30); do
               if curl -fsS -o /dev/null --max-time 5 "${CASA_URL}/v2/app_management/backup/runs" -H "Authorization: ${CASA_TOKEN}"; then up=yes; break; fi
@@ -3242,6 +3243,7 @@ jobs:
               CASA_TOKEN="$(curl -fsS -X POST "${CASA_URL}/v1/users/login" -H 'content-type: application/json' \
                 -d '{"username":"smoke","password":"Smoke-test-1"}' | jq -r '.data.token.access_token')"
               test -n "${CASA_TOKEN}" && test "${CASA_TOKEN}" != null
+              echo "::add-mask::${CASA_TOKEN}"
             fi
           }
           relay_identity_proof() {
@@ -3278,6 +3280,7 @@ jobs:
             # the master and the token came through the backup; now the machine looks new
             sudo systemctl disable --now tailscaled.service
             sudo mv "${ts_state}" "${ts_moved}"
+            echo "the state file moved to ${ts_moved}"
             test "$(systemctl is-active tailscaled.service || true)" != active
             test "$(systemctl is-enabled tailscaled.service || true)" != enabled
             restore_box
@@ -3290,15 +3293,19 @@ jobs:
             # the master still answers, with this box in its table
             curl -fsS "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}" \
               | jq -e --arg id "${id}" '.data.master.boxes | map(select(.id == $id)) | length == 1' >/dev/null
-            # a second restore, Tailscale running: the file and the node stay as they are
-            # (the run record only counts what was skipped: the reason is not read here)
-            want="$(sudo sha256sum "${ts_state}" | cut -d' ' -f1) $(node)"
+            # a second restore, Tailscale running: the daemon is not restarted (same invocation),
+            # the run left the file out (counted as skipped; the reason is not read here), no
+            # restored copy sits beside the state file, and the node is the same. The file's hash
+            # is not compared: a running daemon rewrites its own state.
+            want="$(node)"
+            inv="$(systemctl show -p InvocationID --value tailscaled.service)"
+            test -n "${inv}"
             restore_box
+            test "$(jq -r '.skipped_count // 0' <<<"${restore_run}")" -ge 1
+            test "$(systemctl show -p InvocationID --value tailscaled.service)" = "${inv}"
+            sudo test ! -e "${ts_state}.restored"
             got="$(node_running)"
-            got="$(sudo sha256sum "${ts_state}" | cut -d' ' -f1) ${got}"
-            echo "the state file and the node, before and after a restore with Tailscale running:"
-            echo "${want}"
-            echo "${got}"
+            echo "the node before and after a restore with Tailscale running: ${want} / ${got}"
             test "${got}" = "${want}"
             sudo rm -f "${ts_moved}"
           }
