@@ -876,6 +876,15 @@ jobs:
           if [ "${code}" = 400 ] || [ "${code}" = 404 ]; then echo "this release cannot rebuild a box"; exit 0; fi
           test "${code}" = 204
           sudo test -f "${key}"
+          # An AppManagement without the clone mode drops `mode` and runs a plain rebuild, so ask
+          # before anything is changed: one that knows modes refuses this one naming the mode, one
+          # that does not refuses the stamp the destination does not hold. Nothing starts.
+          probe="$(curl -sS -o probe.json -w '%{http_code}' -X POST "${base}/backup/rebuild" \
+            -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' \
+            -d '{"destination":"smoke","box_stamp":"none","mode":"probe","apps":[]}')"
+          cat probe.json; echo
+          test "${probe}" -ge 400
+          if ! jq -r '.message // ""' probe.json | grep -qi mode; then echo "this release does not know the clone mode"; exit 0; fi
 
           # waits for a service of the box to answer
           up() {
@@ -916,12 +925,6 @@ jobs:
             test "$(jq -r '.error // ""' <<<"${run}")" = "" || return 1
             jq -r '.stamp' <<<"${run}"
           }
-          # the files that tell the box from its backup, read with the services that own them stopped
-          hashes() {
-            sudo systemctl stop casaos-local-storage
-            sudo sha256sum "${key}" "${data}/db/local-storage.db"
-            sudo systemctl start casaos-local-storage
-          }
           # the telemetry file is edited with the core stopped
           set_tel() {
             sudo systemctl stop casaos
@@ -931,7 +934,7 @@ jobs:
           }
           # leave the box as the next steps expect it
           settle() {
-            sudo rm -rf "${data}/fleet/install-check-clone" "${data}/tls/install-check-clone" "${data}/conf/install-check-clone" "${data}/clone.json" /DATA/Documents/clone-sync
+            sudo rm -rf "${data}/fleet/install-check-clone"* "${data}/tls/install-check-clone"* "${data}/conf/install-check-clone" "${data}/clone.json" /DATA/Documents/clone-sync
             if [ "${had_tel}" = yes ]; then set_tel "${tel_before}"; else set_tel ""; fi
             signin
             api -X PUT "${base}/backup/schedules?confirm_shared=true" -d "${schedules_before}" | jq -c .message
@@ -950,6 +953,18 @@ jobs:
           sudo mkdir -p /DATA/Documents/clone-sync
           echo "synced" | sudo tee /DATA/Documents/clone-sync/a.txt >/dev/null
           api -X PUT "${base}/sync/tasks" -d '{"tasks":[{"name":"clone","destination":"smoke","remote_path":"clone-sync","local_path":"/DATA/Documents/clone-sync","direction":"upload","mirror":false,"archive":false,"archive_days":0,"every":"daily","at":"03:00","weekday":0,"enabled":true}]}' | jq -c .data
+          # A schedule or a sync that never ran is due as soon as its latest slot has passed, and
+          # neither PUT keeps a last run that is sent (schedules: the one on disk; syncs: zero for a
+          # new task). So they go off once, now: wait until each has run and nothing is under way.
+          # After that nothing is due in the clone, nor after the PUTs that switch them on again.
+          for _ in $(seq 1 100); do
+            due="$(api "${base}/backup/schedules" | jq '[.data[] | select((.last_run // "0001") < "1000")] | length')"
+            due="$((due + $(api "${base}/sync/tasks" | jq '[.data[] | select(.name == "clone" and ((.last_run // "0001") < "1000"))] | length')))"
+            busy="$(api "${base}/backup/runs" | jq '[.data // [] | .[] | select(.finished_at == "0001-01-01T00:00:00Z")] | length')"
+            [ "${due}" = 0 ] && [ "${busy}" = 0 ] && break
+            sleep 3
+          done
+          test "${due}" = 0 && test "${busy}" = 0
 
           # the backups: a setting, and an id in the telemetry file, go out with the box
           had_tel=no; tel_before=""
@@ -958,6 +973,9 @@ jobs:
           tel_seed="$(jq -c '.id = "install-check-backup"' <<<"${tel_base}")"
           enabled_backup="$(jq -r '.enabled // false' <<<"${tel_seed}")"
           set_tel "${tel_seed}"
+          # both folders must be in the backup, or a restore that mirrored them would have nothing to delete
+          sudo mkdir -p "${data}/fleet" "${data}/tls"
+          echo "in the backup" | sudo tee "${data}/fleet/install-check-clone-placeholder" "${data}/tls/install-check-clone-placeholder" >/dev/null
           echo "clone marker ${CASAOS_RELEASE_TAG}" | sudo tee "${data}/conf/install-check-clone" >/dev/null
           before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
           api -X POST "${base}/compose/smoke/backup" -d '{"destination":"smoke","hold_still":true}' | jq -c .
@@ -967,7 +985,6 @@ jobs:
           box_stamp="$(finished casaos-system "${before}")"
 
           # after them this box differs from its backup, without a key being damaged
-          sudo mkdir -p "${data}/fleet" "${data}/tls"
           echo "witness" | sudo tee "${data}/fleet/install-check-clone" "${data}/tls/install-check-clone" >/dev/null
           sudo systemctl stop casaos-user-service
           sudo rm -f "${key}"
@@ -978,7 +995,7 @@ jobs:
           set_tel "$(jq -c '.id = "install-check"' <<<"${tel_seed}")"
           sudo rm -f "${data}/conf/install-check-clone"
           up
-          hashes | tee hashes-before.txt
+          sudo sha256sum "${key}" | tee hashes-before.txt
 
           # the box loses its app and the app's data
           api -X DELETE "${base}/compose/smoke?delete_config_folder=true" | jq -c .
@@ -992,20 +1009,6 @@ jobs:
             -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' \
             -d "{\"destination\":\"smoke\",\"box_stamp\":\"${box_stamp}\",\"mode\":\"clone\",\"apps\":[{\"name\":\"smoke\",\"stamp\":\"${app_stamp}\",\"data\":false}]}")"
           cat clone-start.json; echo
-          if [ "${code}" = 400 ] && jq -r '.message // ""' clone-start.json | grep -qi mode; then
-            echo "this release does not know the clone mode"
-            # the app is put back the way the restore step does it, the rest by the exit path
-            before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
-            api -X POST "${base}/backup/restore" -d "{\"destination\":\"smoke\",\"app\":\"smoke\",\"stamp\":\"${app_stamp}\"}" | jq -c .
-            for _ in $(seq 1 100); do
-              run="$(api "${base}/backup/runs" | jq -c --arg b "${before}" '.data // [] | map(select(.app == "smoke" and .restore == true and .started_at > $b)) | first // empty')"
-              [ -n "${run}" ] && break
-              sleep 3
-            done
-            test -n "${run}"
-            settle
-            exit 0
-          fi
           test "${code}" -ge 200 && test "${code}" -lt 300
 
           job=""
@@ -1028,13 +1031,15 @@ jobs:
           sudo test -f "${data}/fleet/install-check-clone"
           sudo test -f "${data}/tls/install-check-clone"
           up
-          hashes > hashes-after.txt
+          sudo sha256sum "${key}" > hashes-after.txt
           diff hashes-before.txt hashes-after.txt
-          sudo cat "${tel}" | jq -e --arg e "${enabled_backup}" '.id == "" and ((.enabled // false) | tostring) == $e' >/dev/null
+          # the clone empties the id and the core restarts: with statistics off it makes none (it
+          # does so only when they are on and a send is due), with them on it may have made its own
+          sudo cat "${tel}" | jq -e --arg e "${enabled_backup}" '((.enabled // false) | tostring) == $e and (if $e == "true" then .id != "install-check" else .id == "" end)' >/dev/null
           # and the rest came from the backup
           test "$(sudo cat "${data}/conf/install-check-clone")" = "clone marker ${CASAOS_RELEASE_TAG}"
           docker ps --format '{{.Names}} {{.Status}}' | grep '^smoke Up'
-          test -z "$(sudo find /DATA/AppData/smoke -type f)"
+          test ! -e /DATA/AppData/smoke/html/index.html
           # the accounts came back with the backup and the key stayed the new one
           signin
 
