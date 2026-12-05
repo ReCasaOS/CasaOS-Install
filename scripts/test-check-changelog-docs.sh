@@ -39,4 +39,24 @@ if bash "${check}" "${work}/older.md" >/dev/null 2>&1; then fail "a Docs line of
 printf 'Docs:\n' | sed 's/^/## [0.5.301] - 2026-12-11\n\n/' >"${work}/empty.md"
 if bash "${check}" "${work}/empty.md" >/dev/null 2>&1; then fail "an empty Docs line passes"; fi
 
-echo "PASS: the newest release of the changelog has to say what it did to the docs"
+# the notes a box shows in its update window (version.json, the body of the GitHub
+# release) leave the Docs line out: it is for whoever makes the release
+mkdir "${work}/root"
+cp "${work}/with.md" "${work}/root/CHANGELOG.md"
+notes="$(
+    INSTALLER_ROOT="${work}/root" RELEASE_TAG=v0.5.300
+    eval "$(tr -d '\r' <"${here}/build-release-bundle.sh" | sed -n '/^release_notes() {$/,/^}$/p')"
+    declare -F release_notes >/dev/null || { echo "build-release-bundle.sh defines no release_notes()" >&2; exit 97; }
+    release_notes
+)" || fail "release_notes() failed"
+expected='## [0.5.300] - 2026-12-10
+
+Components: CasaOS-UI `v0.4.300` (was `v0.4.299`).
+
+### Fixed
+
+- Something.'
+[ "${notes}" = "${expected}" ] || fail "the release notes are not the section without its Docs line:
+${notes}"
+
+echo "PASS: the newest release of the changelog has to say what it did to the docs, and its notes leave that line out"
