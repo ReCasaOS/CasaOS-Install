@@ -120,7 +120,7 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 
 ## How busy the card is
 
-If the box has an NVIDIA or an AMD graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. It shows:
+If the box has an NVIDIA or an AMD graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
 
 - how busy the card is, in %;
 - how much of the card's own memory is in use, out of its total;
@@ -130,9 +130,9 @@ A small curve shows the load over the last 15 minutes.
 
 Like the other cards, it can be moved or hidden from the home's layout window. Accounts that may see the box's load see it.
 
-The same figures are kept for 7 days in the **Statistics** window: load and memory on one chart, temperature on another.
+Load, memory and temperature are kept for 7 days in the **Statistics** window: load and memory on one chart, temperature on another.
 
-With two graphics cards, the one dashboard card has one row per card. A third card is not followed.
+With two graphics cards, the one dashboard card has one row per card, with the load and the memory of each. A third card is not followed.
 
 A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown.
 
@@ -142,7 +142,7 @@ When a card has no figures, the card says why:
 |---|---|
 | `Reserved for virtual machines` | The card is set aside for virtual machines. The box no longer sees it, so there is nothing to measure. |
 | `Asleep` | The system has put the card to sleep. ReCasaOS does not wake it just to measure it. |
-| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card uses an older driver that does not report its load. |
+| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card has no driver, or an older one that does not report its load. |
 
 Intel graphics have no card yet: they do not report their load in a way ReCasaOS reads today.
 
