@@ -16,6 +16,10 @@ Docs: none, the dashboard links to pages already on docs.recasaos.org.
 
 - The dashboard's code is checked with ESLint 10 (was 8). The few rewrites it asked for were read one by one; no window looks or works differently. ([ReCasaOS/CasaOS-UI#323](https://github.com/ReCasaOS/CasaOS-UI/pull/323))
 
+### Proof
+
+The release run 47502534071 signed and published the installer on 2026-12-05, and the promote job made it the latest release at 09:10Z. 18 of the 19 install-check legs were green at the first try; the optional Armbian x86 leg failed at the download of its cloud image, before any install, as for v0.5.273. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.286` (`1ce10be4`). No leg opens a window of the dashboard: the links are proven by the dashboard's tests (each of the six windows, the footer and the welcome screen) and were looked at in its mock (the footer and the Backups window), not on a box.
+
 ## [0.5.274] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.285` (was `v0.4.284`). The others as in v0.5.273.
