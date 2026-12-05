@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.276] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.288` (was `v0.4.286`; `v0.4.287`, tagged on the way, is not pinned). The others as in v0.5.275.
+
+Docs: none, the Files page does not describe the columns of its list, nor the Fleet its per-box results.
+
+### Added
+
+- **A folder's size in Files, on demand.** In the list view, the Size column of a folder reads *Calculate*: a click measures the folder and everything in it and shows the result, a click on the size measures again. Nothing is measured until asked, since going through a large folder can take minutes and wakes sleeping disks. A size stays shown when the folder is listed again, until the page is reloaded; a folder that cannot be measured reads *Failed*. ([ReCasaOS/CasaOS-UI#330](https://github.com/ReCasaOS/CasaOS-UI/pull/330), asked in [ReCasaOS/CasaOS#252](https://github.com/ReCasaOS/CasaOS/issues/252))
+
+### Changed
+
+- **A box or a system that cannot do something says so, not that it failed.** In the Fleet, a box that cannot run a grouped action (*Update packages* on Rocky Linux or AlmaLinux, for one) now reads *Not supported: its reason* in a quiet tone on its row, where it read *Failed* in red. In the Modules window, a reason this machine cannot have a module is its sentence alone, without the code that followed it. ([ReCasaOS/CasaOS-UI#329](https://github.com/ReCasaOS/CasaOS-UI/pull/329))
+
+### Fixed
+
+- **The state under a short app name is no longer cut.** On the new dashboard, an app with a short name (Gitea, Plex, Sonarr) showed *Runn…*, *Stop…* or *Unheal…* under it; the whole word now shows. ([ReCasaOS/CasaOS-UI#328](https://github.com/ReCasaOS/CasaOS-UI/pull/328))
+
 ## [0.5.275] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.286` (was `v0.4.285`). The others as in v0.5.274.
