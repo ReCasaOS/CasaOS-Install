@@ -500,11 +500,18 @@ fill_installer() {
 # release_notes
 # Prints the CHANGELOG.md section of this release: its "## [x.y.z]" heading
 # up to the next release heading. The updater dialog renders it as Markdown.
+# Its "Docs:" line (and the blank line after it) is left out: it tells whoever
+# makes the release what the docs got, not the owner of a box.
 release_notes() {
     local heading="## [${RELEASE_TAG#v}]"
     local notes
 
-    notes="$(awk -v h="${heading}" '/^## /{p=(substr($0,1,length(h))==h)} p' "${INSTALLER_ROOT}/CHANGELOG.md")"
+    notes="$(awk -v h="${heading}" '
+        /^## / { p = (substr($0, 1, length(h)) == h) }
+        p && /^Docs: / { skip = 1; next }
+        skip && /^\r?$/ { skip = 0; next }
+        { skip = 0 }
+        p' "${INSTALLER_ROOT}/CHANGELOG.md")"
     [[ -n "${notes}" ]] || fail "CHANGELOG.md has no section for ${RELEASE_TAG}."
 
     echo "${notes}"
