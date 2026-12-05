@@ -20,6 +20,10 @@ Docs: none, the Files page does not describe the columns of its list, nor the Fl
 
 - **The state under a short app name is no longer cut.** On the new dashboard, an app with a short name (Gitea, Plex, Sonarr) showed *Runn…*, *Stop…* or *Unheal…* under it; the whole word now shows. ([ReCasaOS/CasaOS-UI#328](https://github.com/ReCasaOS/CasaOS-UI/pull/328))
 
+### Proof
+
+The release run 47506480814 signed and published the installer on 2026-12-05, and the promote job made it the latest release at 10:26Z. 18 of the 19 install-check legs were green; the optional Armbian x86 leg failed at the download of its cloud image, before any install, as for v0.5.275. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.288` (`e12c3e19`). No leg opens Files, the Fleet or the new dashboard: the folder size is proven by the dashboard's tests and a look in a browser against the development stub (a measured folder, a refused one), the two other changes by the dashboard's tests. Not seen on a real box yet.
+
 ## [0.5.275] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.286` (was `v0.4.285`). The others as in v0.5.274.
