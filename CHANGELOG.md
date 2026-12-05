@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.277] - 2026-12-05
+
+Components: CasaOS `v0.4.153` (was `v0.4.152`), CasaOS-UserService `v0.4.44` (was `v0.4.43`), CasaOS-Gateway `v0.4.45` (was `v0.4.44`), CasaOS-UI `v0.4.290` (was `v0.4.288`; `v0.4.289`, tagged on the way, is not pinned). The others as in v0.5.276.
+
+Docs: ReCasaOS/docs#12 for passkeys; the graphics card usage is described in docs/gpu.md of this repository ([#544](https://github.com/ReCasaOS/CasaOS-Install/pull/544)).
+
+### Added
+
+- **Sign in with a passkey.** The Account menu has a new **Passkeys** row. *Add a passkey* asks for your password, then your device creates the passkey (fingerprint, face, PIN or a security key) and you give it a name. On the sign-in page, *Sign in with a passkey* signs you in with no password and no two-factor code; the password keeps working beside it. Passkeys work only when the box is opened at an `https://` address with a domain name (behind a reverse proxy or a tunnel) or at `localhost`, never at an IP address: there the sign-in page shows no passkey button and the Passkeys screen says why. A passkey signs in only through the address it was made at. Renaming needs no password; deleting asks for it and signs out your other sessions. The shell reset `casaos-user-service -ru` now also removes the account's passkeys. ([ReCasaOS/CasaOS-UserService#25](https://github.com/ReCasaOS/CasaOS-UserService/pull/25), [ReCasaOS/CasaOS-Gateway#27](https://github.com/ReCasaOS/CasaOS-Gateway/pull/27), [ReCasaOS/CasaOS-UI#333](https://github.com/ReCasaOS/CasaOS-UI/pull/333), asked in [ReCasaOS/CasaOS#254](https://github.com/ReCasaOS/CasaOS/issues/254))
+- **How busy the graphics card is.** On the new dashboard, a box with an NVIDIA or AMD graphics card shows a *Graphics card* card: its load, its own memory in use, its power draw and temperature when the card reports them, and a curve of the last 15 minutes; with two cards, one row each. *Statistics* keeps the load, the memory and the temperature for 7 days. A card set aside for virtual machines, asleep or unreadable says so instead of showing figures. Intel graphics are not followed yet. ([ReCasaOS/CasaOS#253](https://github.com/ReCasaOS/CasaOS/pull/253), [ReCasaOS/CasaOS-UI#331](https://github.com/ReCasaOS/CasaOS-UI/pull/331), [ReCasaOS/CasaOS-Common#19](https://github.com/ReCasaOS/CasaOS-Common/pull/19))
+
 ## [0.5.276] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.288` (was `v0.4.286`; `v0.4.287`, tagged on the way, is not pinned). The others as in v0.5.275.
