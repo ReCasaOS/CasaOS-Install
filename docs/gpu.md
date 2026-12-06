@@ -112,11 +112,41 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 |---|---|
 | `<card> — in use` | The container has the GPU. |
 | `<card> — restart the app to use it` | The GPU is there, but the container was created before. Restart the app from its menu. It also applies when the container has an Intel or AMD GPU and a restart would add the NVIDIA card. |
-| `No GPU on this box` | The box sees no card. The app runs without it. |
+| `No GPU on this box` | The box sees no Intel, AMD or NVIDIA card. The app runs without it. The small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) does not count: it cannot do an app's work. |
 | `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
 | `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
 | `NVIDIA — the container toolkit is missing.` | Press **Install** next to the line (step 2). |
 | `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Press **Install** next to the line. Or, by hand, follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
+
+## How busy the card is
+
+If the box has an NVIDIA, AMD or Intel graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
+
+- how busy the card is, in %: the busiest of its 3D and video parts, so a video transcode shows. When the box has one card, NVIDIA and Intel cards also show both figures, Video and 3D;
+- how much of the card's own memory is in use, out of its total;
+- the card's power draw in watts and its temperature, when the card reports them.
+
+A small curve shows the load over the last 15 minutes.
+
+Like the other cards, it can be moved or hidden from the home's layout window. Accounts that may see the box's load see it.
+
+Load, memory and temperature are kept for 7 days in the **Statistics** window: load and memory on one chart, temperature on another.
+
+With two graphics cards, the one dashboard card has one row per card, with the load and the memory of each. A third card is not followed.
+
+A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown and video work is not counted in the load. Intel cards show no memory and no power draw; only Arc cards show a temperature, on recent kernels.
+
+When a card has no figures, the card says why:
+
+| Line | Meaning |
+|---|---|
+| `Reserved for virtual machines` | The card is set aside for virtual machines. The box no longer sees it, so there is nothing to measure. |
+| `Asleep` | The system has put the card to sleep. ReCasaOS does not wake it just to measure it. |
+| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card has no driver, or an older one that does not report its load. For Intel, the card uses the newer `xe` driver (Lunar Lake, Arc B-series), which is not measured yet, or the box refused to open its counters. |
+
+For the owner of the box, the last line of the card names the apps that have the graphics card: `Given to: Jellyfin, Immich`. With more than two apps, it shows two names and a count, and the full list when you point at the line. `No app has it` means no running app was given the card through its **Use the GPU** switch.
+
+An app is listed when one of its running containers was given the card, that is, when **Use the GPU** is on and the app was started or restarted since. It says who has the card, not who is working on it right now: an idle app that has the card is listed too. An app whose own compose file asks for the card, with the switch off, is not listed, and neither is a program started outside ReCasaOS. The line follows the apps within two minutes.
 
 ## What the switch does not do
 

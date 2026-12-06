@@ -2,6 +2,144 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.283] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.156` (was `v0.4.155`). The others as in v0.5.282.
+
+Docs: ReCasaOS/docs#17 (what *No GPU on this box* covers); docs/gpu.md of this repository says the same.
+
+### Fixed
+
+- **A server board's BMC chip is not a graphics card.** The *Use the GPU* switch of an app's settings counted every display device of the box as a graphics card, the small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) too. That chip cannot do an app's work, so a box with only that chip said *its driver is not loaded*; it now says *No GPU on this box*. Beside an NVIDIA card that the box could not give to apps yet, the chip could also make the switch look usable. Only Intel, AMD and NVIDIA cards count now. ([ReCasaOS/CasaOS-AppManagement#128](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/128))
+- **The list of the apps that have the graphics card** could be read by one request while another one rewrote it. It is now copied first. ([ReCasaOS/CasaOS-AppManagement#127](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/127))
+
+## [0.5.282] - 2026-12-06
+
+Components: CasaOS `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.295` (was `v0.4.294`). The others as in v0.5.281.
+
+Docs: ReCasaOS/docs#15 (the Graphics card card on Intel graphics); docs/gpu.md of this repository describes it too ([#559](https://github.com/ReCasaOS/CasaOS-Install/pull/559)).
+
+### Added
+
+- **The Graphics card card follows Intel graphics.** On the new dashboard, a box with Intel graphics run by the `i915` driver now has the *Graphics card* card: its load is the busiest of the 3D and video parts, shown as *Video · 3D*. Intel graphics show no memory and no power draw; only Arc cards show a temperature, on recent kernels. Intel graphics run by the newer `xe` driver (Lunar Lake, Arc B-series) are not measured yet: the card says *No measure available*. On a box with an NVIDIA card and an active Intel integrated graphics, the card now shows two rows, one per card, without the NVIDIA memory and W · °C line. ([ReCasaOS/CasaOS#260](https://github.com/ReCasaOS/CasaOS/pull/260), [ReCasaOS/CasaOS-UI#341](https://github.com/ReCasaOS/CasaOS-UI/pull/341))
+
+### Changed
+
+- **The NVIDIA load counts the video encoder and decoder.** For NVIDIA cards, the load is now the busiest of the 3D part and the video encoder and decoder: a transcode shows. Load history from before this release counted 3D only. ([ReCasaOS/CasaOS#260](https://github.com/ReCasaOS/CasaOS/pull/260))
+
+## [0.5.281] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.155` (was `v0.4.154`), CasaOS-UI `v0.4.294` (was `v0.4.293`). The others as in v0.5.280.
+
+Docs: ReCasaOS/docs#16 (Finish the backup, and a red day on the Backups card).
+
+### Added
+
+- **Finish the backup.** When the last run of a scheduled backup failed or was stopped, the top of the *Backups* window says so and offers **Finish the backup**: those backups run again now, each with its schedule's settings. Nothing is offered while a backup runs, an app backed up to two destinations is done again one destination per click, and a backup that is only late is left to the scheduler, which catches it up by itself. Backups started by hand, by this button or through the API, now copy one after the other instead of side by side: several uploads at once to the same cloud drive is how its rate limit failed backups on a real box. ([ReCasaOS/CasaOS-AppManagement#125](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/125), [ReCasaOS/CasaOS-UI#339](https://github.com/ReCasaOS/CasaOS-UI/pull/339))
+
+### Fixed
+
+- **The Backups card said *Succeeded* beside a red day.** When one app failed in the night's backups among good ones, the card read only the app backed up last, which had worked, while the row of days read every app. Both now read the last run of each app and destination of the day: the card names the app that failed and why, and the *Backups* panel says how many failed. ([ReCasaOS/CasaOS-UI#339](https://github.com/ReCasaOS/CasaOS-UI/pull/339))
+- **A failed update puts the uninstaller back too.** After an update that failed late, the release that was installed was put back, but `/usr/bin/casaos-uninstall` stayed the new release's one. ([#556](https://github.com/ReCasaOS/CasaOS-Install/pull/556))
+
+## [0.5.280] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.293` (was `v0.4.292`). The others as in v0.5.279.
+
+Docs: none, the docs site has no page on the Graphics card card yet; the line is described in docs/gpu.md of this repository ([#554](https://github.com/ReCasaOS/CasaOS-Install/pull/554)).
+
+### Added
+
+- **Which apps have the graphics card.** On the new dashboard, the *Graphics card* card tells the owner of the box which apps were given the card: *Given to: Jellyfin, Immich*, with two names then a count, and every name when pointing at the line; *No app has it* when none. An app is listed when one of its running containers was given the card through its **Use the GPU** switch. It says who has the card, not who is working on it right now: an idle app that has the card is listed too. An app whose own compose file asks for the card with the switch off is not listed, nor is a program started outside ReCasaOS. The line follows the apps within two minutes. ([ReCasaOS/CasaOS-AppManagement#124](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/124), [ReCasaOS/CasaOS-UI#338](https://github.com/ReCasaOS/CasaOS-UI/pull/338))
+
+### Proof
+
+The release run 47658089292 signed and published the installer on 2026-12-06 at 14:01Z, and the promote job made it the latest release at 14:29Z. Of the 19 install-check legs, 18 were green. The optional Armbian (x86, Trixie) leg failed before the installer did anything: the installer's own check refused the machine for less than 1 GB of free disk space, on an image whose partition had not been grown to the disk (the kernel log of the leg says the GPT does not end at the end of the disk). The leg was green in v0.5.279 with the same installer script; the Armbian arm64 and Raspberry Pi OS legs were green. The lock file of the release (`components.lock`) names CasaOS-AppManagement `v0.4.154` (`6b2e4a74`) and CasaOS-UI `v0.4.293` (`fc0fb716`); the other components are those of v0.5.279. Every leg installs the new dashboard and signs in, but no leg has a graphics card: the line is proven by the tests of both components and on a development stack with an NVIDIA RTX 3080 through Docker Desktop, in a Chromium browser (*Given to: GPU Demo*, then *No app has it* after the app was stopped; an account that is not the owner sees the card without the line). On that stack the app asked for the card in its own compose file as well as through the switch, since Docker Desktop does not let AppManagement add the card by itself. Not seen: the switch alone on a Linux box with an NVIDIA card, an AMD card, the *+N* form in a browser, and nothing on a real box yet.
+
+## [0.5.279] - 2026-12-06
+
+Components: CasaOS-UI `v0.4.292` (was `v0.4.291`). The others as in v0.5.278.
+
+Docs: none, no page describes the Change wallpaper window.
+
+### Added
+
+- **A plain colour instead of a wallpaper.** The Change wallpaper window offered the two built-in pictures and an upload only. A fourth tile, *Plain colour*, opens the browser's colour picker: the preview shows the colour at once, and Apply saves it, for the dashboard or for the login screen. Reopened, the window shows the tile selected with the saved colour. ([ReCasaOS/CasaOS-UI#336](https://github.com/ReCasaOS/CasaOS-UI/pull/336), asked in [ReCasaOS/CasaOS#258](https://github.com/ReCasaOS/CasaOS/issues/258))
+
+### Proof
+
+The release run 47637490453 signed and published the installer on 2026-12-06 at 10:19Z, and the promote job made it the latest release at 10:48Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.292` (`87e52afe`); the other components are those of v0.5.278. Every leg installs the new dashboard and signs in, but no leg opens the Change wallpaper window: the plain colour is proven by the dashboard tests and, for the dashboard, on the development stack in a Chromium browser. The login screen in a plain colour is proven by the tests only, and neither has been seen on a real box yet.
+
+## [0.5.278] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.291` (was `v0.4.290`). The others as in v0.5.277.
+
+Docs: none, the Files page names the Code editor without describing how it scrolls, and no page says how the first language is picked.
+
+### Fixed
+
+- **A long file scrolls in the Code editor again.** In Files, a file longer than the window could not be scrolled, with the mouse wheel or the arrow keys: the editor grew as tall as the file inside a box that hides what overflows. The editor now fills its box and scrolls inside it, and its Consolas font is back. The compose, `.env` and Git app editors, which overflowed their box the same way, now scroll inside it too. ([ReCasaOS/CasaOS-UI#334](https://github.com/ReCasaOS/CasaOS-UI/pull/334), reported in [ReCasaOS/CasaOS#256](https://github.com/ReCasaOS/CasaOS/issues/256))
+- **A browser set to a bare language gets the dashboard in that language.** A browser whose language is only `fr`, `de` or `nb`, or a listed language in an unlisted region (`fr-CA`, `en-GB`, `zh-HK`), got the dashboard in English and a blank Language field. The closest listed language is now chosen at the first sign-in: `fr-CA` gives French, `pt` European Portuguese, `zh-HK` traditional Chinese. A dashboard that already saved such a value stays in English, and its Language field now reads *English*. ([ReCasaOS/CasaOS-UI#335](https://github.com/ReCasaOS/CasaOS-UI/pull/335))
+
+### Proof
+
+The release run 47547995502 signed and published the installer on 2026-12-05 at 17:32Z, and the promote job made it the latest release at 17:59Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.291` (`8c84f7e3`); the other components are those of v0.5.277. Every leg installs the new dashboard and signs in, but no leg opens the Code editor or sets a browser language: the scrolling is proven by the dashboard tests (the editor fills its box) and on the development stack in a Chromium browser (a long file scrolled with the wheel and the arrow keys in Files, and an editor of fixed height kept its text inside its box); the language choice by the dashboard tests. Neither has been seen in Firefox or on a real box yet.
+
+## [0.5.277] - 2026-12-05
+
+Components: CasaOS `v0.4.153` (was `v0.4.152`), CasaOS-UserService `v0.4.44` (was `v0.4.43`), CasaOS-Gateway `v0.4.45` (was `v0.4.44`), CasaOS-UI `v0.4.290` (was `v0.4.288`; `v0.4.289`, tagged on the way, is not pinned). The others as in v0.5.276.
+
+Docs: ReCasaOS/docs#12 for passkeys; the graphics card usage is described in docs/gpu.md of this repository ([#544](https://github.com/ReCasaOS/CasaOS-Install/pull/544)).
+
+### Added
+
+- **Sign in with a passkey.** The Account menu has a new **Passkeys** row. *Add a passkey* asks for your password, then your device creates the passkey (fingerprint, face, PIN or a security key) and you give it a name. On the sign-in page, *Sign in with a passkey* signs you in with no password and no two-factor code; the password keeps working beside it. Passkeys work only when the box is opened at an `https://` address with a domain name (behind a reverse proxy or a tunnel) or at `localhost`, never at an IP address: there the sign-in page shows no passkey button and the Passkeys screen says why. A passkey signs in only through the address it was made at. Renaming needs no password; deleting asks for it and signs out your other sessions. The shell reset `casaos-user-service -ru` now also removes the account's passkeys. ([ReCasaOS/CasaOS-UserService#25](https://github.com/ReCasaOS/CasaOS-UserService/pull/25), [ReCasaOS/CasaOS-Gateway#27](https://github.com/ReCasaOS/CasaOS-Gateway/pull/27), [ReCasaOS/CasaOS-UI#333](https://github.com/ReCasaOS/CasaOS-UI/pull/333), asked in [ReCasaOS/CasaOS#254](https://github.com/ReCasaOS/CasaOS/issues/254))
+- **How busy the graphics card is.** On the new dashboard, a box with an NVIDIA or AMD graphics card shows a *Graphics card* card: its load, its own memory in use, its power draw and temperature when the card reports them, and a curve of the last 15 minutes; with two cards, one row each. *Statistics* keeps the load, the memory and the temperature for 7 days. A card set aside for virtual machines, asleep or unreadable says so instead of showing figures. Intel graphics are not followed yet. ([ReCasaOS/CasaOS#253](https://github.com/ReCasaOS/CasaOS/pull/253), [ReCasaOS/CasaOS-UI#331](https://github.com/ReCasaOS/CasaOS-UI/pull/331), [ReCasaOS/CasaOS-Common#19](https://github.com/ReCasaOS/CasaOS-Common/pull/19))
+
+### Proof
+
+The release run 47533577740 signed and published the installer on 2026-12-05, and the promote job made it the latest release at 15:32Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS `v0.4.153` (`3d3001d7`), CasaOS-UserService `v0.4.44` (`b8fac022`), CasaOS-Gateway `v0.4.45` (`b2009249`) and CasaOS-UI `v0.4.290` (`e5810d77`). Every leg creates an account and signs in with its password through the new CasaOS-UserService, which adds its passkey table as it starts. No leg uses a passkey or a graphics card: passkeys are proven by the UserService tests with a simulated authenticator and by the real stack in Docker, driven in Edge with its virtual authenticator (add, sign out, sign in with two-factor on, rename, delete, an IP address refused); the graphics card by the core and dashboard tests and by a real stack with an RTX 3080 through Docker Desktop. After the release, the author of #254 reported passkeys working on a desktop and on an iPhone 17 ([comment](https://github.com/ReCasaOS/CasaOS/issues/254#issuecomment-7440621179)); the graphics card has not been seen on a real box yet.
+
+## [0.5.276] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.288` (was `v0.4.286`; `v0.4.287`, tagged on the way, is not pinned). The others as in v0.5.275.
+
+Docs: none, the Files page does not describe the columns of its list, nor the Fleet its per-box results.
+
+### Added
+
+- **A folder's size in Files, on demand.** In the list view, the Size column of a folder reads *Calculate*: a click measures the folder and everything in it and shows the result, a click on the size measures again. Nothing is measured until asked, since going through a large folder can take minutes and wakes sleeping disks. A size stays shown when the folder is listed again, until the page is reloaded; a folder that cannot be measured reads *Failed*. ([ReCasaOS/CasaOS-UI#330](https://github.com/ReCasaOS/CasaOS-UI/pull/330), asked in [ReCasaOS/CasaOS#252](https://github.com/ReCasaOS/CasaOS/issues/252))
+
+### Changed
+
+- **A box or a system that cannot do something says so, not that it failed.** In the Fleet, a box that cannot run a grouped action (*Update packages* on Rocky Linux or AlmaLinux, for one) now reads *Not supported: its reason* in a quiet tone on its row, where it read *Failed* in red. In the Modules window, a reason this machine cannot have a module is its sentence alone, without the code that followed it. ([ReCasaOS/CasaOS-UI#329](https://github.com/ReCasaOS/CasaOS-UI/pull/329))
+
+### Fixed
+
+- **The state under a short app name is no longer cut.** On the new dashboard, an app with a short name (Gitea, Plex, Sonarr) showed *Runn…*, *Stop…* or *Unheal…* under it; the whole word now shows. ([ReCasaOS/CasaOS-UI#328](https://github.com/ReCasaOS/CasaOS-UI/pull/328))
+
+### Proof
+
+The release run 47506480814 signed and published the installer on 2026-12-05, and the promote job made it the latest release at 10:26Z. 18 of the 19 install-check legs were green; the optional Armbian x86 leg failed at the download of its cloud image, before any install, as for v0.5.275. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.288` (`e12c3e19`). No leg opens Files, the Fleet or the new dashboard: the folder size is proven by the dashboard's tests and a look in a browser against the development stub (a measured folder, a refused one), the two other changes by the dashboard's tests. Not seen on a real box yet.
+
+## [0.5.275] - 2026-12-05
+
+Components: CasaOS-UI `v0.4.286` (was `v0.4.285`). The others as in v0.5.274.
+
+Docs: none, the dashboard links to pages already on docs.recasaos.org.
+
+### Added
+
+- **The dashboard links to its documentation.** A "?" in the header of six windows opens the page of [docs.recasaos.org](https://docs.recasaos.org) that explains it, on a tab of its own: Backups, Storage Manager, App Store (on its first screen), Fleet (in the settings and as a page) and Alerts. The footer has a Documentation icon, first of its row, and the welcome screen a "New here? Read the first steps" link. The labels are in English and French; the other languages show the English ones. ([ReCasaOS/CasaOS-UI#324](https://github.com/ReCasaOS/CasaOS-UI/pull/324))
+
+### Changed
+
+- The dashboard's code is checked with ESLint 10 (was 8). The few rewrites it asked for were read one by one; no window looks or works differently. ([ReCasaOS/CasaOS-UI#323](https://github.com/ReCasaOS/CasaOS-UI/pull/323))
+
+### Proof
+
+The release run 47502534071 signed and published the installer on 2026-12-05, and the promote job made it the latest release at 09:10Z. 18 of the 19 install-check legs were green at the first try; the optional Armbian x86 leg failed at the download of its cloud image, before any install, as for v0.5.273. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.286` (`1ce10be4`). No leg opens a window of the dashboard: the links are proven by the dashboard's tests (each of the six windows, the footer and the welcome screen) and were looked at in its mock (the footer and the Backups window), not on a box.
+
 ## [0.5.274] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.285` (was `v0.4.284`). The others as in v0.5.273.
@@ -28,6 +166,10 @@ A pre-release, like v0.5.271: it is held with the work for Rocky Linux and AlmaL
 
 - **Sharing a folder an app owns no longer takes it from the app.** A protected share gave its folder to the share account, so an app that owns its folder and takes it back when it starts (the `consume` folder of Paperless-ngx) locked the share out, and removing the share gave the folder to root. A folder that belongs to somebody other than root and the share accounts now keeps its owner where its filesystem supports access lists (ACLs): the share account is let in by an entry on the folder and on what is made in it, and what the share drops there belongs to the folder's owner, so the app can read and delete it. Removing the share takes the entries off. Where the entry would do nothing (FAT, exFAT, NTFS, a pool of disks merged in `/DATA`), and for a folder of root's, the folder goes to the share account as before. A share made before this keeps working as it was: share it again to have its folder keep its owner. ([ReCasaOS/CasaOS#251](https://github.com/ReCasaOS/CasaOS/pull/251), asked in [ReCasaOS/CasaOS#248](https://github.com/ReCasaOS/CasaOS/issues/248))
 - The installer brings `setfacl` (package `acl`) for it, when the system can install it: a box that cannot goes on, its shares hand their folder over as before. ([#523](https://github.com/ReCasaOS/CasaOS-Install/pull/523))
+
+### Proof
+
+The release run 47444609127 signed and published the installer as a pre-release on 2026-12-04 at 23:14Z, held with the work for Rocky Linux and AlmaLinux (`release/PRERELEASE`), so the promote job did not run. 14 of the 15 install-check legs were green; the optional Armbian x86 leg failed at the download of its cloud image, as for v0.5.267 (dl.armbian.com sent 305 of its 932 MB in the ten minutes the step allows), before any install. The lock file of the release (`components.lock`) names CasaOS `v0.4.152`. No leg shares a folder: the access lists are proven by the core's tests on a real filesystem as root (in CI too), and their effect through Samba by a try with Samba 4.22 in Docker, where an app's user read and deleted what the share dropped. Not seen on a real box yet.
 
 ## [0.5.271] - 2026-12-04
 

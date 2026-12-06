@@ -3522,14 +3522,45 @@ jobs:
           go -C tools/installer-sign build -o "${RUNNER_TEMP}/installer-sign" .
           "${RUNNER_TEMP}/installer-sign" verify --pub release/installer-signing.pub published/install.sh
 
+      # Armbian's link answers with a mirror of its choosing, and the one the runners get has sent the x86 image too
+      # slowly for the bound below (305 MB of 932 in ten minutes: v0.5.267, v0.5.273). vm-image-cache.yml keeps the
+      # newest image of each Armbian link in the cache, from main, where a release's run can read it. These two steps
+      # ask the link which file is the newest and take it from the cache when it is there; the next step checks its
+      # sum like a download's, and downloads it when it is not there.
+      - name: Which image the link gives
+        id: image
+        if: matrix.variant == 'armbian'
+        run: |
+          set -euo pipefail
+          url="$(curl -fsSIL --max-time 60 -o /dev/null -w '%{url_effective}' "${URL}")"
+          echo "${url}"
+          echo "url=${url}" >>"${GITHUB_OUTPUT}"
+          echo "file=${url##*/}" >>"${GITHUB_OUTPUT}"
+
+      - name: The image kept in the cache
+        if: matrix.variant == 'armbian'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: disk.img
+          key: vm-image-${{ steps.image.outputs.file }}
+
       - name: The distribution's cloud image
         # twenty seconds on a good day; curl gives up first, this is for whatever it does not bound
         timeout-minutes: 12
+        env:
+          RESOLVED: ${{ steps.image.outputs.url }}
         run: |
           set -euo pipefail
           if [ -n "${URL}" ]; then
             # Check the file the link redirected to, not whatever it points at a moment later
-            IMAGE_URL="$(curl -fsSL --max-time 600 -o disk.img -w '%{url_effective}' "${URL}")"
+            IMAGE_URL="${RESOLVED}"
+            if [ -z "${IMAGE_URL}" ]; then
+              IMAGE_URL="$(curl -fsSL --max-time 600 -o disk.img -w '%{url_effective}' "${URL}")"
+            elif [ -s disk.img ]; then
+              echo "taken from the cache"
+            else
+              curl -fsSL --max-time 600 -o disk.img "${IMAGE_URL}"
+            fi
             IMAGE="${IMAGE_URL##*/}"
             # Armbian puts the sum in <file>.sha, Raspberry Pi in <file>.sha256
             SUMS_URL="${IMAGE_URL}${SUMS:-.sha}"
@@ -3757,6 +3788,36 @@ jobs:
             echo "::warning::The guest's clock was ${off}s off after two minutes: set from the runner's"
             ssh -F ssh_config vm "sudo date -u -s @$(date +%s)"
           fi
+
+      # Armbian grows its root to the whole disk at its first boot, and the legs count on it: the disk is made 30 GB
+      # above. Its uefi-x86 image 26.11.5 (2026-12-06) did not: its service says "resize deferred until the first
+      # login", and no SSH login of the leg sets it off, so the root stayed at 1.2 GB and the installer refused the
+      # machine for less than 1 GB free before it did anything (v0.5.280, v0.5.281), where 26.11.3 had grown it.
+      # Say what Armbian's resize did, then grow the root here when it did not, as the Raspberry Pi OS leg does: this
+      # leg proves the installer on Armbian, not Armbian's first boot.
+      - name: The root fills the disk
+        if: matrix.variant == 'armbian'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          ssh -F ssh_config vm 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS /dev/vda; systemctl list-units --all --no-pager "armbian-resize*"; sudo journalctl -b --no-pager -u "armbian-resize*" | tail -20' || true
+          # sfdisk, from util-linux, rather than growpart, which the image may not carry: it also moves the backup
+          # copy of the partition table to the end of the grown disk, and partx tells the kernel the new size
+          ssh -F ssh_config vm 'sudo bash -euo pipefail -s' <<'EOF'
+          avail="$(df --output=avail -BM / | tail -1 | tr -dc 0-9)"
+          if [ "${avail}" -ge 4096 ]; then
+            echo "Armbian grew the root itself: ${avail} MB free"
+            exit 0
+          fi
+          echo "::warning::Armbian left its root with ${avail} MB free: grown here"
+          root="$(findmnt -no SOURCE /)"
+          disk="/dev/$(lsblk -no PKNAME "${root}")"
+          part="$(cat "/sys/class/block/${root##*/}/partition")"
+          echo ', +' | sfdisk --no-reread -N "${part}" "${disk}"
+          partx -u -n "${part}" "${disk}"
+          resize2fs "${root}"
+          df -h /
+          EOF
 
       # DietPi finishes setting itself up after it boots: it updates itself, swaps
       # Dropbear for OpenSSH, which drops the connection, may reboot for a new

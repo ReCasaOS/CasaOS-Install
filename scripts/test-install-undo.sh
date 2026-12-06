@@ -46,6 +46,7 @@ new_box() { # <dir>
         "${box}/sysroot/usr/bin" "${box}/sysroot/etc/casaos" "${box}/sysroot/var/lib/casaos"
     echo "old core" >"${box}/root/usr/bin/casaos"
     echo "old gateway" >"${box}/root/usr/bin/casaos-gateway"
+    echo "old uninstaller" >"${box}/root/usr/bin/casaos-uninstall"
     echo "port=80" >"${box}/root/etc/casaos/gateway.ini"
     echo "old sample" >"${box}/root/etc/casaos/gateway.ini.sample"
     echo "old users" >"${box}/root/var/lib/casaos/db/user.db"
@@ -111,6 +112,8 @@ echo "left by the new service" >"$1/root/var/lib/casaos/db/user.db-wal"
 echo "migrated core db" >"$1/root/var/lib/casaos/casaOS.db"
 echo "left by the new core" >"$1/root/var/lib/casaos/casaOS.db-wal"
 echo "the files of v0.5.2" >"$1/root/var/lib/casaos/manifest"
+# downloaded beside the release, not part of its sysroot
+echo "new uninstaller" >"$1/root/usr/bin/casaos-uninstall"
 EOF
 }
 
@@ -146,6 +149,7 @@ fi
 
 is "${BOX}/root/usr/bin/casaos" "old core" "after a failed update"
 is "${BOX}/root/usr/bin/casaos-gateway" "old gateway" "after a failed update"
+is "${BOX}/root/usr/bin/casaos-uninstall" "old uninstaller" "after a failed update"
 is "${BOX}/root/etc/casaos/gateway.ini" "port=80" "after a failed update"
 is "${BOX}/root/etc/casaos/gateway.ini.sample" "old sample" "after a failed update"
 is "${BOX}/root/var/lib/casaos/db/user.db" "old users" "after a failed update"
