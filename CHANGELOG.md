@@ -13,6 +13,10 @@ Docs: none, the documentation says nothing about how the order of the apps is sa
 - **The dashboard no longer saves the order of the apps every 10 seconds.** An uninstalled app keeps its place in the saved order, so it comes back there if it is installed again. The home took that place for a change: while the dashboard was open, each reading of the apps saved the same order again, and the box rewrote the file each time. ([ReCasaOS/CasaOS-UI#343](https://github.com/ReCasaOS/CasaOS-UI/pull/343))
 - **Slovak is named *Slovenčina* in the language list.** It read *Angličtina*, Slovak for "English". ([ReCasaOS/CasaOS-UI#343](https://github.com/ReCasaOS/CasaOS-UI/pull/343))
 
+### Proof
+
+The release run 47698916387 signed and published the installer on 2026-12-06 at 20:43Z, and the promote job made it the latest release at 21:12Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.296` (`401cab78`); the other components are those of v0.5.283. Every leg installs the new dashboard and signs in, but no leg leaves the dashboard open long enough to watch the order of the apps, nor reads the language list: the order is proven by the dashboard tests (a saved order that keeps an uninstalled app is not saved again at each read) and on the dashboard's development server with its mock back end, where the dashboard of main posted the same order at each read and this one only read it. Neither has been seen on a real box yet.
+
 ## [0.5.283] - 2026-12-06
 
 Components: CasaOS-AppManagement `v0.4.156` (was `v0.4.155`). The others as in v0.5.282.
