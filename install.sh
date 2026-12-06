@@ -316,9 +316,10 @@ Write_Undo_Copy() {
                 while IFS= read -r -d '' file; do
                     [[ ! -e "${root}${file}" && ! -L "${root}${file}" ]] || printf '%s\0' "${file}"
                 done || exit 1
-            # the uninstaller's list of this release's files, and the databases beside the folders
+            # the uninstaller's list of this release's files, the databases beside the folders,
+            # and the uninstaller: downloaded beside the release, it is in no sysroot
             cd "${root}" || exit 1
-            for file in var/lib/casaos/manifest var/lib/casaos/*.db*; do
+            for file in var/lib/casaos/manifest var/lib/casaos/*.db* usr/bin/casaos-uninstall; do
                 [[ ! -f "${file}" ]] || printf '%s\0' "${file}"
             done
         } | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null
