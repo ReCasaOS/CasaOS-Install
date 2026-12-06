@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.282] - 2026-12-06
+
+Components: CasaOS `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.295` (was `v0.4.294`). The others as in v0.5.281.
+
+Docs: ReCasaOS/docs#15 (the Graphics card card on Intel graphics); docs/gpu.md of this repository describes it too ([#559](https://github.com/ReCasaOS/CasaOS-Install/pull/559)).
+
+### Added
+
+- **The Graphics card card follows Intel graphics.** On the new dashboard, a box with Intel graphics run by the `i915` driver now has the *Graphics card* card: its load is the busiest of the 3D and video parts, shown as *Video · 3D*. Intel graphics show no memory and no power draw; only Arc cards show a temperature, on recent kernels. Intel graphics run by the newer `xe` driver (Lunar Lake, Arc B-series) are not measured yet: the card says *No measure available*. On a box with an NVIDIA card and an active Intel integrated graphics, the card now shows two rows, one per card, without the NVIDIA memory and W · °C line. ([ReCasaOS/CasaOS#260](https://github.com/ReCasaOS/CasaOS/pull/260), [ReCasaOS/CasaOS-UI#341](https://github.com/ReCasaOS/CasaOS-UI/pull/341))
+
+### Changed
+
+- **The NVIDIA load counts the video encoder and decoder.** For NVIDIA cards, the load is now the busiest of the 3D part and the video encoder and decoder: a transcode shows. Load history from before this release counted 3D only. ([ReCasaOS/CasaOS#260](https://github.com/ReCasaOS/CasaOS/pull/260))
+
 ## [0.5.281] - 2026-12-06
 
 Components: CasaOS-AppManagement `v0.4.155` (was `v0.4.154`), CasaOS-UI `v0.4.294` (was `v0.4.293`). The others as in v0.5.280.
