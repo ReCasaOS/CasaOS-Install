@@ -120,9 +120,9 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 
 ## How busy the card is
 
-If the box has an NVIDIA or an AMD graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
+If the box has an NVIDIA, AMD or Intel graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
 
-- how busy the card is, in %;
+- how busy the card is, in %: the busiest of its 3D and video parts, so a video transcode shows. When the box has one card, NVIDIA and Intel cards also show both figures, Video and 3D;
 - how much of the card's own memory is in use, out of its total;
 - the card's power draw in watts and its temperature, when the card reports them.
 
@@ -134,7 +134,7 @@ Load, memory and temperature are kept for 7 days in the **Statistics** window: l
 
 With two graphics cards, the one dashboard card has one row per card, with the load and the memory of each. A third card is not followed.
 
-A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown.
+A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown and video work is not counted in the load. Intel cards show no memory and no power draw; only Arc cards show a temperature, on recent kernels.
 
 When a card has no figures, the card says why:
 
@@ -142,9 +142,7 @@ When a card has no figures, the card says why:
 |---|---|
 | `Reserved for virtual machines` | The card is set aside for virtual machines. The box no longer sees it, so there is nothing to measure. |
 | `Asleep` | The system has put the card to sleep. ReCasaOS does not wake it just to measure it. |
-| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card has no driver, or an older one that does not report its load. |
-
-Intel graphics have no card yet: they do not report their load in a way ReCasaOS reads today.
+| `No measure available` | The card is there, but it could not be read. For NVIDIA, the driver (the one that provides `nvidia-smi`) is missing or does not answer. For AMD, the card has no driver, or an older one that does not report its load. For Intel, the card uses the newer `xe` driver (Lunar Lake, Arc B-series), which is not measured yet, or the box refused to open its counters. |
 
 For the owner of the box, the last line of the card names the apps that have the graphics card: `Given to: Jellyfin, Immich`. With more than two apps, it shows two names and a count, and the full list when you point at the line. `No app has it` means no running app was given the card through its **Use the GPU** switch.
 
