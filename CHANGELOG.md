@@ -6,6 +6,8 @@ All notable changes to the CasaOS fork installer are documented here.
 
 Components: CasaOS-UI `v0.4.296` (was `v0.4.295`). The others as in v0.5.283.
 
+Docs: none, the documentation says nothing about how the order of the apps is saved or how a language is named in the list.
+
 ### Fixed
 
 - **The dashboard no longer saves the order of the apps every 10 seconds.** An uninstalled app keeps its place in the saved order, so it comes back there if it is installed again. The home took that place for a change: while the dashboard was open, each reading of the apps saved the same order again, and the box rewrote the file each time. ([ReCasaOS/CasaOS-UI#343](https://github.com/ReCasaOS/CasaOS-UI/pull/343))
