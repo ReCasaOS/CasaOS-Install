@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.283] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.156` (was `v0.4.155`). The others as in v0.5.282.
+
+Docs: ReCasaOS/docs#17 (what *No GPU on this box* covers); docs/gpu.md of this repository says the same.
+
+### Fixed
+
+- **A server board's BMC chip is not a graphics card.** The *Use the GPU* switch of an app's settings counted every display device of the box as a graphics card, the small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) too. That chip cannot do an app's work, so a box with only that chip said *its driver is not loaded*; it now says *No GPU on this box*. Beside an NVIDIA card that the box could not give to apps yet, the chip could also make the switch look usable. Only Intel, AMD and NVIDIA cards count now. ([ReCasaOS/CasaOS-AppManagement#128](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/128))
+- **The list of the apps that have the graphics card** could be read by one request while another one rewrote it. It is now copied first. ([ReCasaOS/CasaOS-AppManagement#127](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/127))
+
 ## [0.5.282] - 2026-12-06
 
 Components: CasaOS `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.295` (was `v0.4.294`). The others as in v0.5.281.

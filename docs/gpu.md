@@ -112,7 +112,7 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 |---|---|
 | `<card> — in use` | The container has the GPU. |
 | `<card> — restart the app to use it` | The GPU is there, but the container was created before. Restart the app from its menu. It also applies when the container has an Intel or AMD GPU and a restart would add the NVIDIA card. |
-| `No GPU on this box` | The box sees no card. The app runs without it. |
+| `No GPU on this box` | The box sees no Intel, AMD or NVIDIA card. The app runs without it. The small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) does not count: it cannot do an app's work. |
 | `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
 | `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
 | `NVIDIA — the container toolkit is missing.` | Press **Install** next to the line (step 2). |
