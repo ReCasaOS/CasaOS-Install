@@ -146,7 +146,9 @@ When a card has no figures, the card says why:
 
 Intel graphics have no card yet: they do not report their load in a way ReCasaOS reads today.
 
-The card says how busy the graphics card is, not which app uses it.
+For the owner of the box, the last line of the card names the apps that have the graphics card: `Given to: Jellyfin, Immich`. With more than two apps, it shows two names and a count, and the full list when you point at the line. `No app has it` means no running app was given the card.
+
+An app is listed when one of its running containers was given the card, that is, when **Use the GPU** is on and the app was started or restarted since. It says who has the card, not who is working on it right now: an idle app that has the card is listed too. A program started outside ReCasaOS is not listed. The line follows the apps within a minute.
 
 ## What the switch does not do
 
