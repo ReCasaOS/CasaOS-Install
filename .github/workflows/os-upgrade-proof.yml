@@ -85,7 +85,7 @@ jobs:
       LEGS: ${{ inputs.legs }}
       HOP: ${{ inputs.hop }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -132,7 +132,7 @@ jobs:
       GW_PORT: "8080"
       MON_SOCK: mon.sock
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -268,7 +268,7 @@ jobs:
           ssh -F ssh_config vm 'sudo sh /usr/local/lib/oup/guest.sh diag' || true
           tail -30 serial.log || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: os-upgrade-proof-${{ matrix.hop }}-${{ matrix.leg }}
