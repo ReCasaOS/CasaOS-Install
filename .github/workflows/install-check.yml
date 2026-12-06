@@ -3789,6 +3789,36 @@ jobs:
             ssh -F ssh_config vm "sudo date -u -s @$(date +%s)"
           fi
 
+      # Armbian grows its root to the whole disk at its first boot, and the legs count on it: the disk is made 30 GB
+      # above. Its uefi-x86 image 26.11.5 (2026-12-06) did not: its service says "resize deferred until the first
+      # login", and no SSH login of the leg sets it off, so the root stayed at 1.2 GB and the installer refused the
+      # machine for less than 1 GB free before it did anything (v0.5.280, v0.5.281), where 26.11.3 had grown it.
+      # Say what Armbian's resize did, then grow the root here when it did not, as the Raspberry Pi OS leg does: this
+      # leg proves the installer on Armbian, not Armbian's first boot.
+      - name: The root fills the disk
+        if: matrix.variant == 'armbian'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          ssh -F ssh_config vm 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS /dev/vda; systemctl list-units --all --no-pager "armbian-resize*"; sudo journalctl -b --no-pager -u "armbian-resize*" | tail -20' || true
+          # sfdisk, from util-linux, rather than growpart, which the image may not carry: it also moves the backup
+          # copy of the partition table to the end of the grown disk, and partx tells the kernel the new size
+          ssh -F ssh_config vm 'sudo bash -euo pipefail -s' <<'EOF'
+          avail="$(df --output=avail -BM / | tail -1 | tr -dc 0-9)"
+          if [ "${avail}" -ge 4096 ]; then
+            echo "Armbian grew the root itself: ${avail} MB free"
+            exit 0
+          fi
+          echo "::warning::Armbian left its root with ${avail} MB free: grown here"
+          root="$(findmnt -no SOURCE /)"
+          disk="/dev/$(lsblk -no PKNAME "${root}")"
+          part="$(cat "/sys/class/block/${root##*/}/partition")"
+          echo ', +' | sfdisk --no-reread -N "${part}" "${disk}"
+          partx -u -n "${part}" "${disk}"
+          resize2fs "${root}"
+          df -h /
+          EOF
+
       # DietPi finishes setting itself up after it boots: it updates itself, swaps
       # Dropbear for OpenSSH, which drops the connection, may reboot for a new
       # kernel, and writes 2 to its install stage when it is done. The installer
