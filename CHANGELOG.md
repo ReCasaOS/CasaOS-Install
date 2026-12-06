@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.285] - 2026-12-06
+
+Components: CasaOS-Gateway `v0.4.46` (was `v0.4.45`), module `mcp` `v0.6.0` (was `v0.5.0`). The others as in v0.5.284.
+
+Docs: ReCasaOS/docs#18
+
+### Added
+
+- **A dashboard can show the box's state.** With a *Read only* token from the AI access card, a dashboard reads `/v2/mcp/summary`: one JSON document with the version and whether an update exists, the uptime and the load, the processor, the memory, the network rate, the graphics cards, the volumes and the disks with their SMART state. The Gateway lets the route through without a session, and the module checks the token as it does for an assistant. A box that has the module takes this version when it updates to this release, and a new install takes it too. ([ReCasaOS/ReCasaOS-MCP#25](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/25), [ReCasaOS/CasaOS-Gateway#29](https://github.com/ReCasaOS/CasaOS-Gateway/pull/29))
+
 ## [0.5.284] - 2026-12-06
 
 Components: CasaOS-UI `v0.4.296` (was `v0.4.295`). The others as in v0.5.283.
