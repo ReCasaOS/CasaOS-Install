@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.281] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.155` (was `v0.4.154`), CasaOS-UI `v0.4.294` (was `v0.4.293`). The others as in v0.5.280.
+
+Docs: ReCasaOS/docs#16 (Finish the backup, and a red day on the Backups card).
+
+### Added
+
+- **Finish the backup.** When the last run of a scheduled backup failed or was stopped, the top of the *Backups* window says so and offers **Finish the backup**: those backups run again now, each with its schedule's settings. Nothing is offered while a backup runs, an app backed up to two destinations is done again one destination per click, and a backup that is only late is left to the scheduler, which catches it up by itself. Backups started by hand, by this button or through the API, now copy one after the other instead of side by side: several uploads at once to the same cloud drive is how its rate limit failed backups on a real box. ([ReCasaOS/CasaOS-AppManagement#125](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/125), [ReCasaOS/CasaOS-UI#339](https://github.com/ReCasaOS/CasaOS-UI/pull/339))
+
+### Fixed
+
+- **The Backups card said *Succeeded* beside a red day.** When one app failed in the night's backups among good ones, the card read only the app backed up last, which had worked, while the row of days read every app. Both now read the last run of each app and destination of the day: the card names the app that failed and why, and the *Backups* panel says how many failed. ([ReCasaOS/CasaOS-UI#339](https://github.com/ReCasaOS/CasaOS-UI/pull/339))
+- **A failed update puts the uninstaller back too.** After an update that failed late, the release that was installed was put back, but `/usr/bin/casaos-uninstall` stayed the new release's one. ([#556](https://github.com/ReCasaOS/CasaOS-Install/pull/556))
+
 ## [0.5.280] - 2026-12-06
 
 Components: CasaOS-AppManagement `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.293` (was `v0.4.292`). The others as in v0.5.279.
