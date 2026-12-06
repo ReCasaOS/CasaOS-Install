@@ -122,7 +122,7 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 
 If the box has an NVIDIA, AMD or Intel graphics card, the home of the dashboard shows a **Graphics card** card, next to CPU, Memory, Storage and Network. The compact tiles and the phone view do not show it. It shows:
 
-- how busy the card is, in %: the busiest of its 3D and video parts, so a video transcode shows. NVIDIA and Intel cards also show both figures, Video and 3D;
+- how busy the card is, in %: the busiest of its 3D and video parts, so a video transcode shows. When the box has one card, NVIDIA and Intel cards also show both figures, Video and 3D;
 - how much of the card's own memory is in use, out of its total;
 - the card's power draw in watts and its temperature, when the card reports them.
 
@@ -134,7 +134,7 @@ Load, memory and temperature are kept for 7 days in the **Statistics** window: l
 
 With two graphics cards, the one dashboard card has one row per card, with the load and the memory of each. A third card is not followed.
 
-A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown. For AMD cards, video work is not counted in the load. Intel cards show no memory and no power draw; only Arc cards show a temperature, on recent kernels.
+A figure the card does not report is left out, not shown as zero. For AMD cards, the power draw is not shown and video work is not counted in the load. Intel cards show no memory and no power draw; only Arc cards show a temperature, on recent kernels.
 
 When a card has no figures, the card says why:
 
