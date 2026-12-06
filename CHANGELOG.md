@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.286] - 2026-12-06
+
+Components: CasaOS-UI `v0.4.297` (was `v0.4.296`). The others as in v0.5.285.
+
+Docs: ReCasaOS/docs#19 (no switch on a box without a card); docs/gpu.md of this repository says the same.
+
+### Changed
+
+- **No *Use the GPU* switch on a box without a graphics card.** In an app's settings, under **Resources**, the switch and its line *No GPU on this box* were shown on every box, where there was nothing to give. They are now left out when the box has no Intel, AMD or NVIDIA card. The switch stays on a service that already has it on (an app brought from another box, a card taken out), so it can be turned off. ([ReCasaOS/CasaOS-UI#344](https://github.com/ReCasaOS/CasaOS-UI/pull/344))
+
+### Fixed
+
+- **Privileged is on one line.** In the same card, the name *Privileged* sat on a line of its own, above its switch. The name is now inside the switch, like *Use the GPU*. ([ReCasaOS/CasaOS-UI#344](https://github.com/ReCasaOS/CasaOS-UI/pull/344))
+
 ## [0.5.285] - 2026-12-06
 
 Components: CasaOS-Gateway `v0.4.46` (was `v0.4.45`), module `mcp` `v0.6.0` (was `v0.5.0`). The others as in v0.5.284.
