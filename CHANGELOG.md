@@ -12,6 +12,10 @@ Docs: none, no page describes the Change wallpaper window.
 
 - **A plain colour instead of a wallpaper.** The Change wallpaper window offered the two built-in pictures and an upload only. A fourth tile, *Plain colour*, opens the browser's colour picker: the preview shows the colour at once, and Apply saves it, for the dashboard or for the login screen. Reopened, the window shows the tile selected with the saved colour. ([ReCasaOS/CasaOS-UI#336](https://github.com/ReCasaOS/CasaOS-UI/pull/336), asked in [ReCasaOS/CasaOS#258](https://github.com/ReCasaOS/CasaOS/issues/258))
 
+### Proof
+
+The release run 47637490453 signed and published the installer on 2026-12-06 at 10:19Z, and the promote job made it the latest release at 10:48Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.292` (`87e52afe`); the other components are those of v0.5.278. Every leg installs the new dashboard and signs in, but no leg opens the Change wallpaper window: the plain colour is proven by the dashboard tests and, for the dashboard, on the development stack in a Chromium browser. The login screen in a plain colour is proven by the tests only, and neither has been seen on a real box yet.
+
 ## [0.5.278] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.291` (was `v0.4.290`). The others as in v0.5.277.
