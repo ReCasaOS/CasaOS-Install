@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.280] - 2026-12-06
+
+Components: CasaOS-AppManagement `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.293` (was `v0.4.292`). The others as in v0.5.279.
+
+Docs: none, the docs site has no page on the Graphics card card yet; the line is described in docs/gpu.md of this repository ([#554](https://github.com/ReCasaOS/CasaOS-Install/pull/554)).
+
+### Added
+
+- **Which apps have the graphics card.** On the new dashboard, the *Graphics card* card tells the owner of the box which apps were given the card: *Given to: Jellyfin, Immich*, with two names then a count, and every name when pointing at the line; *No app has it* when none. An app is listed when one of its running containers was given the card through its **Use the GPU** switch. It says who has the card, not who is working on it right now: an idle app that has the card is listed too. An app whose own compose file asks for the card with the switch off is not listed, nor is a program started outside ReCasaOS. The line follows the apps within two minutes. ([ReCasaOS/CasaOS-AppManagement#124](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/124), [ReCasaOS/CasaOS-UI#338](https://github.com/ReCasaOS/CasaOS-UI/pull/338))
+
 ## [0.5.279] - 2026-12-06
 
 Components: CasaOS-UI `v0.4.292` (was `v0.4.291`). The others as in v0.5.278.
