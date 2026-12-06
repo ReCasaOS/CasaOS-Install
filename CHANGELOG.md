@@ -52,6 +52,10 @@ Docs: ReCasaOS/docs#17 (what *No GPU on this box* covers); docs/gpu.md of this r
 - **A server board's BMC chip is not a graphics card.** The *Use the GPU* switch of an app's settings counted every display device of the box as a graphics card, the small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) too. That chip cannot do an app's work, so a box with only that chip said *its driver is not loaded*; it now says *No GPU on this box*. Beside an NVIDIA card that the box could not give to apps yet, the chip could also make the switch look usable. Only Intel, AMD and NVIDIA cards count now. ([ReCasaOS/CasaOS-AppManagement#128](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/128))
 - **The list of the apps that have the graphics card** could be read by one request while another one rewrote it. It is now copied first. ([ReCasaOS/CasaOS-AppManagement#127](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/127))
 
+### Proof
+
+The release run 47679425554 signed and published the installer on 2026-12-06 at 17:33Z, and the promote job made it the latest release at 18:00Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-AppManagement `v0.4.156` (`39678d0b`); the other components are those of v0.5.282. The legs show that the box installs and starts with this AppManagement, but no leg reads what the *Use the GPU* switch says: that is proven by the AppManagement tests. With only a Matrox BMC chip (`102b:0532`), the box now finds no card and the switch says *No GPU on this box*; with an ASPEED BMC chip beside an NVIDIA card the box cannot give to apps yet, the switch is no longer offered as usable and names the NVIDIA reason. Both tests failed before the change. Neither has been seen on a real server board yet.
+
 ## [0.5.282] - 2026-12-06
 
 Components: CasaOS `v0.4.154` (was `v0.4.153`), CasaOS-UI `v0.4.295` (was `v0.4.294`). The others as in v0.5.281.
@@ -65,6 +69,10 @@ Docs: ReCasaOS/docs#15 (the Graphics card card on Intel graphics); docs/gpu.md o
 ### Changed
 
 - **The NVIDIA load counts the video encoder and decoder.** For NVIDIA cards, the load is now the busiest of the 3D part and the video encoder and decoder: a transcode shows. Load history from before this release counted 3D only. ([ReCasaOS/CasaOS#260](https://github.com/ReCasaOS/CasaOS/pull/260))
+
+### Proof
+
+The release run 47668370758 signed and published the installer on 2026-12-06 at 15:43Z, and the promote job made it the latest release at 16:11Z. 18 of the 19 install-check legs were green. The optional Armbian (x86) leg stopped before installing: its Armbian 26.11.5 image had not grown its disk yet, so the installer found less than 1 GB free and refused, as it should. [#563](https://github.com/ReCasaOS/CasaOS-Install/pull/563) makes the Armbian legs grow the disk themselves, and the same leg was green in the run of v0.5.283. The lock file of the release (`components.lock`) names CasaOS `v0.4.154` (`08559136`) and CasaOS-UI `v0.4.295` (`d7dfe818`); the other components are those of v0.5.281. No leg has a graphics card, so the card was proven on the branch of ReCasaOS/CasaOS#260 and ReCasaOS/CasaOS-UI#341 before they were merged. On a test box with Intel Iris Xe graphics (i5-12600H, `i915`, Debian 12, kernel 6.1), the 3D part read 11-18 % as soon as a hardware video encode started. At rest the load stayed at 0 and the graphics kept their power-saving state for 599.995 s of 600: reading the counters does not wake them. The video part of that encode showed only about 15 s in, at 2.6-7 %; that delay is not explained yet. With an RTX 3080 and an NVENC encode, the video part read 15-48 % and the load was the busiest part in all 13 readings. The two-row layout and *No measure available* for `xe` are proven by the service and dashboard tests only.
 
 ## [0.5.281] - 2026-12-06
 
