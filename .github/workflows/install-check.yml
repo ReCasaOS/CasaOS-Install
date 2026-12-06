@@ -3790,8 +3790,9 @@ jobs:
           fi
 
       # Armbian grows its root to the whole disk at its first boot, and the legs count on it: the disk is made 30 GB
-      # above. Its uefi-x86 image 26.11.5 (2026-12-06) did not: the root stayed at 1.2 GB, and the installer refused
-      # the machine for less than 1 GB free before it did anything (v0.5.280, v0.5.281), where 26.11.3 had grown it.
+      # above. Its uefi-x86 image 26.11.5 (2026-12-06) did not: its service says "resize deferred until the first
+      # login", and no SSH login of the leg sets it off, so the root stayed at 1.2 GB and the installer refused the
+      # machine for less than 1 GB free before it did anything (v0.5.280, v0.5.281), where 26.11.3 had grown it.
       # Say what Armbian's resize did, then grow the root here when it did not, as the Raspberry Pi OS leg does: this
       # leg proves the installer on Armbian, not Armbian's first boot.
       - name: The root fills the disk
