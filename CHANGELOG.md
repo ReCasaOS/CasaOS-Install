@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.279] - 2026-12-06
+
+Components: CasaOS-UI `v0.4.292` (was `v0.4.291`). The others as in v0.5.278.
+
+Docs: none, no page describes the Change wallpaper window.
+
+### Added
+
+- **A plain colour instead of a wallpaper.** The Change wallpaper window offered the two built-in pictures and an upload only. A fourth tile, *Plain colour*, opens the browser's colour picker: the preview shows the colour at once, and Apply saves it, for the dashboard or for the login screen. Reopened, the window shows the tile selected with the saved colour. ([ReCasaOS/CasaOS-UI#336](https://github.com/ReCasaOS/CasaOS-UI/pull/336), asked in [ReCasaOS/CasaOS#258](https://github.com/ReCasaOS/CasaOS/issues/258))
+
 ## [0.5.278] - 2026-12-05
 
 Components: CasaOS-UI `v0.4.291` (was `v0.4.290`). The others as in v0.5.277.
