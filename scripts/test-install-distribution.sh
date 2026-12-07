@@ -27,7 +27,8 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Docker_Base_Repo Install_Docker_From_Repo Docker_Blocked_By_Podman Install_Docker Distribution_Variant Is_RHEL_Family Is_Rocky_Or_Alma Check_Distribution Previous_Release; do
+for f in Docker_Base_Repo Install_Docker_From_Repo Docker_Blocked_By_Podman Install_Docker Distribution_Variant Is_RHEL_Family Is_Rocky_Or_Alma Check_Distribution Previous_Release \
+    Wait_For_Package_Manager Run_Logged Run_Get_Docker Docker_Failure_Cause Docker_Install_Failed Check_Docker_Running Check_Docker_Install; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
@@ -45,12 +46,29 @@ Show() {
     if (($1 == 1)); then exit 1; fi
 }
 Check_Docker_Install_Final() { echo "Check_Docker_Install_Final" >>"${CALLS}"; }
-apt-get() { echo "apt-get $*" >>"${CALLS}"; }
+# apt-get answers what apt_update_answer / apt_install_answer say: "status|message on stderr"
+apt-get() {
+    echo "apt-get $*" >>"${CALLS}"
+    local answer=""
+    case " $* " in
+    *" update "*) answer="${apt_update_answer:-}" ;;
+    *" install "*) answer="${apt_install_answer:-}" ;;
+    esac
+    [[ -n "${answer}" ]] || return 0
+    echo "${answer#*|}" >&2
+    return "${answer%%|*}"
+}
 dpkg() { echo "${dpkg_arch:-amd64}"; }
+# no other package manager runs, and no wait takes time
+pgrep() { return 1; }
+sleep() { echo "sleep $*" >>"${CALLS}"; }
 curl() {
     echo "curl $*" >>"${CALLS}"
     case "$*" in
-    *get.docker.com*) return "${get_docker_status:-0}" ;;
+    *get.docker.com*)
+        printf '%s\n' "${get_docker_script:-}"
+        return "${get_docker_status:-0}"
+        ;;
     esac
     if ((curl_status != 0)); then return "${curl_status}"; fi
     case "$*" in
@@ -65,7 +83,12 @@ fresh() {
     CASA_STATE_DIR="${PREFIX}/var/lib/casaos"
     curl_status=0
     get_docker_status=0
+    get_docker_script=""
+    apt_update_answer=""
+    apt_install_answer=""
     dpkg_arch=""
+    INSTALL_CAUSE=""
+    DOCKER_STEP_LOG=""
     : >"${CALLS}"
 }
 
@@ -115,7 +138,7 @@ expect_base() { # <case> <expected output>; os-release variables already set
     expected="$(printf '%s\n' "Types: deb" "URIs: https://download.docker.com/linux/ubuntu" "Suites: noble" "Components: stable" "Architectures: arm64" "Signed-By: /etc/apt/keyrings/docker.asc")"
     [[ "$(cat "${PREFIX}/etc/apt/sources.list.d/docker.sources")" == "${expected}" ]] || fail "source-written: docker.sources is not the expected text"
     [[ "$(cat "${PREFIX}/etc/apt/keyrings/docker.asc")" == "KEY" ]] || fail "source-written: key not written"
-    [[ "$(grep -n apt-get "${CALLS}" | cut -d: -f2- | tr '\n' '|')" == "apt-get update|apt-get -y -qq install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin|" ]] || fail "source-written: apt-get calls are not update then install"
+    [[ "$(grep -n apt-get "${CALLS}" | cut -d: -f2- | tr '\n' '|')" == "apt-get update|apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin|" ]] || fail "source-written: apt-get calls are not update then install"
     ! grep -q zena "${CALLS}" || fail "source-written: a derivative codename reached apt"
 )
 (
@@ -125,7 +148,7 @@ expect_base() { # <case> <expected output>; os-release variables already set
     Install_Docker_From_Repo ubuntu noble || fail "source-exists: status $?"
     [[ ! -e "${PREFIX}/etc/apt/sources.list.d/docker.sources" ]] || fail "source-exists: a second source was written"
     ! grep -q '^curl' "${CALLS}" || fail "source-exists: curl was called"
-    grep -q 'apt-get -y -qq install docker-ce' "${CALLS}" || fail "source-exists: the install did not run"
+    grep -q 'apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce' "${CALLS}" || fail "source-exists: the install did not run"
 )
 (
     fresh
@@ -139,7 +162,7 @@ expect_base() { # <case> <expected output>; os-release variables already set
     fresh
     ID=ubuntu get_docker_status=22
     out="$(Install_Docker)" && fail "get-docker-fails: Install_Docker returned 0"
-    [[ "${out}" == *"[1] Installation failed"* ]] || fail "get-docker-fails: output is '${out}'"
+    [[ "${out}" == *"[1] Docker could not be installed"* ]] || fail "get-docker-fails: output is '${out}'"
     ! grep -q Check_Docker_Install_Final "${CALLS}" || fail "get-docker-fails: the final check ran"
 )
 (
@@ -188,7 +211,7 @@ expect_base() { # <case> <expected output>; os-release variables already set
     echo "# deb https://download.docker.com/linux/ubuntu noble stable # disabled on upgrade to noble" >"${PREFIX}/etc/apt/sources.list.d/docker.list"
     Install_Docker_From_Repo ubuntu noble || fail "commented-docker-line: status $?"
     [[ -e "${PREFIX}/etc/apt/sources.list.d/docker.sources" ]] || fail "commented-docker-line: no docker.sources"
-    grep -q 'apt-get -y -qq install docker-ce' "${CALLS}" || fail "commented-docker-line: the install did not run"
+    grep -q 'apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce' "${CALLS}" || fail "commented-docker-line: the install did not run"
 )
 (
     fresh
@@ -205,7 +228,7 @@ expect_base() { # <case> <expected output>; os-release variables already set
     Install_Docker_From_Repo ubuntu noble || fail "main-sources-list: status $?"
     [[ ! -e "${PREFIX}/etc/apt/sources.list.d/docker.sources" ]] || fail "main-sources-list: a second source was written"
     ! grep -q '^curl' "${CALLS}" || fail "main-sources-list: curl was called"
-    grep -q 'apt-get -y -qq install docker-ce' "${CALLS}" || fail "main-sources-list: the install did not run"
+    grep -q 'apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce' "${CALLS}" || fail "main-sources-list: the install did not run"
 )
 (
     fresh
@@ -361,3 +384,197 @@ done
 sed -n '/^usage() {$/,/^}$/p' "${INSTALL_SH}" | grep -q -- '--allow-proxmox-host' || fail "usage() does not mention --allow-proxmox-host"
 
 echo "ok: install.sh handles derivatives and a failed get.docker.com"
+
+# --- The Docker step on Debian and Ubuntu: Docker's own repository, a box's broken
+# source let through, the lock of another package manager waited for, and the cause
+# of a failure named (INSTALL_CAUSE, which update-failed carries as a word).
+
+# cause_of <case>: runs Install_Docker in a subshell, printing its output then the cause it left
+cause_of() {
+    (
+        set +o pipefail
+        trap 'echo "cause=${INSTALL_CAUSE:-}"' EXIT
+        Install_Docker
+    )
+}
+(
+    set +o pipefail
+    fresh
+    ID=debian VERSION_CODENAME=trixie
+    Install_Docker >/dev/null || fail "debian-repo: status $?"
+    grep -q '^URIs: https://download.docker.com/linux/debian$' "${PREFIX}/etc/apt/sources.list.d/docker.sources" || fail "debian-repo: not Docker's Debian repository"
+    grep -q '^Suites: trixie$' "${PREFIX}/etc/apt/sources.list.d/docker.sources" || fail "debian-repo: Suites is not trixie"
+    ! grep -q 'get.docker.com' "${CALLS}" || fail "debian-repo: get.docker.com was used"
+    grep -q Check_Docker_Install_Final "${CALLS}" || fail "debian-repo: the final check did not run"
+)
+(
+    set +o pipefail
+    fresh
+    ID=ubuntu VERSION_CODENAME=noble
+    Install_Docker >/dev/null || fail "ubuntu-repo: status $?"
+    grep -q '^URIs: https://download.docker.com/linux/ubuntu$' "${PREFIX}/etc/apt/sources.list.d/docker.sources" || fail "ubuntu-repo: not Docker's Ubuntu repository"
+    grep -q '^Suites: noble$' "${PREFIX}/etc/apt/sources.list.d/docker.sources" || fail "ubuntu-repo: Suites is not noble"
+    ! grep -q 'get.docker.com' "${CALLS}" || fail "ubuntu-repo: get.docker.com was used"
+)
+(
+    set +o pipefail
+    fresh
+    ID=raspbian VERSION_CODENAME=trixie
+    Install_Docker >/dev/null || fail "raspbian: status $?"
+    grep -q 'curl -fsSL https://get.docker.com' "${CALLS}" || fail "raspbian: get.docker.com was not used"
+    [[ ! -e "${PREFIX}/etc/apt/sources.list.d/docker.sources" ]] || fail "raspbian: a docker.sources was written"
+)
+(
+    set +o pipefail
+    fresh
+    ID=debian VERSION_CODENAME=trixie
+    apt_update_answer="100|E: The repository 'https://ppa.example.org/x trixie Release' does not have a Release file."
+    out="$(Install_Docker)" || fail "broken-source: status $?"
+    [[ "${out}" == *"[3] apt could not refresh every package list"* ]] || fail "broken-source: no warning in '${out}'"
+    grep -q 'apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce' "${CALLS}" || fail "broken-source: the install did not run"
+)
+(
+    fresh
+    ID=debian VERSION_CODENAME=trixie
+    apt_install_answer="100|E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 812 (unattended-upgr)"
+    out="$(cause_of)" && fail "locked: returned 0"
+    [[ "${out}" == *"[1] Docker could not be installed: another package manager"* ]] || fail "locked: output is '${out}'"
+    [[ "${out}" == *"cause=dpkg_locked" ]] || fail "locked: cause in '${out}'"
+    ! grep -q Check_Docker_Install_Final "${CALLS}" || fail "locked: the final check ran"
+)
+(
+    fresh
+    ID=astra ID_LIKE=debian VERSION_ID=1.8_x86-64
+    get_docker_script="echo \"ERROR: Unsupported distribution 'astra'\"; exit 1"
+    out="$(cause_of)" && fail "unsupported: returned 0"
+    [[ "${out}" == *"cause=distribution_refused" ]] || fail "unsupported: cause in '${out}'"
+)
+(
+    fresh
+    ID=ubuntu VERSION_CODENAME=noble
+    curl_status=6
+    curl() {
+        echo "curl $*" >>"${CALLS}"
+        echo "curl: (6) Could not resolve host: download.docker.com" >&2
+        return 6
+    }
+    out="$(cause_of)" && fail "no-network: returned 0"
+    [[ "${out}" == *"cause=no_network" ]] || fail "no-network: cause in '${out}'"
+)
+
+# Docker_Failure_Cause: the word for what apt, curl or get.docker.com said
+while IFS='=' read -r want line; do
+    printf '%s\n' "E: an earlier line that means nothing" "${line}" >"${WORK}/step.log"
+    got="$(Docker_Failure_Cause "${WORK}/step.log")"
+    [[ "${got}" == "${want}" ]] || fail "Docker_Failure_Cause: '${line}' gives ${got}, not ${want}"
+done <<'EOF'
+dpkg_locked=E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?
+dpkg_interrupted=E: dpkg was interrupted, you must manually run 'dpkg --configure -a' to correct the problem.
+distribution_refused=ERROR: Unsupported distribution 'astra'
+docker_not_packaged=E: Unable to locate package docker-ce
+docker_not_packaged=E: Package 'docker-ce' has no installation candidate
+docker_repo_unreachable=E: Failed to fetch https://download.docker.com/linux/ubuntu/dists/noble/InRelease  Could not connect to download.docker.com:443 (2600:1f18::1). - connect (101: Network is unreachable)
+docker_repo_unreachable=curl: (28) Failed to connect to download.docker.com port 443 after 130001 ms: Couldn't connect to server
+no_network=curl: (6) Could not resolve host: download.docker.com
+no_network=Err:1 http://deb.debian.org/debian trixie InRelease  Temporary failure resolving 'deb.debian.org'
+apt_source_error=E: The repository 'https://ppa.example.org/x noble Release' does not have a Release file.
+apt_source_error=W: GPG error: https://repo.example.org stable InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY 1234ABCD
+apt_dependencies=E: Unable to correct problems, you have held broken packages.
+other=E: Sub-process /usr/bin/dpkg returned an error code (1)
+EOF
+printf 'nothing\n' >"${WORK}/step.log"
+[[ "$(Docker_Failure_Cause "${WORK}/step.log")" == other ]] || fail "Docker_Failure_Cause: an empty story is not other"
+[[ "$(Docker_Failure_Cause "${WORK}/no-such-file")" == other ]] || fail "Docker_Failure_Cause: a missing log is not other"
+
+# Wait_For_Package_Manager: waits while apt, dpkg or unattended-upgrades runs, says so once,
+# and gives up after ten minutes, going on
+(
+    fresh
+    echo 2 >"${WORK}/busy"
+    pgrep() {
+        local left
+        left="$(cat "${WORK}/busy")"
+        ((left > 0)) || return 1
+        echo $((left - 1)) >"${WORK}/busy"
+    }
+    out="$(Wait_For_Package_Manager)" || fail "wait: status $?"
+    [[ "$(grep -c 'Waiting for another package manager' <<<"${out}")" == 1 ]] || fail "wait: output is '${out}'"
+    [[ "$(grep -c '^sleep' "${CALLS}")" == 2 ]] || fail "wait: slept $(grep -c '^sleep' "${CALLS}") times, not 2"
+)
+(
+    fresh
+    pgrep() { return 0; }
+    out="$(Wait_For_Package_Manager)" || fail "wait-gives-up: status $?"
+    [[ "${out}" == *"[3] Another package manager is still running after 10 minutes"* ]] || fail "wait-gives-up: output is '${out}'"
+    [[ "$(grep -c '^sleep 5' "${CALLS}")" == 120 ]] || fail "wait-gives-up: slept $(grep -c '^sleep' "${CALLS}") times, not 120"
+)
+# with the real pgrep and real processes: Ubuntu's unattended-upgrade-shutdown, always
+# running, is not waited for; unattended-upgrade itself is
+(
+    fresh
+    unset -f pgrep
+    if ! command -v pgrep >/dev/null; then
+        echo "skip: no pgrep here, the real processes are not tried"
+        exit 0
+    fi
+    # the real sleep under the two names: the kernel names each process after its file, cut
+    # to 15 characters (unattended-upgr for both), as it does Ubuntu's two scripts
+    mkdir -p "${WORK}/uu/share/unattended-upgrades" "${WORK}/uu/bin"
+    cp "$(type -P sleep)" "${WORK}/uu/share/unattended-upgrades/unattended-upgrade-shutdown"
+    cp "$(type -P sleep)" "${WORK}/uu/bin/unattended-upgrade"
+    "${WORK}/uu/share/unattended-upgrades/unattended-upgrade-shutdown" 30 &
+    helper=$!
+    out="$(Wait_For_Package_Manager)"
+    kill "${helper}"
+    [[ -z "${out}" ]] || fail "shutdown-helper: it was waited for: '${out}'"
+    "${WORK}/uu/bin/unattended-upgrade" 30 &
+    upgrade=$!
+    out="$(Wait_For_Package_Manager)"
+    kill "${upgrade}"
+    [[ "${out}" == *"Waiting for another package manager"* ]] || fail "unattended-upgrade: it was not waited for: '${out}'"
+)
+
+# Check_Docker_Running: starts Docker when it is not running, and fails only once three
+# starts did not keep it running
+(
+    fresh
+    echo 1 >"${WORK}/inactive"
+    systemctl() {
+        echo "systemctl $*" >>"${CALLS}"
+        if [[ "$1" == is-active ]]; then
+            local left
+            left="$(cat "${WORK}/inactive")"
+            if ((left > 0)); then
+                echo $((left - 1)) >"${WORK}/inactive"
+                echo inactive
+                return 3
+            fi
+            echo active
+        fi
+    }
+    out="$(Check_Docker_Running)" || fail "running-after-start: status $?"
+    [[ "$(grep -c 'systemctl start docker' "${CALLS}")" == 1 ]] || fail "running-after-start: $(grep -c 'systemctl start docker' "${CALLS}") starts"
+)
+(
+    fresh
+    systemctl() {
+        echo "systemctl $*" >>"${CALLS}"
+        [[ "$1" != is-active ]] || { echo inactive; return 3; }
+    }
+    out="$( (trap 'echo "cause=${INSTALL_CAUSE:-}"' EXIT; Check_Docker_Running) )" && fail "never-running: returned 0"
+    [[ "${out}" == *"[1] Docker does not stay running"* ]] || fail "never-running: output is '${out}'"
+    [[ "${out}" == *"cause=docker_not_running" ]] || fail "never-running: cause in '${out}'"
+    [[ "$(grep -c 'systemctl start docker' "${CALLS}")" == 3 ]] || fail "never-running: $(grep -c 'systemctl start docker' "${CALLS}") starts, not 3"
+)
+
+# Check_Docker_Install: a Docker that is there and does not answer is named as such
+(
+    fresh
+    ID=debian
+    mkdir -p "${WORK}/bin"
+    printf '#!/bin/sh\nexit 1\n' >"${WORK}/bin/docker"
+    chmod +x "${WORK}/bin/docker"
+    out="$( (PATH="${WORK}/bin:${PATH}"; trap 'echo "cause=${INSTALL_CAUSE:-}"' EXIT; Check_Docker_Install) )" && fail "not-answering: returned 0"
+    [[ "${out}" == *"cause=docker_not_answering" ]] || fail "not-answering: cause in '${out}'"
+)
+echo "ok: the Docker step uses Docker's repository on Debian and Ubuntu, lets a broken source through, waits for the lock, and names the cause"

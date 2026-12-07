@@ -208,7 +208,12 @@ reset unwritable
 mkdir -p "${CASA_STATE_DIR}/update-failed/in-the-way"
 err="$(Write_Update_Failed_Marker docker none 2>&1)" || fail "an update-failed that cannot be written stopped the run"
 [[ -z "${err}" ]] || fail "an update-failed that cannot be written said: ${err}"
-echo "ok: Write_Update_Failed_Marker writes update-failed, 600, and never stops the run"
+reset with-cause
+mkdir -p "${CASA_STATE_DIR}"
+PREVIOUS_RELEASE=v0.5.299 INSTALL_CAUSE=dpkg_locked Write_Update_Failed_Marker docker_install none
+[[ "$(cat "${CASA_STATE_DIR}/update-failed")" == $'target=v0.5.300\nprevious=v0.5.299\nstage=docker_install\nundo=none\ncause=dpkg_locked' ]] ||
+    fail "update-failed with a cause: $(cat "${CASA_STATE_DIR}/update-failed")"
+echo "ok: Write_Update_Failed_Marker writes update-failed, 600, with the cause when one is known, and never stops the run"
 
 # A run with --no-telemetry leaves none: it may fail before telemetry-off is
 # written, while the running core still has the statistics on.
@@ -270,6 +275,19 @@ for stage in ${stages} interrupted; do
     [[ "${README}" == *"\`${stage}\`"* ]] || fail "the README does not list the stage '${stage}'"
 done
 echo "ok: INSTALL_STAGE is set before each step, in words the core takes and the README lists"
+
+# INSTALL_CAUSE: every word install.sh can leave in update-failed, set by hand or named by
+# Docker_Failure_Cause, is one the core takes and the README lists.
+causes="$({
+    grep -oE 'INSTALL_CAUSE=[a-z_]+' "${INSTALL_SH}" | sed 's/.*=//'
+    sed -n '/^Docker_Failure_Cause() {$/,/^}$/p' "${INSTALL_SH}" | grep -oE 'echo [a-z_]+' | sed 's/echo //'
+} | sort -u)"
+[[ "$(wc -w <<<"${causes}")" -ge 10 ]] || fail "install.sh names too few causes: ${causes}"
+for cause in ${causes}; do
+    [[ "${cause}" =~ ^[a-z0-9_]{1,32}$ ]] || fail "the cause '${cause}' is not a word the core takes"
+    [[ "${README}" == *"\`${cause}\`"* ]] || fail "the README does not list the cause '${cause}'"
+done
+echo "ok: every cause install.sh names is a word the core takes and the README lists"
 
 # --no-telemetry or RECASAOS_TELEMETRY=0 (both set NO_TELEMETRY): telemetry-off,
 # root's alone. Without either, an earlier choice is left exactly as it is.

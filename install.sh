@@ -244,6 +244,12 @@ PREVIOUS_RELEASE=""
 # the step the run is at, for update-failed (Write_Update_Failed_Marker): empty
 # until the install begins, so that a mistyped option leaves nothing
 INSTALL_STAGE=""
+# why the step failed, when the installer can tell: a word of the README's list, never
+# the text of an error, which update-failed carries as cause
+INSTALL_CAUSE=""
+# what apt, curl and get.docker.com said during the Docker step (Run_Logged), for
+# Docker_Failure_Cause; removed by onExit
+DOCKER_STEP_LOG=""
 # What an update is about to change is kept here until the services' check has
 # passed (Save_For_Undo), and put back if the update fails (Undo_Update). Under
 # the folder of the checked installers, which a box backup leaves out.
@@ -513,6 +519,10 @@ onExit() {
     # left in place, it would keep every later package from starting its service
     if [[ -n "${POLICY_RC_D_ADDED}" ]]; then
         ${sudo_cmd} rm -f "${POLICY_RC_D_ADDED}"
+    fi
+    # what the Docker step said was only for Docker_Failure_Cause
+    if [[ -n "${DOCKER_STEP_LOG:-}" ]]; then
+        rm -f "${DOCKER_STEP_LOG}"
     fi
 
     if ((exit_code == 0)); then
@@ -1292,16 +1302,96 @@ Install_SMB_Discovery_Depends() {
 }
 
 # Check Docker running
+# Docker is running, or is started: three starts at most, then the install stops.
 Check_Docker_Running() {
+    local i
     for ((i = 1; i <= 3; i++)); do
         sleep 3
-        if [[ ! $(${sudo_cmd} systemctl is-active docker) == "active" ]]; then
-            Show 1 "Docker is not running, try to start"
-            ${sudo_cmd} systemctl start docker
-        else
-            break
+        if [[ "$(${sudo_cmd} systemctl is-active docker)" == active ]]; then
+            return 0
         fi
+        Show 2 "Docker is not running: starting it..."
+        ${sudo_cmd} systemctl start docker || true
     done
+    sleep 3
+    if [[ "$(${sudo_cmd} systemctl is-active docker)" == active ]]; then
+        return 0
+    fi
+    INSTALL_CAUSE=docker_not_running
+    Show 1 "Docker does not stay running. See 'sudo systemctl status docker', then run this installer again."
+}
+
+# Waits, ten minutes at most, while another package manager runs: on a machine just
+# started, unattended-upgrades holds dpkg's lock, and Docker's install would fail on it
+# at once. Without pgrep nothing is waited for.
+Wait_For_Package_Manager() {
+    local waited=0
+    # unattended-upgrade by its command line: unattended-upgrade-shutdown, which Ubuntu
+    # keeps running at all times, has the same process name, cut to 15 characters
+    while pgrep -x 'apt|apt-get|dpkg' >/dev/null 2>&1 || pgrep -f 'bin/unattended-upgrade( |$)' >/dev/null 2>&1; do
+        if ((waited == 0)); then
+            Show 2 "Waiting for another package manager to finish (apt, dpkg or unattended-upgrades)..."
+        fi
+        if ((waited >= 600)); then
+            Show 3 "Another package manager is still running after 10 minutes: going on."
+            return 0
+        fi
+        sleep 5
+        waited=$((waited + 5))
+    done
+}
+
+# Runs a command of the Docker step with its output shown and kept in DOCKER_STEP_LOG.
+Run_Logged() {
+    (
+        set -o pipefail
+        "$@" 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
+    )
+}
+
+# The cause of a failed Docker install, a word, from what apt, curl or get.docker.com
+# said ($1, a log): the first that matches, in this order, else other.
+Docker_Failure_Cause() {
+    local log="$1"
+    [[ -r "${log}" ]] || { echo other; return 0; }
+    if grep -qiE 'Could not get lock|Unable to acquire the dpkg frontend lock|Unable to lock the administration directory' "${log}"; then
+        echo dpkg_locked
+    elif grep -qiE 'dpkg was interrupted' "${log}"; then
+        echo dpkg_interrupted
+    elif grep -qiE 'Unsupported distribution' "${log}"; then
+        echo distribution_refused
+    elif grep -qiE "Unable to locate package docker-ce|Package 'docker-ce' has no installation candidate" "${log}"; then
+        echo docker_not_packaged
+    elif grep -qiE 'download\.docker\.com.*(Could not connect|Failed to connect|timed out|Connection refused|unreachable)|(Could not connect|Failed to connect)[^:]* to download\.docker\.com' "${log}"; then
+        echo docker_repo_unreachable
+    elif grep -qiE 'Could not resolve|Temporary failure resolving|Name or service not known' "${log}"; then
+        echo no_network
+    elif grep -qiE 'does not have a Release file|NO_PUBKEY|is not signed|404 +Not Found|Release file .* is not valid' "${log}"; then
+        echo apt_source_error
+    elif grep -qiE 'held broken packages|Unmet dependencies' "${log}"; then
+        echo apt_dependencies
+    else
+        echo other
+    fi
+}
+
+# Ends the install on a Docker install that failed, with the cause named (INSTALL_CAUSE)
+# and what to do about it.
+Docker_Install_Failed() {
+    [[ -n "${INSTALL_CAUSE:-}" ]] || INSTALL_CAUSE="$(Docker_Failure_Cause "${DOCKER_STEP_LOG:-}")"
+    local why
+    case "${INSTALL_CAUSE}" in
+    dpkg_locked) why="another package manager holds dpkg's lock (apt, unattended-upgrades). Wait for it to finish, or restart the machine" ;;
+    dpkg_interrupted) why="an earlier package installation was interrupted. Run 'sudo dpkg --configure -a'" ;;
+    distribution_refused) why="get.docker.com does not support this distribution. Install Docker by hand (docs.docker.com/engine/install)" ;;
+    docker_not_packaged) why="Docker's repository has no package for this release of the system. Install Docker by hand, or use a release Docker supports" ;;
+    docker_repo_unreachable) why="download.docker.com could not be reached. Check this machine's network (a proxy, a firewall)" ;;
+    no_network) why="names could not be resolved (no network, or no DNS). Check this machine's network" ;;
+    apt_source_error) why="a package repository of this machine answered an error (above). Fix or remove it in /etc/apt/sources.list.d" ;;
+    apt_dependencies) why="apt could not satisfy Docker's dependencies (above). Fix the packages it holds back" ;;
+    *) why="the messages above say why. Fix that" ;;
+    esac
+    Show 1 "Docker could not be installed: ${why}, then run this installer again."
 }
 
 # A root that is itself an overlay (FriendlyElec images, some live systems): Docker
@@ -1326,8 +1416,10 @@ Check_Docker_Install() {
         # the kernel modules of the running kernel are tried first, as at the final check.
         if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
             ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
+            INSTALL_CAUSE=docker_not_answering
             Show 1 "Docker is installed but does not answer. Start it (sudo systemctl start docker) and run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
+            INSTALL_CAUSE=docker_too_old
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
             exit 1
         else
@@ -1342,6 +1434,7 @@ Check_Docker_Install() {
 # nothing is removed. Returns when there is no such conflict.
 Docker_Blocked_By_Podman() {
     if Is_RHEL_Family && { rpm -q podman >/dev/null 2>&1 || rpm -q runc >/dev/null 2>&1; }; then
+        INSTALL_CAUSE=podman_conflict
         Show 1 "Docker could not be installed. If podman or runc is what stands in its way, remove them (sudo dnf remove podman runc), then run this installer again."
     fi
     return 0
@@ -1365,14 +1458,17 @@ Fix_Kernel_Modules_Extra() {
 
 # Check Docker installed
 Check_Docker_Install_Final() {
+    INSTALL_STAGE=docker_answer
     if [[ -x "$(command -v docker)" ]]; then
         # asked in an if for the reason given at Check_Docker_Install; and a Docker
         # that does not answer straight after it was installed is said, not installed
         # again by the function that installs it
         if ! Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null) &&
             ! { Is_RHEL_Family && Fix_Kernel_Modules_Extra && Docker_Version=$(${sudo_cmd} docker version --format '{{.Server.Version}}' 2>/dev/null); }; then
+            INSTALL_CAUSE=docker_not_answering
             Show 1 "Docker was installed but does not answer. See 'sudo systemctl status docker', then run this installer again."
         elif [[ ${Docker_Version%%.*} -lt "${MINIMUM_DOCKER_VERSION}" ]]; then
+            INSTALL_CAUSE=docker_too_old
             Show 1 "Recommended minimum Docker version is \e[33m${MINIMUM_DOCKER_VERSION}.xx.xx\e[0m,\nCurrent Docker version is \e[33m${Docker_Version}\e[0m,\nPlease uninstall current Docker and rerun the CasaOS installation script."
             exit 1
         else
@@ -1381,6 +1477,7 @@ Check_Docker_Install_Final() {
         fi
     else
         Docker_Blocked_By_Podman
+        INSTALL_CAUSE=docker_missing_after_install
         Show 1 "Installation failed, please run 'curl -fsSL https://get.docker.com | bash' and rerun the CasaOS installation script."
         exit 1
     fi
@@ -1426,11 +1523,12 @@ Install_Docker_From_Repo() {
         stale="${stale:-${f}}"
     done
     if [[ -z "${reuse}" && -n "${stale}" ]]; then
+        INSTALL_CAUSE=docker_source_conflict
         Show 1 "${stale} points apt at another Docker repository; this system needs ${distro} ${codename}: remove that line and run this installer again."
         return 1
     fi
     if [[ -z "${reuse}" ]]; then
-        ${sudo_cmd} curl -fsSL "https://download.docker.com/linux/${distro}/gpg" -o "${PREFIX}/etc/apt/keyrings/docker.asc" || return $?
+        Run_Logged ${sudo_cmd} curl -fsSL "https://download.docker.com/linux/${distro}/gpg" -o "${PREFIX}/etc/apt/keyrings/docker.asc" || return $?
         ${sudo_cmd} chmod a+r "${PREFIX}/etc/apt/keyrings/docker.asc" || return $?
         ${sudo_cmd} tee "${PREFIX}/etc/apt/sources.list.d/docker.sources" >/dev/null <<EOT || return $?
 Types: deb
@@ -1441,47 +1539,61 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOT
     fi
-    ${sudo_cmd} apt-get update || return $?
-    ${sudo_cmd} apt-get -y -qq install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    # as at the refresh of the package lists: one source of the box's own that answers an
+    # error does not stop the install, only Docker's packages missing does
+    if ! Run_Logged ${sudo_cmd} apt-get update; then
+        Show 3 "apt could not refresh every package list (see above): installing Docker with the lists it has."
+    fi
+    Run_Logged ${sudo_cmd} apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 }
 
 #Install Docker
 Install_Docker() {
+    INSTALL_STAGE=docker_install
     Show 2 "Install the necessary dependencies: \e[33mDocker \e[0m"
     if ! Is_RHEL_Family && [[ ! -d "${PREFIX}/etc/apt/sources.list.d" ]]; then
         ${sudo_cmd} mkdir -p "${PREFIX}/etc/apt/sources.list.d"
     fi
     local docker_status=0 base
+    DOCKER_STEP_LOG="$(mktemp)"
+    Is_RHEL_Family || Wait_For_Package_Manager
     GreyStart
-    if [[ ! " ubuntu debian raspbian " == *" ${ID:-} "* && ( " ${ID_LIKE:-} " == *" ubuntu "* || " ${ID_LIKE:-} " == *" debian "* ) ]]; then
+    if [[ " ubuntu debian " == *" ${ID:-} "* && -n "${VERSION_CODENAME:-}" ]]; then
+        # Docker's repository, as below for the derivatives: get.docker.com runs apt
+        # strictly, and one source of the box's own that answers an error stops it
+        Install_Docker_From_Repo "${ID}" "${VERSION_CODENAME}" || docker_status=$?
+    elif [[ ! " ubuntu debian raspbian " == *" ${ID:-} "* && ( " ${ID_LIKE:-} " == *" ubuntu "* || " ${ID_LIKE:-} " == *" debian "* ) ]]; then
         if base="$(Docker_Base_Repo)"; then
             Show 2 "Docker from Docker's repository for ${base% *} ${base#* } (this system is based on it)"
             Install_Docker_From_Repo ${base} || docker_status=$?
         elif [[ " ${ID_LIKE:-} " == *" ubuntu "* ]]; then
             ColorReset
+            INSTALL_CAUSE=no_base_release
             Show 1 "This system is based on Debian or Ubuntu but its os-release names no base release (UBUNTU_CODENAME or DEBIAN_CODENAME): install Docker by hand, then run this installer again."
             exit 1
         else
             # Debian only: get.docker.com's fallback to /etc/debian_version gives the right repository
-            (
-                set -o pipefail
-                ${sudo_cmd} curl -fsSL https://get.docker.com | bash
-            ) || docker_status=$?
+            Run_Get_Docker || docker_status=$?
         fi
     else
-        (
-            set -o pipefail
-            ${sudo_cmd} curl -fsSL https://get.docker.com | bash
-        ) || docker_status=$?
+        Run_Get_Docker || docker_status=$?
     fi
     ColorReset
     if [[ ${docker_status} -ne 0 ]]; then
         Docker_Blocked_By_Podman
-        Show 1 "Installation failed, please try again."
-        exit 1
+        Docker_Install_Failed
     else
         Check_Docker_Install_Final
     fi
+}
+
+# get.docker.com, with what it says kept for Docker_Failure_Cause (Raspberry Pi OS 32-bit,
+# the RHEL family, a Debian derivative with no base release named).
+Run_Get_Docker() {
+    (
+        set -o pipefail
+        { ${sudo_cmd} curl -fsSL https://get.docker.com | bash; } 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
+    )
 }
 
 ###############################################################################
@@ -1799,8 +1911,9 @@ Write_Telemetry_Markers() {
 # Leaves update-failed, which the core sends once as update_failed: the release
 # this run was installing, the one before it (Write_Telemetry_Markers', or what
 # fork-release still names when the run stopped before it), the step it stopped
-# at ($1, INSTALL_STAGE or interrupted) and what was put back ($2: none,
-# put_back, partly or nothing_back). The last failure wins. Written even with
+# at ($1, INSTALL_STAGE or interrupted), what was put back ($2: none,
+# put_back, partly or nothing_back) and, when known, why (INSTALL_CAUSE). The
+# last failure wins. Written even with
 # --no-telemetry, as upgraded-from is: the core deletes it unsent when the
 # statistics are off. One that cannot be written changes nothing of the run.
 Write_Update_Failed_Marker() {
@@ -1818,10 +1931,13 @@ Write_Update_Failed_Marker() {
         ;;
     esac
     [[ -n "${previous}" ]] || previous="$(Previous_Release)"
+    local lines=("target=${CASAOS_INSTALL_RELEASE_TAG}" "previous=${previous}" "stage=$1" "undo=$2")
+    # the cause, a word, when the failed step could tell it
+    [[ -z "${INSTALL_CAUSE:-}" ]] || lines+=("cause=${INSTALL_CAUSE}")
     {
         ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" &&
             ${sudo_cmd} install -T -m 0600 /dev/null "${marker}" &&
-            printf 'target=%s\nprevious=%s\nstage=%s\nundo=%s\n' "${CASAOS_INSTALL_RELEASE_TAG}" "${previous}" "$1" "$2" |
+            printf '%s\n' "${lines[@]}" |
             ${sudo_cmd} tee "${marker}" >/dev/null
     } 2>/dev/null || true
 }
