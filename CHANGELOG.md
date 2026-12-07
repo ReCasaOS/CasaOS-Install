@@ -2,6 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.289] - 2026-12-07
+
+Components: CasaOS `v0.4.155` (was `v0.4.154`), CasaOS-AppManagement `v0.4.157` (was `v0.4.156`), CasaOS-UI `v0.4.300` (was `v0.4.299`), module `virt` `v0.2.11` (was `v0.2.10`). The others as in v0.5.288.
+
+Docs: ReCasaOS/docs#23 (what a rebuild brings back; the clone page waits until its steps are walked).
+
+This release is held as a pre-release: see `release/PRERELEASE`.
+
+### Added
+
+- **Clone to this box.** On a fresh install, add the backup destination of another box of yours and choose **Clone to this box**: its accounts, settings and the apps you tick come here, and this box stays itself, with its own certificate, its disks and its place in a fleet. Both boxes keep running. Each app can come with its data or without it. When the report is closed, every backup schedule and cloud sync that came from the other box is left switched off, and switching one on to the other box's destination asks first, since two boxes writing to one destination mix their backups. ([ReCasaOS/CasaOS-AppManagement#122](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/122), [ReCasaOS/CasaOS-UI#326](https://github.com/ReCasaOS/CasaOS-UI/pull/326))
+- **A rebuilt box is the same box on the relay's private network.** The backup of the box now keeps its place on that network. A rebuild on a new machine puts it back, and the report says whether the box is connected again. Only a backup taken after this update holds it. ([ReCasaOS/CasaOS-AppManagement#123](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/123), [ReCasaOS/CasaOS-UI#332](https://github.com/ReCasaOS/CasaOS-UI/pull/332))
+- **A rebuilt box gets its modules back.** After the apps, a rebuild installs again the modules the old box had, each the way the **Modules** window installs it. The check before the rebuild lists them, and the report has one line per module. A plain restore of the box installs nothing and leaves this machine's modules as they are. ([ReCasaOS/CasaOS-AppManagement#126](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/126), [ReCasaOS/CasaOS-UI#340](https://github.com/ReCasaOS/CasaOS-UI/pull/340))
+- **A rebuilt box gets its virtual machines back when their disks are on the machine.** The VM module keeps a copy of the definitions of its VMs, and the backup of the box holds that copy: definitions only, never a disk. Once the modules are back, a rebuild defines the VMs again, with their fixed address and their start with the box. The check lists the VMs it will put back and those whose disk is not on this machine, and the report has one line per VM. ([ReCasaOS/CasaOS-VirtManagement#25](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/25), [ReCasaOS/CasaOS-AppManagement#129](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/129), [ReCasaOS/CasaOS-UI#345](https://github.com/ReCasaOS/CasaOS-UI/pull/345))
+- The install check clones a box, restores a box's place on a relay's network and rebuilds a box with a module ([ReCasaOS/CasaOS-Install#540](https://github.com/ReCasaOS/CasaOS-Install/pull/540), [ReCasaOS/CasaOS-Install#546](https://github.com/ReCasaOS/CasaOS-Install/pull/546), [ReCasaOS/CasaOS-Install#558](https://github.com/ReCasaOS/CasaOS-Install/pull/558)).
+
+### Changed
+
+- **The advice to leave a relay says what leaving costs.** Where a box could do without its relay, the advice now says that leaving gives up the box's place on the relay's private network, and its public name with it. ([ReCasaOS/CasaOS#255](https://github.com/ReCasaOS/CasaOS/pull/255))
+
+install check: result added after the check
+
 ## [0.5.288] - 2026-12-07
 
 Components: CasaOS-UI `v0.4.299` (was `v0.4.298`). The others as in v0.5.287.
