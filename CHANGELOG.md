@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.292] - 2026-12-07
+
+Components: CasaOS `v0.4.158` (was `v0.4.157`), CasaOS-UI `v0.4.302` (was `v0.4.301`). The others as in v0.5.291.
+
+Docs: ReCasaOS/docs#27 (the terminal's key login, Statistics by app, the CasaOS log); the key file button and `.ppk` files of this release are not described yet.
+
+### Added
+
+- **The terminal takes a key file, PuTTY's `.ppk` included.** A **Choose a key file** button in the terminal reads the private key from a file instead of a paste. A `.ppk` file of version 3 is read as it is, with or without a passphrase (ed25519, RSA, ECDSA). A `.ppk` of the older version 2 is refused with what to do: open it in PuTTYgen 0.75 or later and save it again as version 3. ([ReCasaOS/CasaOS#262](https://github.com/ReCasaOS/CasaOS/issues/262), [ReCasaOS/CasaOS#266](https://github.com/ReCasaOS/CasaOS/pull/266), [ReCasaOS/CasaOS-UI#354](https://github.com/ReCasaOS/CasaOS-UI/pull/354))
+- **The terminal does not ask for the key again while the dashboard tab stays open.** The key and its passphrase are kept in the tab's memory only: closing or reloading the tab, Logout, a refused login or **Use another key** forgets them. Nothing is stored on the box or in the browser. ([ReCasaOS/CasaOS-UI#354](https://github.com/ReCasaOS/CasaOS-UI/pull/354))
+- **An invitation to the Discord server**: a card on top of the dashboard, to close once per account, and an icon in the contact bar. ([ReCasaOS/CasaOS-UI#353](https://github.com/ReCasaOS/CasaOS-UI/pull/353))
+
+### Fixed
+
+- **A file left by macOS in the start scripts' folder is no longer run.** A `._` side file copied into `/etc/casaos/start.d` was run as a script at every start, failed, and made the log say "one or more start scripts failed"; names that start with a dot are now skipped. ([ReCasaOS/CasaOS-Common#20](https://github.com/ReCasaOS/CasaOS-Common/pull/20), [ReCasaOS/CasaOS#265](https://github.com/ReCasaOS/CasaOS/pull/265))
+
+install check: result added after the check
+
 ## [0.5.291] - 2026-12-07
 
 Components: CasaOS `v0.4.157` (was `v0.4.156`), CasaOS-UI `v0.4.301` (was `v0.4.300`). The others as in v0.5.290.
