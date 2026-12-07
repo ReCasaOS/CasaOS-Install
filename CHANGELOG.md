@@ -2,6 +2,29 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.291] - 2026-12-07
+
+Components: CasaOS `v0.4.157` (was `v0.4.156`), CasaOS-UI `v0.4.301` (was `v0.4.300`). The others as in v0.5.290.
+
+Docs: none yet, the terminal's key login and the new Statistics list are not described on docs.recasaos.org; a docs pull request follows.
+
+### Added
+
+- **The terminal logs in with a private key.** On a machine whose user has no password (the images of Oracle Cloud, AWS and other providers), type the user name, then paste the private key at the `Password:` prompt (OpenSSH or PEM); a key protected by a passphrase asks for it. The key is used for that connection only: it is not stored on the box and not written to a log. A login that fails says why (the passphrase is missing or wrong, the text is not a key, the server refused this user, no SSH server answers on that port). Hardware keys (`sk-`) are not supported. ([ReCasaOS/CasaOS#262](https://github.com/ReCasaOS/CasaOS/issues/262), [ReCasaOS/CasaOS#263](https://github.com/ReCasaOS/CasaOS/pull/263), [ReCasaOS/CasaOS-UI#350](https://github.com/ReCasaOS/CasaOS-UI/pull/350))
+- **Statistics lists the apps folded over their containers, as the Logs page does.** The line of an app shows the whole app, the sum of its containers; opening it picks one container, with its image and its alert settings. An app of one container has nothing to open. ([ReCasaOS/CasaOS-UI#352](https://github.com/ReCasaOS/CasaOS-UI/pull/352))
+
+### Changed
+
+- **The CasaOS log reads line by line, in colour.** In the Logs tab of the CasaOS window, each line shows its time, its level in colour and its message, then its fields dimmed; warnings and errors are tinted, and a click opens a line with every field. Only the last 1 000 lines are shown, and the download still gives the whole file. ([ReCasaOS/CasaOS-UI#351](https://github.com/ReCasaOS/CasaOS-UI/pull/351))
+- The terminal only talks to this box's own SSH server: it checks the server's host key against the box's, and refuses another server on the port with its own message. A box whose SSH host keys cannot be read gets no terminal, and is told so. ([ReCasaOS/CasaOS#263](https://github.com/ReCasaOS/CasaOS/pull/263))
+
+### Fixed
+
+- **The Account menu no longer draws a button over its text.** In Portuguese and French, on an account without a password, "Set a password" covered the line beside it; the menu now wraps. On the sign-in page, the "Use your password instead" link has a line of its own instead of touching the passkey button. Reported by kendikaku. ([ReCasaOS/CasaOS#254](https://github.com/ReCasaOS/CasaOS/issues/254), [ReCasaOS/CasaOS-UI#348](https://github.com/ReCasaOS/CasaOS-UI/pull/348))
+- A sign-in made right after Logout is no longer undone by an answer that belonged to the session before. ([ReCasaOS/CasaOS-UI#342](https://github.com/ReCasaOS/CasaOS-UI/pull/342))
+
+install check: result added after the check
+
 ## [0.5.290] - 2026-12-07
 
 Components: CasaOS `v0.4.156` (was `v0.4.155`). The others as in v0.5.289.
