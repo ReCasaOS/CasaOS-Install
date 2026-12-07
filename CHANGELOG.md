@@ -22,7 +22,13 @@ This release is held as a pre-release: see `release/PRERELEASE`.
 
 - **The advice to leave a relay says what leaving costs.** Where a box could do without its relay, the advice now says that leaving gives up the box's place on the relay's private network, and its public name with it. ([ReCasaOS/CasaOS#255](https://github.com/ReCasaOS/CasaOS/pull/255))
 
-install check: result added after the check
+### Proof
+
+The release run 47783628044 signed and published the installer on 2026-12-07 at 08:51Z as a pre-release; the promote job did not run, since `release/PRERELEASE` holds the release. All 19 install-check legs were green on the first try. The lock file of the release (`components.lock`) names CasaOS `v0.4.155`, CasaOS-AppManagement `v0.4.157` (`6660dba8`) and CasaOS-UI `v0.4.300` (`acaa3240`).
+
+On the three legs that run the box steps, the rebuild step reached its report with the app restored and the `mcp` module installed again, and the new clone step reached its report with the app restored and every schedule and sync that came with the backup left switched off. Inside these two steps, no check was skipped.
+
+Not proven by this run: the step that restores a box's place on a relay's network is in the **Fleet relay** step, which did not run on any leg (the repository variable `RELAY_REPO` is not set), so that part rests on the component's tests and on a trial in containers. No leg has a virtual machine: putting the machines back rests on the tests of the VM module and of AppManagement. The windows were not seen in a browser, and nothing here ran on a real box, which is why the release is held.
 
 ## [0.5.288] - 2026-12-07
 
