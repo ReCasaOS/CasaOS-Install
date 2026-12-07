@@ -28,7 +28,9 @@ The release run 47783628044 signed and published the installer on 2026-12-07 at 
 
 On the three legs that run the box steps, the rebuild step reached its report with the app restored and the `mcp` module installed again, and the new clone step reached its report with the app restored and every schedule and sync that came with the backup left switched off. Inside these two steps, no check was skipped.
 
-Not proven by this run: the step that restores a box's place on a relay's network is in the **Fleet relay** step, which did not run on any leg (the repository variable `RELAY_REPO` is not set), so that part rests on the component's tests and on a trial in containers. No leg has a virtual machine: putting the machines back rests on the tests of the VM module and of AppManagement. The windows were not seen in a browser, and nothing here ran on a real box, which is why the release is held.
+The release run itself did not exercise the restore of a box's place on a relay's network: that check is in the **Fleet relay** step, which did not run on any leg while the repository variable `RELAY_REPO` was not set. The variable was then set, and the install check was run again on this release (run 47794185588, all 19 legs green): on the three legs that run the step, with a relay started on the runner, the box was node `1` at `100.64.0.1` before the backup, the same node at the same address after a restore on a machine whose Tailscale was off and whose state file was gone, and the same again after a second restore with Tailscale running.
+
+Not proven: no leg has a virtual machine, so putting the machines back rests on the tests of the VM module and of AppManagement. The windows were not seen in a browser, and nothing here ran on a real box, which is why the release is held.
 
 ## [0.5.288] - 2026-12-07
 
