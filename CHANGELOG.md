@@ -20,7 +20,9 @@ Docs: ReCasaOS/docs#24 (the FAQ: a failed update also says why, as one word).
 - The anonymous statistics' `update_failed` also carries why the run failed, when the installer can tell, as one word of a closed list (the README lists them), never the text of an error; the Docker step is split into `docker`, `docker_install` and `docker_answer`. ([ReCasaOS/CasaOS#261](https://github.com/ReCasaOS/CasaOS/pull/261), [ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
 - The install check's rebuild leg also checks that a rebuilt box has its virtual machine again. ([ReCasaOS/CasaOS-Install#583](https://github.com/ReCasaOS/CasaOS-Install/pull/583))
 
-install check: result added after the check
+### Proof
+
+The release run 47813064228 signed and published the installer on 2026-12-07; the 19 install-check legs were green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS `v0.4.156`. On the fresh Debian 13 and Ubuntu 26.04 machines Docker 29.10.1 came from Docker's own repository and get.docker.com was not run; on Raspberry Pi OS 32-bit it came from get.docker.com, as before. No leg had another package manager running, a broken package source or a Docker that would not start: those paths, the causes they name and the wait are proven by `scripts/test-install-distribution.sh` (with the real `pgrep` and real processes for the wait), not on a machine.
 
 ## [0.5.289] - 2026-12-07
 
