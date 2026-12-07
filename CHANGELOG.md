@@ -18,7 +18,9 @@ Docs: ReCasaOS/docs#27 (the terminal's key login, Statistics by app, the CasaOS 
 
 - **A file left by macOS in the start scripts' folder is no longer run.** A `._` side file copied into `/etc/casaos/start.d` was run as a script at every start, failed, and made the log say "one or more start scripts failed"; names that start with a dot are now skipped. ([ReCasaOS/CasaOS-Common#20](https://github.com/ReCasaOS/CasaOS-Common/pull/20), [ReCasaOS/CasaOS#265](https://github.com/ReCasaOS/CasaOS/pull/265))
 
-install check: result added after the check
+### Proof
+
+The release run 47922586598 signed and published the installer on 2026-12-07; the 19 install-check legs were green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS `v0.4.158` and CasaOS-UI `v0.4.302`. No leg logs in through the terminal or leaves a dot file in `/etc/casaos/start.d`: the `.ppk` login was proven before the release by the tests of ReCasaOS/CasaOS#266, on key files written by PuTTY's own `puttygen` (version 3 read, version 2 refused), and on a stack with a key-only SSH server, as that pull request describes; the key kept for the tab by the tests of ReCasaOS/CasaOS-UI#354; the skipped dot files by the test of ReCasaOS/CasaOS-Common#20. Not seen: a real box, and a `.ppk` written by PuTTY on Windows.
 
 ## [0.5.291] - 2026-12-07
 
