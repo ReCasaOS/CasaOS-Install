@@ -453,8 +453,11 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    outputs:
+      promoted: ${{ steps.latest.outputs.promoted }}
     steps:
       - name: Make it the latest release
+        id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -467,3 +470,40 @@ jobs:
             exit 0
           fi
           gh release edit "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --prerelease=false --latest
+          echo "promoted=true" >> "${GITHUB_OUTPUT}"
+
+  # Says the release in #releases of the Discord server, once it is the latest
+  # one: a pre-release is announced to nobody. It reads the published notes, runs
+  # no code of the repository and cannot write to it; a message that does not
+  # leave changes nothing of the release. Without the secret it does nothing. A
+  # release promoted by hand is not announced: no run does that promotion.
+  announce:
+    name: Announce the release on Discord
+    needs: [promote]
+    if: needs.promote.outputs.promoted == 'true'
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    steps:
+      - name: Post the notes to the releases channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_RELEASES_WEBHOOK}" ]; then
+            echo "DISCORD_RELEASES_WEBHOOK is not set: nothing is announced."
+            exit 0
+          fi
+          gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --json body,url > release.json
+          # Discord refuses an embed description over 4096 characters; the notes
+          # can name anybody, so no mention in them reaches a member
+          jq --arg tag "${GITHUB_REF_NAME}" '{
+            allowed_mentions: { parse: [] },
+            embeds: [{
+              title: ("ReCasaOS " + $tag),
+              url: .url,
+              color: 12514560,
+              description: (if (.body | length) > 3500 then .body[0:3500] + "\n..." else .body end)
+            }]
+          }' release.json > payload.json
+          curl -fsS -H 'Content-Type: application/json' --data-binary @payload.json "${DISCORD_RELEASES_WEBHOOK}"

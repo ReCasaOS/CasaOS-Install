@@ -78,6 +78,16 @@ for name in assemble sign install-check; do
     if job "${name}" | grep -qE '^ +contents: write$'; then fail "the ${name} job can write to the repository"; fi
 done
 
+# the announcement comes after the promotion, cannot write to the repository,
+# cannot fail the release, and alone gets the Discord webhook
+case "$(needs_of announce)" in *promote*) ;; *) fail "the announcement does not wait for the promotion" ;; esac
+job announce | grep -qxF "    if: needs.promote.outputs.promoted == 'true'" || fail "a release that was not promoted is announced"
+job announce | grep -qxF '    continue-on-error: true' || fail "a failed announcement fails the release"
+if job announce | grep -qE '^ +(contents|id-token|attestations): write$|uses: '; then fail "the announce job can write, or runs an action"; fi
+[ "$(grep -cE 'secrets\.DISCORD_RELEASES_WEBHOOK' "${workflow}")" = "$(job announce | grep -cE 'secrets\.DISCORD_RELEASES_WEBHOOK')" ] ||
+    fail "the Discord webhook is given to a job other than announce"
+job announce | grep -qF 'allowed_mentions: { parse: [] }' || fail "the announcement can mention members"
+
 # build provenance and an SBOM: attested by the job that publishes, which alone
 # gets the OIDC token
 for p in id-token attestations; do
