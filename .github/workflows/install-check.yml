@@ -1098,6 +1098,117 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT "${base}/backup/schedules?confirm_shared=true" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json' -d "${on}")" = 200
           settle
 
+      # A rebuilt box gets its virtual machines back: the VM module is installed, a machine is
+      # made (shut off, a blank disk), the box is backed up, and the machine is deleted while
+      # its disk stays, as on new hardware that received the old disks. The rebuild must define
+      # it again under the same name, with the same disk. On one leg only: libvirt and QEMU are
+      # heavy to install. A run that could not check this says SKIPPED, so it is not taken for
+      # a proof.
+      - name: A virtual machine of the box, back after a rebuild
+        if: ${{ matrix.arch == 'amd64' && matrix.docker == 'preinstalled' }}
+        run: |
+          set -euo pipefail
+          trap 'echo "the virtual machine step stopped at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
+          api() { curl -fsS "$@" -H "Authorization: ${CASA_TOKEN}" -H 'content-type: application/json'; }
+          base="${CASA_URL}/v2/app_management"
+          virt="${CASA_URL}/v2/virt_management"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")"
+          if [ "${code}" = 400 ] || [ "${code}" = 404 ]; then echo "this release cannot rebuild a box"; exit 0; fi
+          test "${code}" = 204
+
+          # to a file first: a reader that leaves early would end the install with its pipe
+          sudo /usr/bin/casaos module install virt --yes </dev/null >virt-module.out 2>&1 || true
+          if ! grep -q '^CASAOS_MODULE_RESULT - virt ok ' virt-module.out; then
+            tail -n 5 virt-module.out
+            echo "SKIPPED: the virt module cannot be installed here: the virtual machines of a rebuilt box are not checked"
+            exit 0
+          fi
+          # whatever happens next, the runner is left without the machine and the module
+          vm_id="" vm_disk=""
+          leave() {
+            [ -z "${vm_id}" ] || curl -sS -o /dev/null -X DELETE "${virt}/vms/${vm_id}?delete_disks=true" -H "Authorization: ${CASA_TOKEN}" || true
+            [ -z "${vm_disk}" ] || sudo rm -f "${vm_disk}"
+            sudo /usr/bin/casaos module remove virt --yes </dev/null >/dev/null 2>&1 || true
+          }
+          trap leave EXIT
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null "${virt}/vms" -H "Authorization: ${CASA_TOKEN}" && break
+            sleep 2
+          done
+
+          api -X POST "${virt}/vms" -d '{"title":"install-check","vcpus":1,"memory_mib":256,"disk_gib":1,"start":false,"autostart":false}' \
+            | jq -c '.data | {id, name, state, disks: [.disks[].path]}' | tee vm.json
+          vm_id="$(jq -r '.id' vm.json)"
+          vm_name="$(jq -r '.name' vm.json)"
+          vm_disk="$(jq -r '.disks[0]' vm.json)"
+          test -n "${vm_name}" && test "${vm_name}" != null
+          sudo test -f "${vm_disk}"
+          # the module keeps a copy of the definition, which the backup of the box takes
+          for _ in $(seq 1 30); do
+            sudo test -s "/var/lib/casaos/virt-definitions/${vm_name}.xml" && break
+            sleep 2
+          done
+          sudo test -s "/var/lib/casaos/virt-definitions/${vm_name}.xml"
+          sudo jq -e --arg n "${vm_name}" '.vms | map(select(.name == $n and .title == "install-check")) | length == 1' /var/lib/casaos/virt-definitions/index.json >/dev/null
+
+          before="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; sleep 1
+          api -X POST "${base}/backup/system" -d '{"destination":"smoke","hold_still":true}' | jq -c .
+          run=""
+          for _ in $(seq 1 60); do
+            run="$(api "${base}/backup/runs" | jq -c --arg b "${before}" '.data // [] | map(select(.app == "casaos-system" and .restore != true and .started_at > $b)) | first // empty')"
+            [ -n "${run}" ] && [ "$(jq -r '.finished_at' <<<"${run}")" != "0001-01-01T00:00:00Z" ] && break
+            sleep 3
+          done
+          echo "box backup run: ${run}"
+          test -n "${run}"
+          test "$(jq -r '.error // ""' <<<"${run}")" = ""
+          box_stamp="$(jq -r '.stamp' <<<"${run}")"
+
+          # new hardware: libvirt does not know the machine, its disk is there
+          api -X DELETE "${virt}/vms/${vm_id}" | jq -c .
+          gone="${vm_id}"; vm_id=""
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "${virt}/vms/${gone}" -H "Authorization: ${CASA_TOKEN}")" = 404
+          if sudo virsh -c qemu:///system dominfo "${vm_name}" >/dev/null 2>&1; then echo "libvirt still has ${vm_name}"; exit 1; fi
+          sudo test -f "${vm_disk}"
+
+          api "${base}/backup/rebuild/check?destination=smoke" | tee vm-check.json | jq -c '.data | {box_stamps: .box_stamps[0:2], vms}'
+          jq -e --arg s "${box_stamp}" '.data.box_stamps | index($s) != null' vm-check.json >/dev/null
+          if ! jq -e '.data | has("vms")' vm-check.json >/dev/null; then
+            # a release that brings virtual machines back names them: an older one is not a failure
+            if [ "$(printf '%s\n' v0.4.157 "${CASAOS_APP_MANAGEMENT_TAG}" | sort -V | head -n 1)" = v0.4.157 ]; then
+              echo "the check names no virtual machine, and this AppManagement (${CASAOS_APP_MANAGEMENT_TAG}) brings them back"
+              exit 1
+            fi
+            echo "SKIPPED: this release does not bring virtual machines back: they are not checked"
+            exit 0
+          fi
+          jq -e '.data.vms | map(select(.title == "install-check" and .disks_found == true)) | length == 1' vm-check.json >/dev/null
+
+          api -X POST "${base}/backup/rebuild" -d "{\"destination\":\"smoke\",\"box_stamp\":\"${box_stamp}\",\"apps\":[]}" | jq -c .
+          job=""
+          for _ in $(seq 1 400); do
+            # the box restore stops services and restarts the gateway: no answer is not a failure
+            job="$(curl -sS --max-time 10 "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}" | jq -c '.data // empty' 2>/dev/null || true)"
+            case "$(jq -r '.phase // ""' <<<"${job:-null}")" in report|failed|interrupted) break ;; esac
+            sleep 3
+          done
+          echo "rebuild: ${job}"
+          test "$(jq -r '.phase' <<<"${job}")" = report
+          jq -e --arg n "${vm_name}" '.vms | map(select(.name == $n and .title == "install-check" and .state == "restored")) | length == 1' <<<"${job}" >/dev/null
+          # libvirt has it again, shut off, on the same disk, and the module shows it
+          sudo virsh -c qemu:///system dominfo "${vm_name}" | tee vm-dominfo.txt
+          grep -Eq '^State: +shut off' vm-dominfo.txt
+          sudo virsh -c qemu:///system dumpxml --inactive "${vm_name}" | grep -F "${vm_disk}" >/dev/null
+          back="$(api "${virt}/vms" | jq -c --arg n "${vm_name}" '.data | map(select(.name == $n)) | first // empty')"
+          echo "the machine after the rebuild: $(jq -c '{id, name, title, state, managed}' <<<"${back}")"
+          test "$(jq -r '.title' <<<"${back}")" = install-check
+          test "$(jq -r '.managed' <<<"${back}")" = true
+          vm_id="$(jq -r '.id' <<<"${back}")"
+          api -X DELETE "${base}/backup/rebuild" | jq -c .data
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "${base}/backup/rebuild" -H "Authorization: ${CASA_TOKEN}")" = 204
+          # closing the report removes the copy the rebuild handed to the module
+          sudo test ! -e /var/lib/casaos/virt-definitions-restored
+
       # A backup somebody asks for carries a retention since v0.4.84: once it has
       # landed, older backups of that app at that destination beyond `keep` are
       # deleted, by the arithmetic a schedule already used. Two backups with
