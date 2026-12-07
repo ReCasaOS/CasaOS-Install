@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.287] - 2026-12-07
+
+Components: CasaOS-UserService `v0.4.45` (was `v0.4.44`), CasaOS-Gateway `v0.4.47` (was `v0.4.46`), CasaOS-UI `v0.4.298` (was `v0.4.297`), module `mcp` `v0.6.1` (was `v0.6.0`). The others as in v0.5.286.
+
+Docs: ReCasaOS/docs#14 (sign in without a password).
+
+### Added
+
+- **An account without a password.** An account that has passkeys can drop its password. Next to **Password**, click **Edit**, then **Go passwordless** and **Confirm with a passkey**: the password is erased, two-factor authentication is turned off, the other sessions are signed out, and the box shows 8 recovery codes once, to copy or download. The account then signs in with **Sign in with a passkey**, or with **Sign in with a recovery code** (each code signs in once). Every step that asked for the password (adding or deleting a passkey, **Sign out everywhere else**, new recovery codes) takes **Confirm with a passkey** or a recovery code instead, on every account that has passkeys. The last passkey of an account without a password cannot be deleted. **Set a password** brings the password back and removes the recovery codes; the passkeys stay. Where passkeys do not work (at an IP address, or through remote access), only a recovery code signs this account in: keep your password if you use remote access often. The shell reset `casaos-user-service -ru` also removes the account's recovery codes. ([ReCasaOS/CasaOS-UserService#27](https://github.com/ReCasaOS/CasaOS-UserService/pull/27), [ReCasaOS/CasaOS-Gateway#28](https://github.com/ReCasaOS/CasaOS-Gateway/pull/28), [ReCasaOS/CasaOS-UI#337](https://github.com/ReCasaOS/CasaOS-UI/pull/337))
+
+### Changed
+
+- **AI access counts the account routes as never offered.** The passkey, recovery-code and passwordless routes are listed among those an assistant is never given, so the AI access status counts them there. ([ReCasaOS/ReCasaOS-MCP#24](https://github.com/ReCasaOS/ReCasaOS-MCP/pull/24))
+
+### Fixed
+
+- **No `NvidiaGPUInfoList error` in the log of a box without an NVIDIA card.** Each opening of the sign-in page ran `nvidia-smi` even where it is not installed, and logged an error. The box now checks that the tool exists first. Thanks to [@fumetasing](https://github.com/fumetasing) ([ReCasaOS/CasaOS-UserService#26](https://github.com/ReCasaOS/CasaOS-UserService/pull/26)).
+
 ## [0.5.286] - 2026-12-06
 
 Components: CasaOS-UI `v0.4.297` (was `v0.4.296`). The others as in v0.5.285.
