@@ -34,6 +34,12 @@ Docs: ReCasaOS/docs#22 (the merge of /DATA warns and asks to type I AM SURE).
 
 - **Changing the merged storage of `/DATA` asks to type `I AM SURE` again.** In the **Merge storages** window, a warning and a typed confirmation were meant to come before a change to a `/DATA` that holds files. They never showed: the window lost the answer about the size of `/DATA` and went straight on, **Remove merged storage** included. The warning and the confirmation are back, as soon as `/DATA` holds a file, and also when its size cannot be read. The running apps are then stopped and started again by the window itself. A merged storage outside `/DATA` is not concerned. The fault dates from before the fork. ([ReCasaOS/CasaOS-UI#346](https://github.com/ReCasaOS/CasaOS-UI/pull/346))
 
+### Proof
+
+The release run 47780266555 signed and published the installer on 2026-12-07 at 08:29Z, and the promote job made it the latest release at 08:57Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.299` (`a895f89e`), which is `v0.4.298` plus the one commit of this fix.
+
+What the legs do not prove: none of them opens the **Merge storages** window. The fix rests on the tests of the component (three new ones, two of which fail without it; the 231 tests of the Storage screens pass on the tagged commit). It was not walked in a browser, nor on a real box.
+
 ## [0.5.287] - 2026-12-07
 
 Components: CasaOS-UserService `v0.4.45` (was `v0.4.44`), CasaOS-Gateway `v0.4.47` (was `v0.4.46`), CasaOS-UI `v0.4.298` (was `v0.4.297`), module `mcp` `v0.6.1` (was `v0.6.0`). The others as in v0.5.286.
