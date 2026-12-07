@@ -16,6 +16,10 @@ Docs: ReCasaOS/docs#19 (no switch on a box without a card); docs/gpu.md of this 
 
 - **Privileged is on one line.** In the same card, the name *Privileged* sat on a line of its own, above its switch. The name is now inside the switch, like *Use the GPU*. ([ReCasaOS/CasaOS-UI#344](https://github.com/ReCasaOS/CasaOS-UI/pull/344))
 
+### Proof
+
+The release run 47708026307 signed and published the installer on 2026-12-06 at 22:13Z, and the promote job made it the latest release at 22:44Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.297` (`fb32510e`); the other components are those of v0.5.285. Every leg installs the new dashboard and signs in, but no leg opens an app's settings: the two changes are proven by the dashboard tests only (no switch without a card, the switch kept on a service that has it on, the name of *Privileged* inside its switch; 87 tests of the settings form). Not seen: the card in a browser, a real box.
+
 ## [0.5.285] - 2026-12-06
 
 Components: CasaOS-Gateway `v0.4.46` (was `v0.4.45`), module `mcp` `v0.6.0` (was `v0.5.0`). The others as in v0.5.284.
