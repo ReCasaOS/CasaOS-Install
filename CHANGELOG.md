@@ -2,6 +2,26 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.290] - 2026-12-07
+
+Components: CasaOS `v0.4.156` (was `v0.4.155`). The others as in v0.5.289.
+
+Docs: ReCasaOS/docs#24 (the FAQ: a failed update also says why, as one word).
+
+### Fixed
+
+- **A first install no longer stops at Docker because of a repository of the machine.** On Debian and Ubuntu, Docker now comes from Docker's own repository, as it already did on the derivatives: get.docker.com ran apt strictly and stopped at the first package source of the machine that answered an error, while the installer's own refresh of the package lists lets such a source through. A refresh that fails is said, and the install goes on; only Docker's packages missing stops it. Raspberry Pi OS 32-bit and the Red Hat family keep get.docker.com. ([ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
+- **The install waits for another package manager.** On a machine just started, unattended-upgrades holds dpkg's lock, and Docker's install failed on it at once; it now waits up to ten minutes. ([ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
+- **A Docker that is not running is started.** The check meant to start it ended the install before it tried. ([ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
+
+### Changed
+
+- **A failed Docker install says why and what to do** (another package manager's lock, an interrupted dpkg, a repository that answers an error, no name resolution, download.docker.com unreachable, no Docker package for this release, a distribution get.docker.com refuses), instead of "Installation failed, please try again." ([ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
+- The anonymous statistics' `update_failed` also carries why the run failed, when the installer can tell, as one word of a closed list (the README lists them), never the text of an error; the Docker step is split into `docker`, `docker_install` and `docker_answer`. ([ReCasaOS/CasaOS#261](https://github.com/ReCasaOS/CasaOS/pull/261), [ReCasaOS/CasaOS-Install#584](https://github.com/ReCasaOS/CasaOS-Install/pull/584))
+- The install check's rebuild leg also checks that a rebuilt box has its virtual machine again. ([ReCasaOS/CasaOS-Install#583](https://github.com/ReCasaOS/CasaOS-Install/pull/583))
+
+install check: result added after the check
+
 ## [0.5.289] - 2026-12-07
 
 Components: CasaOS `v0.4.155` (was `v0.4.154`), CasaOS-AppManagement `v0.4.157` (was `v0.4.156`), CasaOS-UI `v0.4.300` (was `v0.4.299`), module `virt` `v0.2.11` (was `v0.2.10`). The others as in v0.5.288.
