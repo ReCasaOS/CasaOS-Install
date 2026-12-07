@@ -157,3 +157,56 @@ An app is listed when one of its running containers was given the card, that is,
 ## After an operating system upgrade
 
 When you upgrade the operating system to a new version from the dashboard, the box pauses third-party package sources. NVIDIA's stays paused until you turn it back on. Until then the toolkit keeps working, but it is no longer updated.
+
+## A card for a virtual machine
+
+A virtual machine can have a whole graphics card to itself, for example to run CUDA or other AI work in a Linux VM with no screen. This is a different thing from **Use the GPU** above: the card goes to the machine, not to the apps.
+
+### What reserving does
+
+Open a virtual machine managed by the dashboard, then its **Graphics card** tab. Each card of the box has a line. **Reserve for virtual machines** hands the card over to virtual machines.
+
+- **The apps lose the card.** From then on no app sees it. An app that asks for it starts without it, and its settings read `Kept for virtual machines`.
+- **The box does not stop anything for you.** If a running app uses the card, the window lists it and the button stays blocked until you stop that app yourself.
+- **The box does not restart.**
+- **The box's own screen can go dark.** Reserving the card that drives the box's own screen turns that screen off. The dashboard stays reachable over the network; the confirmation says so.
+- **The box remembers.** When it starts again, it tries to take the card again. If it cannot, the tab says why.
+
+To end the reservation, press **Give back to the box** on the card's line. It is refused while a running virtual machine holds the card. Virtual machines that had the card keep it in their settings, and do not start until the card is reserved again.
+
+A card moved to another slot is shown as moved. Give it back, then reserve it at its new place.
+
+Then switch the card on for a virtual machine that is turned off. The machine sees it as a graphics card plugged into it. If the card has its own sound output (HDMI audio, for instance), that goes along with the card.
+
+### What the box must have
+
+The tab says, for each card, whether it can be given to a virtual machine, and if not, why. Two things have to be true on the box itself. If either is missing, the tab refuses the card and says so.
+
+1. **VT-d (Intel) or AMD-Vi (AMD) is on in the BIOS.** It is sometimes called IOMMU or virtualization for I/O, and is separate from the plain virtualization switch.
+2. **The kernel uses it.** Some kernels leave the IOMMU off on Intel. Ubuntu 22.04 does. On a box that boots with GRUB, as Debian and Ubuntu do by default:
+   1. Add `intel_iommu=on` to the kernel's command line, in `GRUB_CMDLINE_LINUX_DEFAULT` of `/etc/default/grub`.
+   2. Run `sudo update-grub`.
+   3. Reboot.
+
+   The dashboard does not write this line for you, and it reads the real state of the box rather than guess it from the version.
+
+### A group shared with other devices
+
+The IOMMU puts devices in groups, and a group goes to a virtual machine as a whole. When the card's group holds something else, such as a disk controller or a network card, the tab refuses it and says why.
+
+The box does not work around this. Kernel options that force the groups apart weaken the wall between the virtual machine and the box, so the dashboard does not offer them. On some boards, a different slot puts the card in a group of its own.
+
+### The driver goes inside the virtual machine
+
+The box installs nothing for this. Install the card's driver inside the virtual machine, as you would on a computer of its own. For NVIDIA, check it there with `nvidia-smi`.
+
+### What it does not do
+
+- It does not share a card between the box and a virtual machine. A reserved card belongs to virtual machines.
+- It refuses the only graphics card of a box: that card stays with the box.
+- It needs a virtual machine that uses UEFI firmware. A machine that uses BIOS is refused.
+- It does not connect or remove a card while the machine runs. Turn the machine off first.
+- It does not take a live snapshot or pause a machine that holds a card. A snapshot of a machine that is off is still allowed.
+- While a machine holds a card, all of its memory is kept for it while it runs.
+- A virtual machine created outside the dashboard that holds the card is named on the card's line. The dashboard does not check that machine's own starts.
+- It does not install a driver, on the box or in the machine, and it writes nothing to the box's boot configuration.
