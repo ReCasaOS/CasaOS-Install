@@ -277,13 +277,14 @@ run fedora 43 eval "${MAIN}"
 ! grep -qE 'epel-release|^wget|mergerfs-2' "${CALLS}" || fail "fedora got EPEL or the mergerfs rpm: $(calls)"
 
 # --- Docker -------------------------------------------------------------------
-for f in Docker_Blocked_By_Podman Fix_Kernel_Modules_Extra Check_Docker_Running Check_Docker_Install Check_Docker_Install_Final Install_Docker; do
+for f in Docker_Blocked_By_Podman Fix_Kernel_Modules_Extra Check_Docker_Running Check_Docker_Install Check_Docker_Install_Final Install_Docker \
+    Wait_For_Package_Manager Run_Logged Run_Get_Docker Docker_Failure_Cause Docker_Install_Failed; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
 MINIMUM_DOCKER_VERSION=20
 PREFIX="${WORK}/prefix"
-for tool in mkdir grep; do ln -s "$(command -v "${tool}")" "${BIN}/${tool}"; done
+for tool in mkdir grep tee; do ln -s "$(command -v "${tool}")" "${BIN}/${tool}"; done
 for tool in docker systemctl sleep curl; do ln -s stub "${BIN}/${tool}"; done
 no_reboot() { ! grep -qE "^(reboot|shutdown|init|systemctl reboot)" "${CALLS}"; }
 
@@ -379,7 +380,7 @@ fresh
 hook rpm 'exit 1'
 hook curl 'exit 1'
 run rocky 9.5 Install_Docker
-grep -qF "[1] Installation failed, please try again." <<<"${out}" || fail "no podman: ${out}"
+grep -qF "[1] Docker could not be installed: the messages above say why. Fix that, then run this installer again." <<<"${out}" || fail "no podman: ${out}"
 
 # /etc/apt is made on Debian, not on the family
 for pair in "rocky 9.5 absent" "debian 12 present"; do
