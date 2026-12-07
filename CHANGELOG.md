@@ -20,6 +20,10 @@ Docs: ReCasaOS/docs#14 (sign in without a password).
 
 - **No `NvidiaGPUInfoList error` in the log of a box without an NVIDIA card.** Each opening of the sign-in page ran `nvidia-smi` even where it is not installed, and logged an error. The box now checks that the tool exists first. Thanks to [@fumetasing](https://github.com/fumetasing) ([ReCasaOS/CasaOS-UserService#26](https://github.com/ReCasaOS/CasaOS-UserService/pull/26)).
 
+### Proof
+
+The release run 47766532371 signed and published the installer on 2026-12-07 at 07:13Z, and the promote job made it the latest release at 07:41Z. All 19 install-check legs were green, the optional Armbian and Raspberry Pi OS legs included. The lock file of the release (`components.lock`) names CasaOS-UserService `v0.4.45` (`0ad2a902`), CasaOS-Gateway `v0.4.47` (`7a3d244f`) and CasaOS-UI `v0.4.298` (`7eccec4d`), and its module catalogue names `mcp` `v0.6.1` (`918002af`); the other components are those of v0.5.286. Every leg installs the new dashboard and signs in with a password, but no leg adds a passkey: the account without a password is proven by the tests of the accounts service, the Gateway and the dashboard, and, before the merge, by the three run together in Docker and driven from Edge with two virtual authenticators. There, two passkeys were added, the account dropped its password and showed its 8 codes, which were downloaded, it signed in with a passkey and with a recovery code, the old password was refused, the last passkey could not be deleted, new codes replaced the old ones, at the IP address a recovery code signed in and **Set a password** brought the password back, and `-ru` removed the codes. Not seen: a real box, a phone.
+
 ## [0.5.286] - 2026-12-06
 
 Components: CasaOS-UI `v0.4.297` (was `v0.4.296`). The others as in v0.5.285.
