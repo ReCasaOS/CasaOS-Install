@@ -23,7 +23,9 @@ Docs: none yet, the terminal's key login and the new Statistics list are not des
 - **The Account menu no longer draws a button over its text.** In Portuguese and French, on an account without a password, "Set a password" covered the line beside it; the menu now wraps. On the sign-in page, the "Use your password instead" link has a line of its own instead of touching the passkey button. Reported by kendikaku. ([ReCasaOS/CasaOS#254](https://github.com/ReCasaOS/CasaOS/issues/254), [ReCasaOS/CasaOS-UI#348](https://github.com/ReCasaOS/CasaOS-UI/pull/348))
 - A sign-in made right after Logout is no longer undone by an answer that belonged to the session before. ([ReCasaOS/CasaOS-UI#342](https://github.com/ReCasaOS/CasaOS-UI/pull/342))
 
-install check: result added after the check
+### Proof
+
+The release run 47894930664 signed and published the installer on 2026-12-07; the 19 install-check legs were green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS `v0.4.157` and CasaOS-UI `v0.4.301`. No leg logs in through the terminal, opens Statistics or reads the CasaOS log: the key login was proven before the release on a stack with a key-only SSH server (ed25519 and RSA keys, with and without a passphrase, a second SSH server on another port refused), and by the tests of ReCasaOS/CasaOS#263; the Statistics list, the log and the Account menu by the captures and the tests of their pull requests. The reporter of ReCasaOS/CasaOS#262 logged in with his key on his own machine after the release. Not seen: a box whose SSH host keys cannot be read.
 
 ## [0.5.290] - 2026-12-07
 
