@@ -28,7 +28,9 @@ Docs: none yet; a line on MEGA in the backup destinations page is owed.
 
 - **MEGA as a backup destination.** **Backup destinations** now offers **MEGA**, filled in with the account's email (`user`), its password (`pass`, kept hidden) and `hard_delete`. Set `hard_delete` to `true`: otherwise the space old backups free stays in MEGA's rubbish bin and counts against the account's storage. An account with two-factor sign-in cannot be used, because the code it asks for expires before the next backup. ([ReCasaOS/CasaOS-UI#357](https://github.com/ReCasaOS/CasaOS-UI/pull/357))
 
-install check: result added after the check
+### Proof
+
+The release run 48017819659 signed and published the installer on 2026-12-08; every install-check leg was green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.304`. No leg backs up to MEGA: the destination was checked before the release against rclone v1.76.0 (a MEGA remote is created at once with its password stored obscured, and a wrong login is refused with rclone's own error) and in the dashboard, where picking MEGA fills in its three fields and its help line. No backup to a real MEGA account has been tried yet.
 
 ## [0.5.293] - 2026-12-08
 
