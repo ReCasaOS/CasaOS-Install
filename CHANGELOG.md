@@ -12,7 +12,9 @@ Docs: none yet; the page owed on rebuilding an app's images will describe the ca
 
 - **Rebuild images says what it is doing.** The progress card of a rebuild stayed on "Starting update" with an empty bar for as long as the build ran, which is minutes on a real stack. It now reads **Building the images**, with the step the build is on below it (the service, the step's number, the command) and a bar that follows the steps, then moves on to the start of the app. ([ReCasaOS/CasaOS-AppManagement#132](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/132), [ReCasaOS/CasaOS-UI#359](https://github.com/ReCasaOS/CasaOS-UI/pull/359))
 
-install check: result added after the check
+### Proof
+
+The release run 48038904829 signed and published the installer on 2026-12-08, and the release was offered to boxes as Latest. Every install-check leg was green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian x86 and Raspberry Pi OS included) except the optional Armbian arm64 leg, which never started its install: Armbian's download link answered 403 for the image. The lock file of the release (`components.lock`) names CasaOS-AppManagement `v0.4.159` and CasaOS-UI `v0.4.307`. No leg rebuilds an app: the steps were checked before the release by the CasaOS-AppManagement tests (the lines of a real build output turned into steps) and the CasaOS-UI tests (the card's line). The card has not been seen on a real build yet.
 
 ## [0.5.296] - 2026-12-08
 
