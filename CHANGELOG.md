@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.299] - 2026-12-08
+
+Components: as in v0.5.298.
+
+Docs: none, the statistics FAQ does not list the cause words.
+
+### Changed
+
+- **A failed services' check says which service did not run.** When the check at the end of an install or an update fails, the anonymous statistics now carry, with the step `services`, the service that did not run, as a word of a closed list (`gateway_not_running`, `message_bus_not_running`, `user_service_not_running`, `local_storage_not_running`, `app_management_not_running`, `rclone_not_running`, `casaos_not_running`), never the text of an error. Until now only the Docker steps named a cause. ([ReCasaOS/CasaOS-Install#604](https://github.com/ReCasaOS/CasaOS-Install/pull/604))
+
+install check: result added after the check
+
 ## [0.5.298] - 2026-12-08
 
 Components: CasaOS-UI `v0.4.308` (was `v0.4.307`). The others as in v0.5.297.
