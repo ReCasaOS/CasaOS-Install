@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.295] - 2026-12-08
+
+Components: CasaOS-UI `v0.4.305` (was `v0.4.304`). The others as in v0.5.294.
+
+Docs: none; the screens the docs describe are the desktop ones, which do not change.
+
+### Fixed
+
+- **The new dashboard on a phone.** The app filters (All, Running, Stopped, Updates) get their own row under the title instead of a column of squeezed circles. The "Drag icons to sort" tip, which ran off the screen, is no longer shown on a phone, where icons cannot be dragged. A last tile alone on its row (Network with three tiles) takes the whole width, so its rate stays on one line. The graphics card chosen for the top of the home now shows as a tile on a phone too; it was left out. ([ReCasaOS/CasaOS-UI#355](https://github.com/ReCasaOS/CasaOS-UI/pull/355))
+
+### Changed
+
+- **A lighter top and app list on a phone.** The beta bar fits on one line: the Beta tag stays, and "Back to the classic dashboard" becomes an icon. The system support badge shows its icon alone while the end of support is far off; an end that is near keeps its words. App cards are shorter, and their version line is left to the app's settings. ([ReCasaOS/CasaOS-UI#355](https://github.com/ReCasaOS/CasaOS-UI/pull/355))
+
+install check: result added after the check
+
 ## [0.5.294] - 2026-12-08
 
 Components: CasaOS-UI `v0.4.304` (was `v0.4.303`). The others as in v0.5.293.
