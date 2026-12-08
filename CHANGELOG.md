@@ -12,7 +12,9 @@ Docs: none, the statistics FAQ does not list the cause words.
 
 - **A failed services' check says which service did not run.** When the check at the end of an install or an update fails, the anonymous statistics now carry, with the step `services`, the service that did not run, as a word of a closed list (`gateway_not_running`, `message_bus_not_running`, `user_service_not_running`, `local_storage_not_running`, `app_management_not_running`, `rclone_not_running`, `casaos_not_running`), never the text of an error. Until now only the Docker steps named a cause. ([ReCasaOS/CasaOS-Install#604](https://github.com/ReCasaOS/CasaOS-Install/pull/604))
 
-install check: result added after the check
+### Proof
+
+The release run 48127709597 signed and published the installer on 2026-12-08, and the release was offered to boxes as Latest. Every install-check leg was green at the first try except the optional Raspberry Pi OS 32-bit leg, which never booted its machine: the runner's own apt got 404s from Ubuntu's ports mirror (gst-plugins-base) while installing the tools of the leg. The tests of the services' check (`scripts/test-install-undo.sh`) show the cause it now leaves; no leg makes a service fail, so the cause has not been seen coming from a real box yet.
 
 ## [0.5.298] - 2026-12-08
 
