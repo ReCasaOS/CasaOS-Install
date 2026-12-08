@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.300] - 2026-12-08
+
+Components: CasaOS-UI `v0.4.309` (was `v0.4.308`). The others as in v0.5.299.
+
+Docs: none; the pages on the Settings menu describe its categories and its search, not what the menu does when a window closes.
+
+### Changed
+
+- **The Settings menu comes back when a window of it closes.** Opening a setting that has its own window (Global variables, Accounts, Alerts and the others) shut the menu, which had to be reopened for each setting. The menu now comes back when the window closes, on the category it was on, with the search as it was, and on a phone inside that category; the row that opened the window has the focus again. It stays shut when the window led to another page, when another window is still open over it, or when the window was not opened from the menu. ([ReCasaOS/CasaOS#269](https://github.com/ReCasaOS/CasaOS/issues/269), [ReCasaOS/CasaOS-UI#367](https://github.com/ReCasaOS/CasaOS-UI/pull/367), [ReCasaOS/CasaOS-UI#368](https://github.com/ReCasaOS/CasaOS-UI/pull/368))
+
+### Fixed
+
+- **The search of the Settings menu on a phone.** The magnifier of the search field was tiny on a touch screen and sat in the top corner of the field. It is now a full-size icon centred in the field, and the text typed is large enough that an iPhone no longer zooms in on the field. ([ReCasaOS/CasaOS-UI#366](https://github.com/ReCasaOS/CasaOS-UI/pull/366))
+
+install check: result added after the check
+
 ## [0.5.299] - 2026-12-08
 
 Components: as in v0.5.298.
