@@ -2,6 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.298] - 2026-12-08
+
+Components: CasaOS-UI `v0.4.308` (was `v0.4.307`). The others as in v0.5.297.
+
+Docs: none yet; the pages that show the Settings menu still carry the three-column captures and will be redone on this release.
+
+### Changed
+
+- **The Settings menu is sorted into categories.** The three long columns give way to seven categories: Display, System, Storage and backups, Docker and apps, Accounts and access, Monitoring, Updates. On a PC the list sits on the left and the open category on the right, its rows grouped in cards; on a phone the list comes first and a category opens over it, with a link to go back. Every row is still there, in one category only, and none changes what it does. The arrow keys, Home and End move between categories, the menu reopens on the category last used, and Updates carries the version and the dot that says an update waits. An account that may not change settings keeps Display alone. ([ReCasaOS/CasaOS#269](https://github.com/ReCasaOS/CasaOS/issues/269), [ReCasaOS/CasaOS-UI#361](https://github.com/ReCasaOS/CasaOS-UI/pull/361))
+- **The buttons of the Settings menu say what they do.** A button that opens a window of settings reads **Configure**: Wallpaper, WebUI Port, Docker data and Automatic app updates now follow that word. Docker cleanup reads **Clean up…**, the dots saying that a window comes before anything is deleted. ([ReCasaOS/CasaOS-UI#363](https://github.com/ReCasaOS/CasaOS-UI/pull/363))
+
+### Added
+
+- **Search in the Settings menu.** A field at the top of the menu finds a setting by its name, in the language shown or in English, case and accents ignored, and by a few usual words such as smb or 2fa. Every category with a match shows under its title; `/` puts the cursor in the field. ([ReCasaOS/CasaOS-UI#362](https://github.com/ReCasaOS/CasaOS-UI/pull/362))
+- **The Settings menu in every language.** The 28 languages other than English, French and Brazilian Portuguese get the words of the menu they lacked, and Brazilian Portuguese its three missing labels (Global variables, Private registries, Address monitoring). These translations were not read by native speakers: corrections are welcome. ([ReCasaOS/CasaOS-UI#364](https://github.com/ReCasaOS/CasaOS-UI/pull/364))
+
+### Fixed
+
+- **Files on a phone: the menu opens in the Files window.** With Files open as a window over the dashboard, a tap on the menu button showed nothing: the list of places (Root, Shared, Trash and the others) slid in behind the window. It now opens inside the window, over the file list, and closes on a tap beside it, on Escape or once a place is picked. The same goes for FilesDrop, Shared and Trash. ([ReCasaOS/CasaOS#268](https://github.com/ReCasaOS/CasaOS/issues/268), [ReCasaOS/CasaOS-UI#360](https://github.com/ReCasaOS/CasaOS-UI/pull/360))
+
+install check: result added after the check
+
 ## [0.5.297] - 2026-12-08
 
 Components: CasaOS-AppManagement `v0.4.159` (was `v0.4.158`), CasaOS-UI `v0.4.307` (was `v0.4.306`). The others as in v0.5.296.
