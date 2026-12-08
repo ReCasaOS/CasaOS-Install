@@ -700,8 +700,9 @@ systemctl() {
     echo "\${state}"
 }
 sleep() { echo "\$1" >>"${BOX}/slept"; }
-Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || exit 1; }
+Show() { echo "Show \$*"; [[ "\$1" != 1 ]] || { echo "cause=\${INSTALL_CAUSE}"; exit 1; }; }
 EOF
+        take Service_Failure_Cause
         take Check_Service_status
         echo "Check_Service_status"
         echo "echo PASSED"
@@ -724,12 +725,14 @@ pass "the services share one wait"
 
 check_run never activating && fail "a service that never starts passes the check"
 grep -q "casaos-gateway.service is not running" "${BOX}/out" || fail "the service that did not start is not named: $(cat "${BOX}/out")"
+grep -qx "cause=gateway_not_running" "${BOX}/out" || fail "the cause does not name the gateway: $(cat "${BOX}/out")"
 (($(slept) >= 20 && $(slept) <= 30)) || fail "the check waited $(slept) seconds for a service that never starts, not about 20"
 pass "a service that never starts fails the check, after a bounded wait"
 
 # both services are running at the first look, and the second is down at the next
 check_run dies active active active failed && fail "a service that stops right after it started passes the check"
 grep -q "casaos.service" "${BOX}/out" || fail "the service that stopped is not named: $(cat "${BOX}/out")"
+grep -qx "cause=casaos_not_running" "${BOX}/out" || fail "the cause does not name casaos: $(cat "${BOX}/out")"
 pass "a service that stops right after it started fails the check"
 
 ###############################################################################

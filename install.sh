@@ -2144,12 +2144,28 @@ Clean_Temp_Files() {
 # shortcut: nothing is asked of the gateway over the network (its port may be
 # HTTPS alone, or bound off the loopback); upgrade to that if a release ever
 # ships services that run and do not answer.
+# The cause update-failed carries when a service fails the check: the service, as
+# a word of the README's list; other for one this list does not know.
+Service_Failure_Cause() {
+    case "$1" in
+    casaos-gateway.service) INSTALL_CAUSE=gateway_not_running ;;
+    casaos-message-bus.service) INSTALL_CAUSE=message_bus_not_running ;;
+    casaos-user-service.service) INSTALL_CAUSE=user_service_not_running ;;
+    casaos-local-storage.service) INSTALL_CAUSE=local_storage_not_running ;;
+    casaos-app-management.service) INSTALL_CAUSE=app_management_not_running ;;
+    rclone.service) INSTALL_CAUSE=rclone_not_running ;;
+    casaos.service) INSTALL_CAUSE=casaos_not_running ;;
+    *) INSTALL_CAUSE=other ;;
+    esac
+}
+
 Check_Service_status() {
     local waited=0
     for SERVICE in "${CASA_SERVICES[@]}"; do
         Show 2 "Checking ${SERVICE}..."
         until [[ $(${sudo_cmd} systemctl is-active "${SERVICE}") == "active" ]]; do
             if ((waited >= SERVICE_WAIT)); then
+                Service_Failure_Cause "${SERVICE}"
                 Show 1 "${SERVICE} is not running, Please reinstall."
                 exit 1
             fi
@@ -2161,6 +2177,7 @@ Check_Service_status() {
     sleep "${SERVICE_SETTLE}"
     for SERVICE in "${CASA_SERVICES[@]}"; do
         if [[ $(${sudo_cmd} systemctl is-active "${SERVICE}") != "active" ]]; then
+            Service_Failure_Cause "${SERVICE}"
             Show 1 "${SERVICE} stopped right after it started, Please reinstall."
             exit 1
         fi
