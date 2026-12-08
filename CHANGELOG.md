@@ -6,13 +6,15 @@ All notable changes to the CasaOS fork installer are documented here.
 
 Components: CasaOS-UI `v0.4.306` (was `v0.4.305`). The others as in v0.5.295.
 
-Docs: none yet; the Statistics page of the docs does not describe the new switch.
+Docs: the Statistics page describes the switch ([ReCasaOS/docs#28](https://github.com/ReCasaOS/docs/pull/28)).
 
 ### Added
 
 - **The processor as a percent of the machine, in Statistics.** A switch next to the periods shows a processor percent either as Docker gives it, a percent of one core (0 to 400 % on four cores, still the default), or as a percent of the whole machine (0 to 100 %). It applies to the list, the apps summed from their containers, the figure, the charts, their (max) lines, the limit line and the table. The chart says which percent it shows, and the choice is kept for each account. Alert thresholds are not changed: the Alert settings now say what a processor threshold is compared with (the container's limit, or the machine when it has none; the machine; a virtual machine's own processors). ([ReCasaOS/CasaOS-UI#358](https://github.com/ReCasaOS/CasaOS-UI/pull/358), requested in [ReCasaOS/CasaOS#267](https://github.com/ReCasaOS/CasaOS/issues/267))
 
-install check: result added after the check
+### Proof
+
+The release run 48024576143 signed and published the installer on 2026-12-08; every install-check leg was green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.306`. No leg opens Statistics: the switch was checked before the release by the CasaOS-UI tests and on a dashboard mock, where the list, the figure, the charts and the table change to a percent of the machine and the chart caption says so. It has not been seen on a real box yet, and keeping the choice after a reload is proven by tests only.
 
 ## [0.5.295] - 2026-12-08
 
