@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.294] - 2026-12-08
+
+Components: CasaOS-UI `v0.4.304` (was `v0.4.303`). The others as in v0.5.293.
+
+Docs: none yet; a line on MEGA in the backup destinations page is owed.
+
+### Added
+
+- **MEGA as a backup destination.** **Backup destinations** now offers **MEGA**, filled in with the account's email (`user`), its password (`pass`, kept hidden) and `hard_delete`. Set `hard_delete` to `true`: otherwise the space old backups free stays in MEGA's rubbish bin and counts against the account's storage. An account with two-factor sign-in cannot be used, because the code it asks for expires before the next backup. ([ReCasaOS/CasaOS-UI#357](https://github.com/ReCasaOS/CasaOS-UI/pull/357))
+
+install check: result added after the check
+
 ## [0.5.293] - 2026-12-08
 
 Components: CasaOS-AppManagement `v0.4.158` (was `v0.4.157`), CasaOS-UI `v0.4.303` (was `v0.4.302`). The others as in v0.5.292.
