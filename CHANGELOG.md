@@ -16,7 +16,9 @@ Docs: none; the pages on the Settings menu describe its categories and its searc
 
 - **The search of the Settings menu on a phone.** The magnifier of the search field was tiny on a touch screen and sat in the top corner of the field. It is now a full-size icon centred in the field, and the text typed is large enough that an iPhone no longer zooms in on the field. ([ReCasaOS/CasaOS-UI#366](https://github.com/ReCasaOS/CasaOS-UI/pull/366))
 
-install check: result added after the check
+### Proof
+
+The release run 48155100704 signed and published the installer on 2026-12-08, and the release was offered to boxes as Latest. Every install-check leg was green at the first try, the optional ones included (Rocky Linux and AlmaLinux 9 and 10, Armbian x86 and arm64, Raspberry Pi OS). The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.309`. No leg opens the Settings menu: the return of the menu was checked before the release by the CasaOS-UI tests, one of them with the real menu and a real window, and in a browser against the mock server (Global variables, Accounts, Fleet, API widgets with its editor over it, the Web UI port closed with Escape, a confirmation closed with Escape, and Private registries at a phone width); the magnifier was measured there at a phone width. Not seen: a real box, a real phone, Firefox and Safari; saving a new port, running an update and closing its log were read in the code, not walked.
 
 ## [0.5.299] - 2026-12-08
 
