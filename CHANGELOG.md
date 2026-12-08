@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.293] - 2026-12-08
+
+Components: CasaOS-AppManagement `v0.4.158` (was `v0.4.157`), CasaOS-UI `v0.4.303` (was `v0.4.302`). The others as in v0.5.292.
+
+Docs: none yet; a page on rebuilding an app's images is owed.
+
+### Added
+
+- **An app whose images are built on the box can be updated: Rebuild images.** A compose file with `build:` sections names images no registry holds, so **Check then update** never found anything for it. Its card now has **Rebuild images**: the box builds the images again from the sources that are on it, on base images pulled afresh, then recreates the containers. It fetches no new source: put the new code on the box first. A build that fails leaves the app as it runs, and an app that does not hold on the new image (a container that exits with an error, restarts in a loop or reports itself unhealthy) gets the previous image back. The entry is refused, with the reason, for an app whose Dockerfile is not beside its compose file, which is the case of an app installed from the dashboard; it serves a stack started by hand from its source folder. An app deployed from a git repository keeps its Repository tab. ([ReCasaOS/CasaOS-AppManagement#131](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/131), [ReCasaOS/CasaOS-UI#356](https://github.com/ReCasaOS/CasaOS-UI/pull/356))
+
+install check: result added after the check
+
 ## [0.5.292] - 2026-12-07
 
 Components: CasaOS `v0.4.158` (was `v0.4.157`), CasaOS-UI `v0.4.302` (was `v0.4.301`). The others as in v0.5.291.
