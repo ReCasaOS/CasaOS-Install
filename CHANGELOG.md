@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.297] - 2026-12-08
+
+Components: CasaOS-AppManagement `v0.4.159` (was `v0.4.158`), CasaOS-UI `v0.4.307` (was `v0.4.306`). The others as in v0.5.296.
+
+Docs: none yet; the page owed on rebuilding an app's images will describe the card.
+
+### Fixed
+
+- **Rebuild images says what it is doing.** The progress card of a rebuild stayed on "Starting update" with an empty bar for as long as the build ran, which is minutes on a real stack. It now reads **Building the images**, with the step the build is on below it (the service, the step's number, the command) and a bar that follows the steps, then moves on to the start of the app. ([ReCasaOS/CasaOS-AppManagement#132](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/132), [ReCasaOS/CasaOS-UI#359](https://github.com/ReCasaOS/CasaOS-UI/pull/359))
+
+install check: result added after the check
+
 ## [0.5.296] - 2026-12-08
 
 Components: CasaOS-UI `v0.4.306` (was `v0.4.305`). The others as in v0.5.295.
