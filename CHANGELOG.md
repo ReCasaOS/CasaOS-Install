@@ -22,7 +22,9 @@ Docs: none yet; the pages that show the Settings menu still carry the three-colu
 
 - **Files on a phone: the menu opens in the Files window.** With Files open as a window over the dashboard, a tap on the menu button showed nothing: the list of places (Root, Shared, Trash and the others) slid in behind the window. It now opens inside the window, over the file list, and closes on a tap beside it, on Escape or once a place is picked. The same goes for FilesDrop, Shared and Trash. ([ReCasaOS/CasaOS#268](https://github.com/ReCasaOS/CasaOS/issues/268), [ReCasaOS/CasaOS-UI#360](https://github.com/ReCasaOS/CasaOS-UI/pull/360))
 
-install check: result added after the check
+### Proof
+
+The release run 48119664743 signed and published the installer on 2026-12-08, and the release was offered to boxes as Latest. Every install-check leg was green at the first try, the optional ones included (Rocky Linux and AlmaLinux 9 and 10, Armbian x86 and arm64, Raspberry Pi OS). The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.308`. No leg opens the Settings menu or Files at a phone width: both were checked before the release by the CasaOS-UI tests and in a browser against the mock server (the menu on a PC and at a phone width, search, the keyboard; the Files window at 390 px, FilesDrop, Shared and Trash included). Not seen: a real box, a real phone, a tablet width for the menu, and the 28 added languages read by native speakers.
 
 ## [0.5.297] - 2026-12-08
 
