@@ -28,7 +28,9 @@ Docs: none; the screens the docs describe are the desktop ones, which do not cha
 
 - **A lighter top and app list on a phone.** The beta bar fits on one line: the Beta tag stays, and "Back to the classic dashboard" becomes an icon. The system support badge shows its icon alone while the end of support is far off; an end that is near keeps its words. App cards are shorter, and their version line is left to the app's settings. ([ReCasaOS/CasaOS-UI#355](https://github.com/ReCasaOS/CasaOS-UI/pull/355))
 
-install check: result added after the check
+### Proof
+
+The release run 48020107095 signed and published the installer on 2026-12-08; 18 of the 19 install-check legs were green at the first try. The DietPi leg failed before the installer ran: DietPi's own first boot was still at install stage 1 after twenty minutes. Run again, it was green, so all 19 legs passed, and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.305`. No leg looks at the dashboard on a phone: the layout was checked before the release on the mock dev server at 375 × 812 and by the tests of ReCasaOS/CasaOS-UI#355. Not seen: a real phone on a real box.
 
 ## [0.5.294] - 2026-12-08
 
