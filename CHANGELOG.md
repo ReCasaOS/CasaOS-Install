@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.302] - 2026-12-09
+
+Components: CasaOS `v0.4.159` (was `v0.4.158`). The others as in v0.5.301.
+
+Docs: none; the pages on System packages do not describe the reboot notice.
+
+### Fixed
+
+- **The reboot notice of System packages stayed after a reboot.** After a package update that needed a reboot, the System packages window kept its yellow "a reboot is needed" notice for good, whether the box was restarted from ReCasaOS or over SSH: the notice also read a line of the last update's log, and that log survives a reboot. The notice now follows only the system's own marker, which a reboot clears, so it shows while a reboot is really pending and goes away after it. Boxes whose log already holds that line are fixed too. ([ReCasaOS/CasaOS#272](https://github.com/ReCasaOS/CasaOS/issues/272), [ReCasaOS/CasaOS#274](https://github.com/ReCasaOS/CasaOS/pull/274))
+
+install check: result added after the check
+
 ## [0.5.301] - 2026-12-09
 
 Components: CasaOS-UI `v0.4.310` (was `v0.4.309`). The others as in v0.5.300.
