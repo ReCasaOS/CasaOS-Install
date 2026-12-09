@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.301] - 2026-12-09
+
+Components: CasaOS-UI `v0.4.310` (was `v0.4.309`). The others as in v0.5.300.
+
+Docs: none; the pages on the dashboard do not say which network interface the network figures follow.
+
+### Fixed
+
+- **The network figures stayed at 0 on a phone.** The network card and the health strip of the dashboard follow one network interface, the one picked in the card's menu, and that pick is kept by each browser. A browser where nothing had been picked, such as a phone, followed the first interface of the list, which on a box with two ports can be the one with no cable: the figures stayed at 0 Bytes/s there while a computer showed the real traffic. With nothing picked, the dashboard now follows the interface that has carried the most traffic, and keeps it while the page is open, as long as it is still there. A pick made in the card's menu still wins at once. ([ReCasaOS/CasaOS#270](https://github.com/ReCasaOS/CasaOS/issues/270), [ReCasaOS/CasaOS-UI#369](https://github.com/ReCasaOS/CasaOS-UI/pull/369), [ReCasaOS/CasaOS-UI#370](https://github.com/ReCasaOS/CasaOS-UI/pull/370))
+- **The network card when the interfaces change.** A pick kept for an adapter that has since been unplugged made the network card fail and emptied the whole side panel. When an interface took the place of another in the list, its curve inherited the other's points and its first rate was wrong; rates are now worked out from the same interface's previous sample. Going to another interface and back no longer drops the live points of its curve, nor reads the history again. ([ReCasaOS/CasaOS-UI#369](https://github.com/ReCasaOS/CasaOS-UI/pull/369), [ReCasaOS/CasaOS-UI#370](https://github.com/ReCasaOS/CasaOS-UI/pull/370), [ReCasaOS/CasaOS-UI#371](https://github.com/ReCasaOS/CasaOS-UI/pull/371))
+
+install check: result added after the check
+
 ## [0.5.300] - 2026-12-08
 
 Components: CasaOS-UI `v0.4.309` (was `v0.4.308`). The others as in v0.5.299.
