@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.303] - 2026-12-09
+
+Components: CasaOS-UI `v0.4.311` (was `v0.4.310`). The others as in v0.5.302.
+
+Docs: ReCasaOS/docs#34
+
+### Changed
+
+- **An app's settings as a list of sections.** The **Settings** tab of an app's settings window shows its sections (Image, General, Network, Volumes, Environment, Devices and command, Resources, Container) as a list, one shown at a time, in the style of the Settings menu. Each entry keeps its one-line summary; a section with a field to correct turns red, and a failed save opens it. A bar at the bottom says whether something changed, with **Discard** and **Save and apply** (it recreates only the containers whose definition changed, so it is not a full restart). The Environment section has a filter. Leaving the tab with unsaved changes now asks first. On a phone the sections become a row of pills and the fields go to one column. Nothing changes in the compose file that is written. ([ReCasaOS/CasaOS#275](https://github.com/ReCasaOS/CasaOS/issues/275), [ReCasaOS/CasaOS-UI#373](https://github.com/ReCasaOS/CasaOS-UI/pull/373))
+- **More apps get an icon of their own.** When a Docker image is typed in the install or settings form, or a compose file without CasaOS details is imported, the icon is now looked up on [dashboardicons.com](https://dashboardicons.com/) first, and on icon.casaos.io only when dashboardicons has none. On the 183 apps of the CasaOS store, the guess finds an icon for 119 apps instead of 65. Installed apps keep the icon they have. ([ReCasaOS/CasaOS-UI#374](https://github.com/ReCasaOS/CasaOS-UI/pull/374))
+
+install check: result added after the check
+
 ## [0.5.302] - 2026-12-09
 
 Components: CasaOS `v0.4.159` (was `v0.4.158`). The others as in v0.5.301.
