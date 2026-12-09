@@ -12,7 +12,9 @@ Docs: none; the pages on System packages do not describe the reboot notice.
 
 - **The reboot notice of System packages stayed after a reboot.** After a package update that needed a reboot, the System packages window kept its yellow "a reboot is needed" notice for good, whether the box was restarted from ReCasaOS or over SSH: the notice also read a line of the last update's log, and that log survives a reboot. The notice now follows only the system's own marker, which a reboot clears, so it shows while a reboot is really pending and goes away after it. Boxes whose log already holds that line are fixed too. ([ReCasaOS/CasaOS#272](https://github.com/ReCasaOS/CasaOS/issues/272), [ReCasaOS/CasaOS#274](https://github.com/ReCasaOS/CasaOS/pull/274))
 
-install check: result added after the check
+### Proof
+
+The release run 48300851462 signed and published the installer on 2026-12-09, and the release was offered to boxes as Latest. Every install-check leg was green, the optional ones included (Rocky Linux and AlmaLinux 9 and 10, Armbian x86 and arm64, Raspberry Pi OS); one leg, the published bundle on amd64 with the current Docker, failed at its first try because port 443 was already taken on the runner when the gateway started, so the gateway served no HTTPS, and it was green when run again with nothing changed. The lock file of the release (`components.lock`) names CasaOS `v0.4.159`. No leg reboots a box after a package update: the fix was checked before the release by a CasaOS test that fails without it (a log holding the reboot line, and no reboot marker, gives no notice) and by the existing test with the marker present. Not seen: a real box, the reporter's Oracle Cloud VM.
 
 ## [0.5.301] - 2026-12-09
 
