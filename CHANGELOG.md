@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.304] - 2026-12-10
+
+Components: CasaOS-UI `v0.4.313` (was `v0.4.311`; `v0.4.312` was tagged but never published). The others as in v0.5.303.
+
+Docs: none yet; the pages on an app's settings, the app menu and App launching will follow.
+
+### Changed
+
+- **An app's menu in sections.** The menu of an app card groups its entries in labelled sections, in the style of the Settings menu, and works from the keyboard: arrows move in it, Escape closes it and gives the focus back to its button. ([ReCasaOS/CasaOS#273](https://github.com/ReCasaOS/CasaOS/issues/273), [ReCasaOS/CasaOS-UI#372](https://github.com/ReCasaOS/CasaOS-UI/pull/372), [ReCasaOS/CasaOS-UI#379](https://github.com/ReCasaOS/CasaOS-UI/pull/379))
+- **An app's settings window, second round.** The head shows only the app's name, with a green, yellow or red dot for its state instead of the "Running" badge; the tabs sit on one line (it scrolls sideways on a phone); a line separates the section list from the options. The **Compose** tab has **Validate** (the local checks and the dry run the box already does; an error points to its line) and **Copy**. The Environment tab is now **Environment (.env)**, with **Hide values** and **Import .env file** (the import fills the editor; **Apply** still saves it). ([ReCasaOS/CasaOS#275](https://github.com/ReCasaOS/CasaOS/issues/275), [ReCasaOS/CasaOS-UI#376](https://github.com/ReCasaOS/CasaOS-UI/pull/376))
+- **Open every installed app in a new tab, on every device.** Settings, App launching has a new switch, **Open installed apps in a new tab**: every installed app opens in a new tab, apps installed later included, while the built-in ones (Files, App Store, Statistics...) stay inside. The App launching choices are now kept on the box for the account, not only in one browser. ([ReCasaOS/CasaOS#276](https://github.com/ReCasaOS/CasaOS/issues/276), [ReCasaOS/CasaOS-UI#378](https://github.com/ReCasaOS/CasaOS-UI/pull/378))
+
+### Fixed
+
+- **The three-lines button did nothing on a phone.** In portrait, the button at the left of the top bar opens the side panel of the classic home screen; the Beta home has no side panel, so there it did nothing. It now shows only with the classic home. ([ReCasaOS/CasaOS#277](https://github.com/ReCasaOS/CasaOS/issues/277), [ReCasaOS/CasaOS-UI#377](https://github.com/ReCasaOS/CasaOS-UI/pull/377))
+
+install check: result added after the check
+
 ## [0.5.303] - 2026-12-09
 
 Components: CasaOS-UI `v0.4.311` (was `v0.4.310`). The others as in v0.5.302.
