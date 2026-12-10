@@ -16,7 +16,9 @@ Docs: none yet.
 - **A protected share no longer shuts the guest shares.** Creating a share protected by an account refused macOS, Time Machine and smbclient on every guest share. The guest shares now keep working next to a protected one, and a box already in that state is fixed at the next start. With both kinds of share, a client has to connect to the protected share with its account's name. ([ReCasaOS/CasaOS#283](https://github.com/ReCasaOS/CasaOS/issues/283), [ReCasaOS/CasaOS#288](https://github.com/ReCasaOS/CasaOS/pull/288))
 - **A stalled download no longer holds an install or update for hours.** The installer's downloads now give up after 15 s without a connection or 60 s without data, then retry, instead of waiting up to about 2 h 30. A slow download that still moves is not cut. ([ReCasaOS/CasaOS-Install#616](https://github.com/ReCasaOS/CasaOS-Install/issues/616), [ReCasaOS/CasaOS-Install#620](https://github.com/ReCasaOS/CasaOS-Install/pull/620))
 
-install check: result added after the check
+### Proof
+
+The release run 48491105812 signed and published the installer on 2026-12-10, and the release was offered to boxes as Latest. Every install-check leg was green at its first try, the optional ones included. The step that stopped v0.5.305, a backup destination saved through the API to a plain folder and then checked, passed on the legs that run it. The lock file of the release (`components.lock`) names CasaOS `v0.4.161`, CasaOS-AppManagement `v0.4.161` and CasaOS-UI `v0.4.315`. No leg makes a nested backup exclusion, a `${VAR}` container port, a protected share next to a guest share or a stalled download: those were checked before the release by the tests of CasaOS-AppManagement#135 (with real restic and rclone runs), CasaOS-AppManagement#136, CasaOS#288 and CasaOS-Install#620. Not seen: a real box, a real Mac.
 
 ## [0.5.305] - 2026-12-10
 
