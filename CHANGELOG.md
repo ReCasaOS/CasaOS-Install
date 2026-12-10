@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.308] - 2026-12-10
+
+Components: CasaOS `v0.4.163` (was `v0.4.162`), CasaOS-LocalStorage `v0.4.80` (was `v0.4.79`), CasaOS-AppManagement `v0.4.163` (was `v0.4.162`), CasaOS-UI `v0.4.317` (was `v0.4.316`). The others as in v0.5.307.
+
+Docs: none yet; the pages on Alerts and on Git apps will follow.
+
+### Added
+
+- **Alerts on an NVMe drive's own health.** Beside the temperature, sector and SMART alerts of v0.5.307, an NVMe drive is now followed through its health log: an alert when its spare space falls under the threshold its maker set, one for each critical warning it raises (temperature, reliability degraded, media read-only, volatile memory backup failed...), saying what to do, and one when it has used 90 %, then 100 %, of the life its maker rates it for. Warnings and spare space tell when they are back to normal; wear does not go back. ([ReCasaOS/CasaOS#278](https://github.com/ReCasaOS/CasaOS/issues/278), [ReCasaOS/CasaOS-LocalStorage#54](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/54), [ReCasaOS/CasaOS#289](https://github.com/ReCasaOS/CasaOS/pull/289))
+- **An Override tab for apps deployed from Git.** The owner edits, in the app's settings, the compose override file beside the repository's compose file (`docker-compose.override.yml` beside `docker-compose.yml`): extra volumes, environment, `x-casaos` icon and title, without a terminal and without touching a tracked file. Applying checks the file with the repository's compose files, warns before saving one that gives a service privileged mode, host networking or devices, then starts the app again on its current build, without rebuilding; if it does not start, the previous override is put back. Git updates keep the file and read it. The tab says when the repository tracks a file of that name, and when `COMPOSE_FILE` in the `.env` leaves it out. Backups do not hold the override yet. ([ReCasaOS/CasaOS#287](https://github.com/ReCasaOS/CasaOS/issues/287), [ReCasaOS/CasaOS-AppManagement#138](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/138), [ReCasaOS/CasaOS-UI#387](https://github.com/ReCasaOS/CasaOS-UI/pull/387))
+- **Add a variable to an app's `.env` without its syntax.** Above the editor of the `.env` tab, a Name, a Value and an Add button write the line for you, quoted when the value needs it; a name already there gets its line changed instead of a second one. Nothing is saved before Apply. ([ReCasaOS/CasaOS#275](https://github.com/ReCasaOS/CasaOS/issues/275), [ReCasaOS/CasaOS-UI#388](https://github.com/ReCasaOS/CasaOS-UI/pull/388))
+
+### Changed
+
+- **Frosted glass on the menus and the Settings panel.** The account menu, the app menu, the sort and "+" menus above the apps, the wallpaper's right-click menu and the Settings panel are frosted glass, in the light and the dark theme, like the dashboard's cards. Phones, browsers without the blur and a system set to reduce transparency keep solid menus, and so do the large windows. ([ReCasaOS/CasaOS#273](https://github.com/ReCasaOS/CasaOS/issues/273), [ReCasaOS/CasaOS-UI#389](https://github.com/ReCasaOS/CasaOS-UI/pull/389))
+
+install check: result added after the check
+
 ## [0.5.307] - 2026-12-10
 
 Components: CasaOS `v0.4.162` (was `v0.4.161`), CasaOS-LocalStorage `v0.4.79` (was `v0.4.78`), CasaOS-AppManagement `v0.4.162` (was `v0.4.161`), CasaOS-UI `v0.4.316` (was `v0.4.315`). The others as in v0.5.306.
