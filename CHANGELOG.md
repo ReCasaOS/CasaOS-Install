@@ -14,7 +14,9 @@ Docs: none yet; the pages on Alerts and on Git apps will follow.
 - **The env files a Git app's clone lacks, written with its first deployment.** When the compose file of an app deployed from Git reads an `env_file` the repository does not have (such as `backend/.env` beside a committed `backend/env.example`), the app's window shows it before the first deployment, prefilled from the example beside it, and the box writes it with the deployment. No terminal needed. ([ReCasaOS/CasaOS#286](https://github.com/ReCasaOS/CasaOS/issues/286), [ReCasaOS/CasaOS-AppManagement#137](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/137), [ReCasaOS/CasaOS-UI#386](https://github.com/ReCasaOS/CasaOS-UI/pull/386))
 - **Each drive on the Storage card.** From two drives on, the Storage card of the new dashboard lists every drive with its name, what it holds and a bar, red when the drive is almost full; four at most, then a `+N` line. ([ReCasaOS/CasaOS-UI#375](https://github.com/ReCasaOS/CasaOS-UI/pull/375))
 
-install check: result added after the check
+### Proof
+
+The release run 48526551786 signed and published the installer on 2026-12-10, and the release was offered to boxes as Latest. Every install-check leg was green at its first try, the optional ones included, among them the Alerts step and the deployment of an app from its git repository. The lock file of the release (`components.lock`) names CasaOS `v0.4.162`, CasaOS-LocalStorage `v0.4.79`, CasaOS-AppManagement `v0.4.162` and CasaOS-UI `v0.4.316`. No leg has a disk that runs hot or loses sectors, nor a repository whose compose file reads an env_file it lacks: those were checked before the release by the tests of CasaOS-LocalStorage#53 and CasaOS#282 (smartctl fixtures), CasaOS-AppManagement#137 and CasaOS-UI#386, and the Storage card of CasaOS-UI#375 on a mock. Not seen: a real box, real disks.
 
 ## [0.5.306] - 2026-12-10
 
