@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.309] - 2026-12-10
+
+Components: CasaOS-LocalStorage `v0.4.81` (was `v0.4.80`), CasaOS-AppManagement `v0.4.164` (was `v0.4.163`). The others as in v0.5.308.
+
+### Fixed
+
+- **An NVMe drive's temperature on the dashboard is of now again.** The dashboard took it from a SMART read kept for a day, which only the disk alerts refreshed, so on a box without them it did not move. An NVMe drive's temperature now comes from the kernel's own sensor, read without running smartctl; on a kernel without that sensor, an NVMe drive's SMART read is kept ten minutes instead of a day. Hard disks keep the day, so that sleeping disks are left alone. Virtual devices such as zram are no longer asked for SMART. ([ReCasaOS/CasaOS#290](https://github.com/ReCasaOS/CasaOS/issues/290), [ReCasaOS/CasaOS-LocalStorage#55](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/55))
+- **An app made in the dashboard is no longer updated from a store app of the same name.** An app created in the dashboard's own form (Custom install, or an imported compose file edited there) was compared with the app store's entry that shares its name, an entry it never came from: an app named `homeassistant` running a newer Home Assistant was told of the store's older version, and one running an older version would have been switched to the store's image. Such an app now follows only its own image's registry: the badge, its Update button, Update all, the nightly updates and the list of apps to update agree. ([ReCasaOS/CasaOS#292](https://github.com/ReCasaOS/CasaOS/issues/292), [ReCasaOS/CasaOS-AppManagement#139](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/139))
+
+install check: result added after the check
+
 ## [0.5.308] - 2026-12-10
 
 Components: CasaOS `v0.4.163` (was `v0.4.162`), CasaOS-LocalStorage `v0.4.80` (was `v0.4.79`), CasaOS-AppManagement `v0.4.163` (was `v0.4.162`), CasaOS-UI `v0.4.317` (was `v0.4.316`). The others as in v0.5.307.
