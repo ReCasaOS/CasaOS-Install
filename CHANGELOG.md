@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.305] - 2026-12-10
+
+Components: CasaOS `v0.4.160` (was `v0.4.159`), CasaOS-AppManagement `v0.4.160` (was `v0.4.159`), CasaOS-UI `v0.4.314` (was `v0.4.313`). The others as in v0.5.304.
+
+Docs: none yet; the pages on Alerts and on backup destinations will follow.
+
+### Added
+
+- **A drive of the box as a backup destination.** Backups can now go to a folder on a drive of the box itself (under /media, /mnt or /DATA), such as a USB drive kept for backups. When the destination is saved, the box remembers which drive is mounted there; before every backup, check and sync, and every couple of seconds while copying, it makes sure that same drive is still there. If the drive is unplugged or another one is mounted in its place, the run is refused or stopped with the usual backup-failed alert, so backups never land on the system disk. A run also needs at least 1 GB free on the drive. A folder on the system disk itself is refused. Regular and restic backups, schedules, retention and restore work as with the other destinations. ([ReCasaOS/CasaOS#280](https://github.com/ReCasaOS/CasaOS/issues/280), [ReCasaOS/CasaOS-AppManagement#133](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/133), [ReCasaOS/CasaOS-UI#382](https://github.com/ReCasaOS/CasaOS-UI/pull/382))
+- **Choose the address alert messages link to.** Settings, Alerts has an optional **Link in the messages**: an IP, a host name with an optional port, or an http/https URL (a reverse-proxy path is kept). Alert messages and their links to the logs then use it instead of the address the box picks. Left empty, nothing changes. On a box with several network cards the box picks the first card in alphabetical order, which is not always the one people use. ([ReCasaOS/CasaOS#279](https://github.com/ReCasaOS/CasaOS/issues/279), [ReCasaOS/CasaOS#281](https://github.com/ReCasaOS/CasaOS/pull/281), [ReCasaOS/CasaOS-UI#381](https://github.com/ReCasaOS/CasaOS-UI/pull/381))
+
+install check: result added after the check
+
 ## [0.5.304] - 2026-12-10
 
 Components: CasaOS-UI `v0.4.313` (was `v0.4.311`; `v0.4.312` was tagged but never published). The others as in v0.5.303.
