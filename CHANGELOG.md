@@ -2,7 +2,25 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.306] - 2026-12-10
+
+Components: CasaOS `v0.4.161` (was `v0.4.160`), CasaOS-AppManagement `v0.4.161` (was `v0.4.160`), CasaOS-UI `v0.4.315` (was `v0.4.314`). The others as in v0.5.305. Holds everything v0.5.305 added: v0.5.305 was never offered to boxes.
+
+Docs: none yet.
+
+### Fixed
+
+- **A backup destination saved through the API to a plain folder works again.** In v0.5.305 checking, using or purging such a destination failed with an error 500; a folder destination saved before drives were remembered is used as before, and a line in the log says to save it again for the drive check. This is what stopped v0.5.305 at its install check. ([ReCasaOS/CasaOS-AppManagement#134](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/134))
+- **A folder left out of backups no longer drops the whole folder an app mounts.** When an excluded folder sat inside a larger folder an app mounts, the larger folder was left out whole and the backup held only the compose file. Now the rest is copied and only the excluded folder is left out, and a restore does not write into it. A backup that ends up with none of the app's data shows **Done, no data** with the reason, and does not count for retention. ([ReCasaOS/CasaOS#284](https://github.com/ReCasaOS/CasaOS/issues/284), [ReCasaOS/CasaOS-AppManagement#135](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/135), [ReCasaOS/CasaOS-UI#384](https://github.com/ReCasaOS/CasaOS-UI/pull/384))
+- **App settings open for a port written with a .env reference.** A compose file with a port such as `"${API_PORT:-8000}:${API_PORT:-8000}"` gave an error 500 when its settings were opened. The reference is now kept as written; the container port shows the number it stands for and is changed in the .env. ([ReCasaOS/CasaOS#285](https://github.com/ReCasaOS/CasaOS/issues/285), [ReCasaOS/CasaOS-AppManagement#136](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/136), [ReCasaOS/CasaOS-UI#385](https://github.com/ReCasaOS/CasaOS-UI/pull/385))
+- **A protected share no longer shuts the guest shares.** Creating a share protected by an account refused macOS, Time Machine and smbclient on every guest share. The guest shares now keep working next to a protected one, and a box already in that state is fixed at the next start. With both kinds of share, a client has to connect to the protected share with its account's name. ([ReCasaOS/CasaOS#283](https://github.com/ReCasaOS/CasaOS/issues/283), [ReCasaOS/CasaOS#288](https://github.com/ReCasaOS/CasaOS/pull/288))
+- **A stalled download no longer holds an install or update for hours.** The installer's downloads now give up after 15 s without a connection or 60 s without data, then retry, instead of waiting up to about 2 h 30. A slow download that still moves is not cut. ([ReCasaOS/CasaOS-Install#616](https://github.com/ReCasaOS/CasaOS-Install/issues/616), [ReCasaOS/CasaOS-Install#620](https://github.com/ReCasaOS/CasaOS-Install/pull/620))
+
+install check: result added after the check
+
 ## [0.5.305] - 2026-12-10
+
+Never offered to boxes: its install check failed on a backup destination saved through the API (fixed in v0.5.306).
 
 Components: CasaOS `v0.4.160` (was `v0.4.159`), CasaOS-AppManagement `v0.4.160` (was `v0.4.159`), CasaOS-UI `v0.4.314` (was `v0.4.313`). The others as in v0.5.304.
 
@@ -13,7 +31,7 @@ Docs: none yet; the pages on Alerts and on backup destinations will follow.
 - **A drive of the box as a backup destination.** Backups can now go to a folder on a drive of the box itself (under /media, /mnt or /DATA), such as a USB drive kept for backups. When the destination is saved, the box remembers which drive is mounted there; before every backup, check and sync, and every couple of seconds while copying, it makes sure that same drive is still there. If the drive is unplugged or another one is mounted in its place, the run is refused or stopped with the usual backup-failed alert, so backups never land on the system disk. A run also needs at least 1 GB free on the drive. A folder on the system disk itself is refused. Regular and restic backups, schedules, retention and restore work as with the other destinations. ([ReCasaOS/CasaOS#280](https://github.com/ReCasaOS/CasaOS/issues/280), [ReCasaOS/CasaOS-AppManagement#133](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/133), [ReCasaOS/CasaOS-UI#382](https://github.com/ReCasaOS/CasaOS-UI/pull/382))
 - **Choose the address alert messages link to.** Settings, Alerts has an optional **Link in the messages**: an IP, a host name with an optional port, or an http/https URL (a reverse-proxy path is kept). Alert messages and their links to the logs then use it instead of the address the box picks. Left empty, nothing changes. On a box with several network cards the box picks the first card in alphabetical order, which is not always the one people use. ([ReCasaOS/CasaOS#279](https://github.com/ReCasaOS/CasaOS/issues/279), [ReCasaOS/CasaOS#281](https://github.com/ReCasaOS/CasaOS/pull/281), [ReCasaOS/CasaOS-UI#381](https://github.com/ReCasaOS/CasaOS-UI/pull/381))
 
-install check: result added after the check
+install check: failed (run 48461011019), the backup destination step on three legs
 
 ## [0.5.304] - 2026-12-10
 
