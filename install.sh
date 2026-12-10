@@ -100,6 +100,10 @@ readonly RCLONE_TAG="__RCLONE_TAG__"
 readonly RESTIC_TAG="__RESTIC_TAG__"
 readonly MERGERFS_TAG="__MERGERFS_TAG__"
 readonly CASAOS_UPDATE_LOG="/var/log/casaos/upgrade.log"
+# wget and curl otherwise wait on a stalled download for 15 minutes a try, or for ever. These are
+# idle limits, not a limit on the whole download: a slow one that still moves is not cut.
+readonly WGET_OPTS='-t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 --connect-timeout=15 --read-timeout=60 -q'
+readonly CURL_OPTS='--connect-timeout 15 --speed-limit 1 --speed-time 60'
 # The root-only copy of this file that an update started inside casaos.service goes on from.
 readonly CASAOS_DETACHED_INSTALLER="/var/lib/casaos/update/install-detached.sh"
 readonly CASAOS_COMPAT_OVERLAY_FILE="linux-zz-casaos-compat-overlay-${CASAOS_INSTALL_RELEASE_TAG}.tar.gz"
@@ -1175,9 +1179,9 @@ Install_Mergerfs_Rpm() {
     Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
     GreyStart
     if command -v curl >/dev/null 2>&1; then
-        ${sudo_cmd} curl -fsSL --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+        ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
     else
-        ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+        ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
     fi
     ColorReset
 
@@ -1617,7 +1621,7 @@ Install_rclone_from_source() {
 
   Show 2 "Downloading rclone ${RCLONE_TAG}..."
   GreyStart
-  ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}" || Show 1 "Failed to download rclone"
+  ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}" || Show 1 "Failed to download rclone"
   ColorReset
 
   pushd "${unpack}" >/dev/null
@@ -1678,7 +1682,7 @@ Install_restic_from_source() {
 
   Show 2 "Downloading restic ${RESTIC_TAG}..."
   GreyStart
-  if ! ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}"; then
+  if ! ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}"; then
     ColorReset
     ${sudo_cmd} rm -rf "${unpack}"
     Show 3 "Failed to download restic; skipping it."
@@ -1959,7 +1963,7 @@ DownloadAndInstallCasaOS() {
             Show 2 "Downloading ${PACKAGE}..."
             GreyStart
             # GitHub's release downloads answer 5xx in bursts (2026-11-08): wget retries those, never a 404
-            ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q ${WGET_PROGRESS} -c "${PACKAGE}" || Show 1 "Failed to download package"
+            ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -c "${PACKAGE}" || Show 1 "Failed to download package"
             ColorReset
         done
 
@@ -2078,7 +2082,7 @@ DownloadAndInstallCasaOS() {
     if [[ -f $PREFIX/tmp/casaos-uninstall ]]; then
         ${sudo_cmd} rm -rf "$PREFIX/tmp/casaos-uninstall"
     fi
-    ${sudo_cmd} curl -fsSL --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL"
+    ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL" || Show 1 "Failed to download the uninstall script"
     Verify_Fork_Package "$PREFIX/tmp/casaos-uninstall" "${CASAOS_UNINSTALL_SHA256}"
     ${sudo_cmd} cp -rf "$PREFIX/tmp/casaos-uninstall" $CASA_UNINSTALL_PATH || {
         Show 1 "Download uninstall script failed, Please check if your internet connection is working and retry."
@@ -2582,7 +2586,7 @@ Install_Module_Catalogue() {
     else
         Show 2 "Downloading the module catalogue..."
         GreyStart
-        if ! ${sudo_cmd} wget -t 10 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -q -O "${work}/catalogue.json" "${CASAOS_RELEASE_BASE_URL}/modules-catalogue-${CASAOS_INSTALL_RELEASE_TAG}.json"; then
+        if ! ${sudo_cmd} wget ${WGET_OPTS} -O "${work}/catalogue.json" "${CASAOS_RELEASE_BASE_URL}/modules-catalogue-${CASAOS_INSTALL_RELEASE_TAG}.json"; then
             reason="could not be downloaded"
         elif ! printf '%s  %s\n' "${sum}" "${work}/catalogue.json" | ${sudo_cmd} sha256sum --check --status -; then
             reason="is not the file this installer expects (its SHA-256 digest differs)"
