@@ -40,6 +40,7 @@ MAIN="$(sed -n '/^Update_Package_Resource$/,/^Install_Depends$/p' "${INSTALL_SH}
 # What those functions take from install.sh.
 sudo_cmd=""
 WGET_PROGRESS=''
+eval "$(grep -E '^readonly (WGET|CURL)_OPTS=' "${INSTALL_SH}")"
 APT_UPDATE_TIMEOUT=1
 CASA_DOWNLOAD_DOMAIN="https://github.com/"
 MERGERFS_TAG="2.42.0"
@@ -196,7 +197,7 @@ hook curl 'while [[ $# -gt 0 ]]; do if [[ "$1" == -o ]]; then printf "a package"
 run rocky 9.5 Install_Mergerfs_Rpm
 rm -f "${BIN}/curl"
 [[ "${status}" -eq 0 ]] || fail "curl here: status ${status}: ${out}"
-grep -qE "^curl -fsSL --retry 5 --retry-delay 10 -o /[^ ]*/${RPM9} ${URL9}\$" "${CALLS}" || fail "curl here: not the curl download: $(calls)"
+grep -qE "^curl -fsSL --connect-timeout 15 --speed-limit 1 --speed-time 60 --retry 5 --retry-delay 10 -o /[^ ]*/${RPM9} ${URL9}\$" "${CALLS}" || fail "curl here: not the curl download: $(calls)"
 ! grep -q '^wget' "${CALLS}" || fail "curl here: wget was called: $(calls)"
 grep -qE "^dnf install -y .*/${RPM9}\$" "${CALLS}" || fail "curl here: no dnf install -y of the rpm: $(calls)"
 
