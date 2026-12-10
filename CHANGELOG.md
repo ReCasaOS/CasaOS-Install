@@ -18,7 +18,9 @@ Docs: none yet; the pages on Alerts and on Git apps will follow.
 
 - **Frosted glass on the menus and the Settings panel.** The account menu, the app menu, the sort and "+" menus above the apps, the wallpaper's right-click menu and the Settings panel are frosted glass, in the light and the dark theme, like the dashboard's cards. Phones, browsers without the blur and a system set to reduce transparency keep solid menus, and so do the large windows. ([ReCasaOS/CasaOS#273](https://github.com/ReCasaOS/CasaOS/issues/273), [ReCasaOS/CasaOS-UI#389](https://github.com/ReCasaOS/CasaOS-UI/pull/389))
 
-install check: result added after the check
+### Proof
+
+The release run 48558493546 signed and published the installer on 2026-12-10, and the release was offered to boxes as Latest. Its first attempt stopped before signing, nothing published: GitHub answered 504 six times in a row for the `checksums.txt` of CasaOS-Gateway `v0.4.47`, a pin unchanged since earlier releases; the second attempt ran every job, 25 green, every install-check leg at its first try, the optional ones included. The lock file of the release (`components.lock`) names CasaOS `v0.4.163`, CasaOS-LocalStorage `v0.4.80`, CasaOS-AppManagement `v0.4.163` and CasaOS-UI `v0.4.317`. No leg has an NVMe drive in trouble, an override saved from the new tab, or the menus seen in a browser: those were checked before the release by the tests of CasaOS-LocalStorage#54 and CasaOS#289 (smartctl fixtures), CasaOS-AppManagement#138 and CasaOS-UI#387, CasaOS-UI#388 (its quoting checked against compose's own parser), and CasaOS-UI#389 with screenshots on a mock. Not seen: a real box, real disks.
 
 ## [0.5.307] - 2026-12-10
 
