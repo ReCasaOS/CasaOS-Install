@@ -6,6 +6,8 @@ All notable changes to the CasaOS fork installer are documented here.
 
 Components: CasaOS-AppManagement `v0.4.165` (was `v0.4.164`), CasaOS-Gateway `v0.4.48` (was `v0.4.47`), CasaOS-LocalStorage `v0.4.82` (was `v0.4.81`), CasaOS-MessageBus `v0.4.34` (was `v0.4.33`), CasaOS-UserService `v0.4.46` (was `v0.4.45`), CasaOS-UI `v0.4.318` (was `v0.4.317`). The others as in v0.5.309.
 
+Docs: none, no page of the docs says which image an update writes, what `-v` prints or how the Settings cards are laid out, so `apps/update-apps` and the Settings pages stay true.
+
 ### Fixed
 
 - **An update keeps an image you chose from another repository than the store's.** When a store app's service ran an image from another repository than the store entry's (your own build such as `local/home-assistant`, or another project's image of the app), the update check compared version numbers only: a store version equal to or newer than yours was offered, and the update wrote the store's image over yours. Such a service is now kept on its own image, by the Update button, Update all and the nightly updates alike, and can still be updated from its own source; the update screen names the service it keeps. A store entry that only moves its image to another registry (Docker Hub to `lscr.io` or `ghcr.io`) keeps updating the apps it installed. ([ReCasaOS/CasaOS#292](https://github.com/ReCasaOS/CasaOS/issues/292), [ReCasaOS/CasaOS-AppManagement#141](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/141))
