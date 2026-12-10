@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.307] - 2026-12-10
+
+Components: CasaOS `v0.4.162` (was `v0.4.161`), CasaOS-LocalStorage `v0.4.79` (was `v0.4.78`), CasaOS-AppManagement `v0.4.162` (was `v0.4.161`), CasaOS-UI `v0.4.316` (was `v0.4.315`). The others as in v0.5.306.
+
+Docs: none yet; the pages on Alerts and on Git apps will follow.
+
+### Added
+
+- **Alerts on the disks' health.** With an alert channel set and the Disks category on, the box reads every disk's SMART every 15 minutes, without ever waking a disk that sleeps, and tells you when a disk is too hot, when its count of bad sectors goes up (reallocated, pending or uncorrectable sectors, or an NVMe drive's media errors), and when a disk whose SMART could be read can no longer be read. Settings, Alerts has two new thresholds: a hard disk is too hot from 50 °C, an SSD or NVMe drive from 70 °C, both adjustable. A temperature alert is resolved once the disk is 5 °C under its threshold. Disks are followed by their serial number. ([ReCasaOS/CasaOS#278](https://github.com/ReCasaOS/CasaOS/issues/278), [ReCasaOS/CasaOS-LocalStorage#53](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/53), [ReCasaOS/CasaOS#282](https://github.com/ReCasaOS/CasaOS/pull/282), [ReCasaOS/CasaOS-UI#383](https://github.com/ReCasaOS/CasaOS-UI/pull/383))
+- **The env files a Git app's clone lacks, written with its first deployment.** When the compose file of an app deployed from Git reads an `env_file` the repository does not have (such as `backend/.env` beside a committed `backend/env.example`), the app's window shows it before the first deployment, prefilled from the example beside it, and the box writes it with the deployment. No terminal needed. ([ReCasaOS/CasaOS#286](https://github.com/ReCasaOS/CasaOS/issues/286), [ReCasaOS/CasaOS-AppManagement#137](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/137), [ReCasaOS/CasaOS-UI#386](https://github.com/ReCasaOS/CasaOS-UI/pull/386))
+- **Each drive on the Storage card.** From two drives on, the Storage card of the new dashboard lists every drive with its name, what it holds and a bar, red when the drive is almost full; four at most, then a `+N` line. ([ReCasaOS/CasaOS-UI#375](https://github.com/ReCasaOS/CasaOS-UI/pull/375))
+
+install check: result added after the check
+
 ## [0.5.306] - 2026-12-10
 
 Components: CasaOS `v0.4.161` (was `v0.4.160`), CasaOS-AppManagement `v0.4.161` (was `v0.4.160`), CasaOS-UI `v0.4.315` (was `v0.4.314`). The others as in v0.5.305. Holds everything v0.5.305 added: v0.5.305 was never offered to boxes.
