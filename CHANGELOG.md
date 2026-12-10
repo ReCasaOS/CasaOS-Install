@@ -18,7 +18,9 @@ Docs: none yet; the pages on an app's settings, the app menu and App launching w
 
 - **The three-lines button did nothing on a phone.** In portrait, the button at the left of the top bar opens the side panel of the classic home screen; the Beta home has no side panel, so there it did nothing. It now shows only with the classic home. ([ReCasaOS/CasaOS#277](https://github.com/ReCasaOS/CasaOS/issues/277), [ReCasaOS/CasaOS-UI#377](https://github.com/ReCasaOS/CasaOS-UI/pull/377))
 
-install check: result added after the check
+### Proof
+
+The release run 48432625154 signed and published the installer on 2026-12-10, and the release was offered to boxes as Latest. Every install-check leg was green at its first try, the optional ones included (Rocky Linux and AlmaLinux 9 and 10, Armbian x86 and arm64, Raspberry Pi OS). The lock file of the release (`components.lock`) names CasaOS-UI `v0.4.313`. No leg opens an app's menu, its settings window or App launching: the changes were checked before the release by CasaOS-UI tests (the menu sections and its keyboard, with the Escape focus case of CasaOS-UI#379; the settings window head, tabs, Validate, Copy, Hide values and the .env import in CasaOS-UI#376; the button's breakpoint in CasaOS-UI#377; the account-kept App launching choice in CasaOS-UI#378) and on a stub. Not seen: a real box, a real phone, two devices on one account.
 
 ## [0.5.303] - 2026-12-09
 
