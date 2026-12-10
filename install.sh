@@ -2082,7 +2082,7 @@ DownloadAndInstallCasaOS() {
     if [[ -f $PREFIX/tmp/casaos-uninstall ]]; then
         ${sudo_cmd} rm -rf "$PREFIX/tmp/casaos-uninstall"
     fi
-    ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL"
+    ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL" || Show 1 "Failed to download the uninstall script"
     Verify_Fork_Package "$PREFIX/tmp/casaos-uninstall" "${CASAOS_UNINSTALL_SHA256}"
     ${sudo_cmd} cp -rf "$PREFIX/tmp/casaos-uninstall" $CASA_UNINSTALL_PATH || {
         Show 1 "Download uninstall script failed, Please check if your internet connection is working and retry."
