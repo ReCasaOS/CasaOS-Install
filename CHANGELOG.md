@@ -363,7 +363,9 @@ Docs: none yet; a page on rebuilding an app's images is owed.
 
 - **An app whose images are built on the box can be updated: Rebuild images.** A compose file with `build:` sections names images no registry holds, so **Check then update** never found anything for it. Its card now has **Rebuild images**: the box builds the images again from the sources that are on it, on base images pulled afresh, then recreates the containers. It fetches no new source: put the new code on the box first. A build that fails leaves the app as it runs, and an app that does not hold on the new image (a container that exits with an error, restarts in a loop or reports itself unhealthy) gets the previous image back. The entry is refused, with the reason, for an app whose Dockerfile is not beside its compose file, which is the case of an app installed from the dashboard; it serves a stack started by hand from its source folder. An app deployed from a git repository keeps its Repository tab. ([ReCasaOS/CasaOS-AppManagement#131](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/131), [ReCasaOS/CasaOS-UI#356](https://github.com/ReCasaOS/CasaOS-UI/pull/356))
 
-install check: result added after the check
+### Proof
+
+The release run 47980144294 signed and published the installer on 2026-12-08; every install-check leg was green at the first try (Rocky Linux and AlmaLinux 9 and 10, Armbian and Raspberry Pi OS included), and the release was offered to boxes as Latest. The lock file of the release (`components.lock`) names CasaOS-AppManagement `v0.4.158` and CasaOS-UI `v0.4.303`. No leg rebuilds an app: the rebuild was proven before the release by the tests of ReCasaOS/CasaOS-AppManagement#131, one of them against a Docker daemon (a first build, new sources giving the container a new image, a Dockerfile that does not build leaving the app as it runs, an image whose container exits at once getting the previous image back). The menu entry has not been tried on a real box yet.
 
 ## [0.5.292] - 2026-12-07
 
