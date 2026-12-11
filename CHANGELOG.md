@@ -2,6 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.312] - 2026-12-11
+
+Components: CasaOS `v0.4.164` (was `v0.4.163`), CasaOS-AppManagement `v0.4.168` (was `v0.4.167`), CasaOS-UI `v0.4.320` (was `v0.4.319`). The others as in v0.5.311.
+
+Docs: ReCasaOS/docs#36
+
+### Added
+
+- **Choose the network card the dashboard follows.** The network figures follow the card that carries the box's default route (**Automatic**), no longer the one that moved the most bytes since boot, which on a box with Ethernet and Wi-Fi both up was often the wrong one. On a box with several cards, the Network card of the new dashboard, its compact tile and the classic Network status widget have a menu to pick a card by its name, or Automatic again. The choice is kept for the account, no longer per browser as a position in the list, which pointed at another card when the order changed. When the default route leaves by a bridge, a bond, a VLAN or a VPN, Automatic follows the busiest card. ([ReCasaOS/CasaOS#291](https://github.com/ReCasaOS/CasaOS/issues/291), [ReCasaOS/CasaOS#301](https://github.com/ReCasaOS/CasaOS/pull/301), [ReCasaOS/CasaOS-UI#394](https://github.com/ReCasaOS/CasaOS-UI/pull/394))
+- **Show all in an app's settings.** An entry at the top of the section list shows every section one under the other, as the settings were before their sections; picking a section goes back to one at a time, which stays the default. The browser remembers the choice. A port the box refuses now opens the tab of the service that publishes it. ([ReCasaOS/CasaOS#298](https://github.com/ReCasaOS/CasaOS/issues/298), [ReCasaOS/CasaOS-UI#396](https://github.com/ReCasaOS/CasaOS-UI/pull/396))
+
+### Changed
+
+- **The Storage card starts folded.** On a box with several drives the card listed four of them and grew taller than its neighbours, which stretched with empty space. It now gives the total and a button such as **9 drives** that unfolds every drive. ([ReCasaOS/CasaOS-UI#395](https://github.com/ReCasaOS/CasaOS-UI/pull/395))
+
+### Fixed
+
+- **An app's terminal follows the size of the window.** The shell of an app's container started at 100 columns and 30 lines whatever the window showed, and kept that size: in a narrower window a full screen program such as `nano` drew for a screen the browser did not show, so the line it edited was not always the line on screen, and a line could be deleted in place of another. The shell now starts at the size on screen and follows every change, full screen included. ([ReCasaOS/CasaOS#299](https://github.com/ReCasaOS/CasaOS/issues/299), [ReCasaOS/CasaOS-AppManagement#144](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/144), [ReCasaOS/CasaOS-UI#397](https://github.com/ReCasaOS/CasaOS-UI/pull/397))
+- **A badge of words stays on the app's icon.** "New commits" on an app from Git, and other badges of two words, wrapped below their colour and over the icon and the app's name. They hold on one line now, and on the compact tiles the state of an app from Git goes in the tile's chip. ([ReCasaOS/CasaOS#300](https://github.com/ReCasaOS/CasaOS/issues/300), [ReCasaOS/CasaOS-UI#398](https://github.com/ReCasaOS/CasaOS-UI/pull/398))
+
+install check: result added after the check
+
 ## [0.5.311] - 2026-12-11
 
 Components: CasaOS-AppManagement `v0.4.167` (was `v0.4.166`), CasaOS-UI `v0.4.319` (was `v0.4.318`). The others as in v0.5.310.
