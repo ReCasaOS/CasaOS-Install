@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.311] - 2026-12-11
+
+Components: CasaOS-AppManagement `v0.4.167` (was `v0.4.166`), CasaOS-UI `v0.4.319` (was `v0.4.318`). The others as in v0.5.310.
+
+Docs: none, `apps/update-apps` says an app shows an Update badge when an update is waiting and `storage/files` says images open in a viewer that zooms and rotates: this release makes the box match them again.
+
+### Fixed
+
+- **An Update badge no longer stays on an app the check can no longer offer an update for.** The answer of a past check was kept for an app that now runs an image built on the box, or whose registry cannot be asked, such as one moved to an image of the owner's own: its badge stayed while the update lists no longer named it. Each check now forgets the answer of an app it cannot ask, and asks the update button again for one whose registry did not answer. ([ReCasaOS/CasaOS#297](https://github.com/ReCasaOS/CasaOS/issues/297), [ReCasaOS/CasaOS-AppManagement#143](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/143))
+- **A picture opens again in Files.** Since the dashboard moved to Vite, the image viewer opened blank: its library's new major version takes the pictures from its content and no longer tells when it is ready, so no picture was drawn and the zoom and rotate buttons did nothing. The viewer is written for that version again. ([ReCasaOS/CasaOS#295](https://github.com/ReCasaOS/CasaOS/issues/295), [ReCasaOS/CasaOS-UI#393](https://github.com/ReCasaOS/CasaOS-UI/pull/393))
+
+install check: result added after the check
+
 ## [0.5.310] - 2026-12-10
 
 Components: CasaOS-AppManagement `v0.4.166` (was `v0.4.164`), CasaOS-Gateway `v0.4.48` (was `v0.4.47`), CasaOS-LocalStorage `v0.4.82` (was `v0.4.81`), CasaOS-MessageBus `v0.4.34` (was `v0.4.33`), CasaOS-UserService `v0.4.46` (was `v0.4.45`), CasaOS-UI `v0.4.318` (was `v0.4.317`). The others as in v0.5.309.
