@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.314] - 2026-12-11
+
+Components: CasaOS-AppManagement `v0.4.169` (was `v0.4.168`), CasaOS-UI `v0.4.322` (was `v0.4.321`). The others as in v0.5.313.
+
+Docs: ReCasaOS/docs#38
+
+### Fixed
+
+- **The copy before an update no longer refuses an app on a big disk.** The copy had to leave a tenth of the whole disk free, so on a 1 TB disk a 51 MB copy was refused while hundreds of gigabytes were free. A tenth is now asked of a disk of 50 GiB or less, and 5 GiB at most above that. When there is no room, the update says on which disk, how much the copy needs, how much is free and how much must stay free, and offers to update without a copy; a room the box could not measure is said as such. ([ReCasaOS/CasaOS#307](https://github.com/ReCasaOS/CasaOS/issues/307), [ReCasaOS/CasaOS-AppManagement#145](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/145), [ReCasaOS/CasaOS-UI#399](https://github.com/ReCasaOS/CasaOS-UI/pull/399))
+- **The Docker cleanup no longer offers what a container uses.** It trusted Docker's counts alone, which say nothing of a volume's folder bound by its path, nor of an image mounted as files. It now reads every container, the ones started by hand included: an image a container runs or mounts, a volume it mounts by name or through the folder of its data, and a folder it binds or one inside it stay off the lists, and the box looks again just before it deletes or moves anything. A container that binds a folder around them, such as `/`, `/DATA` or Docker's folder of volumes, keeps no volume or folder off the lists. ([ReCasaOS/CasaOS#305](https://github.com/ReCasaOS/CasaOS/issues/305), [ReCasaOS/CasaOS#306](https://github.com/ReCasaOS/CasaOS/issues/306), [ReCasaOS/CasaOS-AppManagement#146](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/146))
+- **A container's Files tab and logs on a narrow window.** The toolbar of the Files tab (Hidden files, the up arrow, refresh) and the viewer's bar wrap instead of running off the side. In the logs, a move up now holds the list at once while an app keeps writing; following resumes on the way down. ([ReCasaOS/CasaOS#303](https://github.com/ReCasaOS/CasaOS/issues/303), [ReCasaOS/CasaOS-UI#400](https://github.com/ReCasaOS/CasaOS-UI/pull/400))
+- **The list of installed stores in the App Store window on a phone** drops under its button, like the filters beside it, instead of a box that Safari on iPhone could cut on the left. ([ReCasaOS/CasaOS#304](https://github.com/ReCasaOS/CasaOS/issues/304), [ReCasaOS/CasaOS-UI#401](https://github.com/ReCasaOS/CasaOS-UI/pull/401))
+
+install check: result added after the check
+
 ## [0.5.313] - 2026-12-11
 
 Components: CasaOS `v0.4.165` (was `v0.4.164`), CasaOS-Gateway `v0.4.49` (was `v0.4.48`), CasaOS-UserService `v0.4.47` (was `v0.4.46`), CasaOS-UI `v0.4.321` (was `v0.4.320`). The others as in v0.5.312.
