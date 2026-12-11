@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.313] - 2026-12-11
+
+Components: CasaOS `v0.4.165` (was `v0.4.164`), CasaOS-Gateway `v0.4.49` (was `v0.4.48`), CasaOS-UserService `v0.4.47` (was `v0.4.46`), CasaOS-UI `v0.4.321` (was `v0.4.320`). The others as in v0.5.312.
+
+Docs: ReCasaOS/docs#37
+
+### Added
+
+- **Your own certificate for the dashboard's HTTPS port.** In **Settings**, **System**, **HTTPS certificate**, the owner imports a certificate chain and its private key, pasted or picked from files. The box checks that the key belongs to the certificate and says why when it refuses one, serves it for the names it covers and keeps its own certificate for any other name. The window shows the certificate's names, issuer and end date, in orange in its last 30 days and in red once expired. **Send browsers to HTTPS**, off by default, sends a browser that opens the dashboard by one of those names over HTTP to HTTPS. **Remove** puts the box's own certificate back and deletes the key. Over plain HTTP the import is off, since the key would cross the network unencrypted. ([ReCasaOS/CasaOS#176](https://github.com/ReCasaOS/CasaOS/issues/176), [ReCasaOS/CasaOS-Gateway#32](https://github.com/ReCasaOS/CasaOS-Gateway/pull/32), [ReCasaOS/CasaOS-UI#391](https://github.com/ReCasaOS/CasaOS-UI/pull/391))
+- **Domains for apps, with a certificate from Let's Encrypt.** In **Settings**, **System**, **Domains**, the owner points a domain they own at an installed app, and the box serves it over HTTPS. The box checks the DNS record and port 80 first and says what is wrong in plain words, then gets a certificate from Let's Encrypt by HTTP-01 and renews it 30 days before its end; a certificate of one's own can be imported instead. A domain follows its app when its port changes. Once there is a domain, the dashboard answers the local network and VPN only, so a domain opens its app, never the dashboard; a first domain added from the internet, as on a rented server, leaves the dashboard open, and a console way back in is in the docs. ([ReCasaOS/CasaOS#294](https://github.com/ReCasaOS/CasaOS/issues/294), [ReCasaOS/CasaOS#296](https://github.com/ReCasaOS/CasaOS/pull/296), [ReCasaOS/CasaOS-Gateway#34](https://github.com/ReCasaOS/CasaOS-Gateway/pull/34), [ReCasaOS/CasaOS-UI#392](https://github.com/ReCasaOS/CasaOS-UI/pull/392))
+
+### Changed
+
+- **New recovery codes on an account without a password.** **Regenerate** keeps the session it is clicked in, signs out the other sessions and says so before the confirmation. After a sign-in with the last recovery code, the sign-in page shows the 8 new codes the box made, once, with **Copy**, **Download** and **I have saved these codes**, which opens the dashboard. ([ReCasaOS/CasaOS#254](https://github.com/ReCasaOS/CasaOS/issues/254), [ReCasaOS/CasaOS-UserService#28](https://github.com/ReCasaOS/CasaOS-UserService/pull/28), [ReCasaOS/CasaOS-UI#349](https://github.com/ReCasaOS/CasaOS-UI/pull/349))
+- **Only the owner changes the gateway's settings.** Its port, routes, certificate and domains are changed by the owner's account or by the box's own services. ([ReCasaOS/CasaOS-Gateway#33](https://github.com/ReCasaOS/CasaOS-Gateway/pull/33))
+
+install check: result added after the check
+
 ## [0.5.312] - 2026-12-11
 
 Components: CasaOS `v0.4.164` (was `v0.4.163`), CasaOS-AppManagement `v0.4.168` (was `v0.4.167`), CasaOS-UI `v0.4.320` (was `v0.4.319`). The others as in v0.5.311.
