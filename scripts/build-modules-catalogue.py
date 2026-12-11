@@ -101,7 +101,7 @@ OWNERS_GIT_BASE = "https://github.com"
 TIERS = ("core", "community")
 RESERVED_ROUTES = (
     "sys", "users", "usb", "disks", "storage", "cloud", "recover", "other", "zt", "samba", "file", "folder", "image", "notify", "gateway", "casaos",
-    "app_management", "message_bus", "local_storage", "port", "driver", "batch", "test", "health", "apps", "container", "fleet", "share",
+    "app_management", "message_bus", "local_storage", "port", "driver", "batch", "test", "health", "apps", "container", "fleet", "share", "domains",
 )
 BLANKS = "\u2800\u115f\u1160\u3164\uffa0"
 
