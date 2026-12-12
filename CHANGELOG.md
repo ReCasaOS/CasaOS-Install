@@ -2,6 +2,37 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.315] - 2026-12-12
+
+Components: CasaOS `v0.4.166` (was `v0.4.165`), CasaOS-AppManagement `v0.4.170` (was `v0.4.169`), CasaOS-Gateway `v0.4.50` (was `v0.4.49`), CasaOS-UI `v0.4.323` (was `v0.4.322`). The others as in v0.5.314.
+
+Docs: ReCasaOS/docs#39, ReCasaOS/docs#41, ReCasaOS/docs#42
+
+### Added
+
+- **A domain checked through Cloudflare's DNS, with no port to open.** In **Settings**, **System**, **Domains**, the owner saves a **Cloudflare API token** with Zone Read and DNS Edit on their zone, then adds a domain and picks **DNS (Cloudflare)**. Let's Encrypt checks the domain by a TXT record that the box writes through Cloudflare's API and deletes after use: ports 80 and 443 can stay closed on the router, and the name can point to the box's local address. The box keeps the token readable by root only and never shows it again; box backups and clones leave it out, and the window says so after a restore. ([ReCasaOS/CasaOS#294](https://github.com/ReCasaOS/CasaOS/issues/294), [ReCasaOS/CasaOS#311](https://github.com/ReCasaOS/CasaOS/pull/311), [ReCasaOS/CasaOS-AppManagement#148](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/148), [ReCasaOS/CasaOS-UI#407](https://github.com/ReCasaOS/CasaOS-UI/pull/407))
+- **One certificate for every name under a parent.** For a domain checked by DNS, **One certificate for every name under example.com** gets `*.example.com` once and serves each name one level under it, so the names of the apps stay out of the public certificate logs. The certificate stays when its last domain goes, until the owner removes it. ([ReCasaOS/CasaOS#294](https://github.com/ReCasaOS/CasaOS/issues/294), [ReCasaOS/CasaOS#312](https://github.com/ReCasaOS/CasaOS/pull/312), [ReCasaOS/CasaOS-Gateway#36](https://github.com/ReCasaOS/CasaOS-Gateway/pull/36), [ReCasaOS/CasaOS-UI#408](https://github.com/ReCasaOS/CasaOS-UI/pull/408))
+- **Local network and VPN only, on each domain.** A domain with this switch on answers the box's local network and its VPNs, and refuses everyone else with a plain message. It starts on for a domain checked by DNS and off for one checked on port 80, and the owner turns it on or off per domain. ([ReCasaOS/CasaOS#294](https://github.com/ReCasaOS/CasaOS/issues/294), [ReCasaOS/CasaOS#313](https://github.com/ReCasaOS/CasaOS/pull/313), [ReCasaOS/CasaOS-Gateway#37](https://github.com/ReCasaOS/CasaOS-Gateway/pull/37), [ReCasaOS/CasaOS-UI#409](https://github.com/ReCasaOS/CasaOS-UI/pull/409))
+- **A name for the dashboard itself.** **Use this name for the dashboard** serves the dashboard under a domain, behind the dashboard's own lock, with a certificate of its own. The dashboard has one name at most, and a name never moves between the dashboard and an app. A passkey belongs to the name it was made on: sign in once under the new name and add one there. ([ReCasaOS/CasaOS#294](https://github.com/ReCasaOS/CasaOS/issues/294), [ReCasaOS/CasaOS#313](https://github.com/ReCasaOS/CasaOS/pull/313), [ReCasaOS/CasaOS-Gateway#37](https://github.com/ReCasaOS/CasaOS-Gateway/pull/37), [ReCasaOS/CasaOS-UI#409](https://github.com/ReCasaOS/CasaOS-UI/pull/409))
+- **Keep an image out of Docker Cleanup.** In **Settings**, **Docker cleanup**, each image of no installed app has a **Keep** button. A kept image leaves the list for a **Kept images** card, where **Stop keeping** puts it back, and no cleanup deletes it, the weekly one included. The mark is on the exact image, not on its name: a build made again under the same tag is a new image. Uninstalling an app that uses a kept image still removes the images of that app, as before. ([ReCasaOS/CasaOS#316](https://github.com/ReCasaOS/CasaOS/issues/316), [ReCasaOS/CasaOS-AppManagement#152](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/152), [ReCasaOS/CasaOS-UI#412](https://github.com/ReCasaOS/CasaOS-UI/pull/412))
+
+### Fixed
+
+- **An image published again for another processor type is no longer an update.** The update check compared the digest of the whole image list, which changes when a publisher adds or rebuilds one platform. It now compares the image of the box's own platform. An update that brings no new image no longer stops the app nor takes a copy, and the copy before an update no longer leaves a `recasaos-before-update` tag behind each time. ([ReCasaOS/CasaOS#310](https://github.com/ReCasaOS/CasaOS/issues/310), [ReCasaOS/CasaOS-AppManagement#147](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/147))
+- **Docker Cleanup shows the whole build cache a clean deletes.** The card counted only the records no image shares, so it could say a few kilobytes for a cache of several gigabytes. It now shows the whole cache, says how much of it is shared with images, and says "up to" when part is shared (**Free up to 4.99 GB**), because a shared record frees less than its size, or nothing. ([ReCasaOS/CasaOS#314](https://github.com/ReCasaOS/CasaOS/issues/314), [ReCasaOS/CasaOS-AppManagement#149](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/149), [ReCasaOS/CasaOS-UI#410](https://github.com/ReCasaOS/CasaOS-UI/pull/410))
+- **An update's progress card no longer stays on "Unpacking the image".** When the dashboard lost its connection during an update, as it does when the app updated is the reverse proxy in front of it, the card never heard the end. Once the connection is back, the dashboard asks the box what still runs and closes a card whose operation is over, with a notice to check that it went through. The copy step is now named before the app stops. ([ReCasaOS/CasaOS#307](https://github.com/ReCasaOS/CasaOS/issues/307), [ReCasaOS/CasaOS-AppManagement#150](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/150), [ReCasaOS/CasaOS-UI#411](https://github.com/ReCasaOS/CasaOS-UI/pull/411))
+
+### Changed
+
+- **A smaller footer**, on one line when there is room. ([ReCasaOS/CasaOS-UI#406](https://github.com/ReCasaOS/CasaOS-UI/pull/406))
+- `klauspost/compress` v1.20.5 in CasaOS-AppManagement. ([ReCasaOS/CasaOS-AppManagement#151](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/151))
+
+### Going back to an earlier release
+
+If you go back to an earlier ReCasaOS after this update, the box forgets the **Local network and VPN only** switches and the dashboard's own name at its first change: after updating again, turn the switches back on, and remove the dashboard's name (shown with no app) and add it again.
+
+install check: result added after the check
+
 ## [0.5.314] - 2026-12-11
 
 Components: CasaOS-AppManagement `v0.4.169` (was `v0.4.168`), CasaOS-UI `v0.4.322` (was `v0.4.321`). The others as in v0.5.313.
