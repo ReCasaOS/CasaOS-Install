@@ -31,7 +31,9 @@ Docs: ReCasaOS/docs#39, ReCasaOS/docs#41, ReCasaOS/docs#42
 
 If you go back to an earlier ReCasaOS after this update, the box forgets the **Local network and VPN only** switches and the dashboard's own name at its first change: after updating again, turn the switches back on, and remove the dashboard's name (shown with no app) and add it again.
 
-install check: result added after the check
+### Proof
+
+The release run 49022457474 signed and published the installer on 2026-12-12 at 21:48Z as a pre-release, on its first attempt, with its 23 jobs that ran green: the 15 install legs and the 4 bundle legs among them. The promote and announce jobs did not run, since `release/PRERELEASE` holds the release. The lock file of the release (`components.lock`) names CasaOS `v0.4.166`, CasaOS-AppManagement `v0.4.170`, CasaOS-Gateway `v0.4.50`, CasaOS-UserService `v0.4.47`, CasaOS-MessageBus `v0.4.34`, CasaOS-LocalStorage `v0.4.82` and CasaOS-UI `v0.4.323`. No leg adds a domain, asks Cloudflare or Let's Encrypt, nor runs the Docker cleanup: the domains checked by DNS, the wildcard certificate, the local-only switch and the dashboard's own name ran in the tests of the core and the Gateway and in two end-to-end suites on the two together, in a throwaway setup, before the release; the kept images and the build cache figures ran in the AppManagement tests and on Docker 29.10.1 in a throwaway setup. Not seen: a real box, a real Cloudflare zone, a real certificate from Let's Encrypt by DNS, the windows in a browser.
 
 ## [0.5.314] - 2026-12-11
 
