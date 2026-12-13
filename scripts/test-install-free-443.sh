@@ -65,6 +65,7 @@ check "a container the owner stopped" kept "${DEFAULT}" '/old|false|false|unless
 check "a container that never restarts and failed" kept "${DEFAULT}" '/one|false|false|no|443>443/tcp,|boom\n'
 check "443 over UDP, another port, and 443 inside only" kept "${DEFAULT}" '/a|true|false|always|443>443/udp,8443>443/tcp,4430>80/tcp,|\n'
 check "no httpsport key, as on a box that came from CasaOS" off '[gateway]\nport=80\n' "${NPM_FAILED}"
+check "an indented section" off '  [gateway]\nport=80\n' "${NPM_FAILED}"
 check "spaces and Windows line endings" off '[gateway]\r\nport = 80\r\nhttpsport = \r\n' "${NPM_FAILED}"
 check "a port already chosen" kept '[gateway]\nport=80\nhttpsport=443\n' "${NPM_FAILED}"
 check "already off" kept '[gateway]\nport=80\nhttpsport=0\n' "${NPM_FAILED}"

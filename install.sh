@@ -1977,8 +1977,10 @@ Free_443_For_A_Proxy() {
     if grep -qiE '^[[:space:]]*httpsport[[:space:]]*=' <<<"${ini}"; then
         ${sudo_cmd} sed -i -E 's/^([[:space:]]*httpsport[[:space:]]*=).*/\10/I' "${CASA_CONF_PATH}" || return 0
     else
-        ${sudo_cmd} sed -i '/^\[gateway\]/a httpsport=0' "${CASA_CONF_PATH}" || return 0
+        ${sudo_cmd} sed -i '/^[[:space:]]*\[gateway\]/a httpsport=0' "${CASA_CONF_PATH}" || return 0
     fi
+    # said only once it is written
+    ${sudo_cmd} grep -qiE '^[[:space:]]*httpsport[[:space:]]*=[[:space:]]*0' "${CASA_CONF_PATH}" || return 0
     Show 3 "Port 443 belongs to ${who}: the HTTPS that ReCasaOS served there is turned off. To turn it back on: Settings, Web UI port, HTTPS port. A proxy that could not start has to be started again."
 }
 
