@@ -1950,16 +1950,18 @@ Write_Update_Failed_Marker() {
 # The gateway serves an HTTPS of its own on 443 unless `httpsport` says otherwise,
 # and at boot it takes the port before Docker can: a reverse proxy then does not
 # start (CasaOS never listened there). When somebody else claims 443 and nobody
-# ever chose the port, the gateway's HTTPS is turned off. Run while it is stopped.
+# ever chose the port, the gateway's HTTPS is turned off.
 Free_443_For_A_Proxy() {
     local ini who="" ids
     ini=$(${sudo_cmd} cat "${CASA_CONF_PATH}" 2>/dev/null | tr -d '\r') || return 0
     # a port (or 0) already chosen, or a certificate of the owner's: theirs
     if grep -qiE '^[[:space:]]*(httpsport|tlscert)[[:space:]]*=[[:space:]]*[^[:space:]]' <<<"${ini}"; then return 0; fi
+    # a certificate imported from the dashboard is served on that port
+    if ${sudo_cmd} test -s "${CASA_STATE_DIR}/tls/imported/default.pem"; then return 0; fi
     # a domain is served on 443 and nowhere else
     if ${sudo_cmd} cat "${CASA_STATE_DIR}/gateway/domains.json" 2>/dev/null | tr -d '[:space:]' | grep -q '"domains":\[{'; then return 0; fi
 
-    if [[ -n "$(${sudo_cmd} ss -H -ltn 'sport = :443' 2>/dev/null)" ]]; then
+    if [[ -n "$(${sudo_cmd} ss -H -ltnp 'sport = :443' 2>/dev/null | grep -v '"casaos-gateway"')" ]]; then
         who="another program"
     elif command -v docker >/dev/null 2>&1; then
         ids=$(${sudo_cmd} docker ps -aq 2>/dev/null) || ids=""
@@ -1977,7 +1979,7 @@ Free_443_For_A_Proxy() {
     else
         ${sudo_cmd} sed -i '/^\[gateway\]/a httpsport=0' "${CASA_CONF_PATH}" || return 0
     fi
-    Show 3 "Port 443 belongs to ${who}: the HTTPS that ReCasaOS served there is turned off. To turn it back on: Settings, Web UI port, HTTPS port."
+    Show 3 "Port 443 belongs to ${who}: the HTTPS that ReCasaOS served there is turned off. To turn it back on: Settings, Web UI port, HTTPS port. A proxy that could not start has to be started again."
 }
 
 DownloadAndInstallCasaOS() {

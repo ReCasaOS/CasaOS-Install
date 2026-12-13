@@ -69,6 +69,12 @@ check "spaces and Windows line endings" off '[gateway]\r\nport = 80\r\nhttpsport
 check "a port already chosen" kept '[gateway]\nport=80\nhttpsport=443\n' "${NPM_FAILED}"
 check "already off" kept '[gateway]\nport=80\nhttpsport=0\n' "${NPM_FAILED}"
 check "a certificate in gateway.ini" kept '[gateway]\nport=80\nhttpsport=\ntlscert=/etc/c.pem\n' "${NPM_FAILED}"
+check "the gateway itself holds 443" kept "${DEFAULT}" "" 'LISTEN 0 4096 *:443 *:* users:(("casaos-gateway",pid=7,fd=8))'
+check "another program beside it" off "${DEFAULT}" "" 'LISTEN 0 511 10.0.0.2:443 0.0.0.0:* users:(("nginx",pid=9,fd=6))'
+mkdir -p "${CASA_STATE_DIR}/tls/imported"
+echo pem >"${CASA_STATE_DIR}/tls/imported/default.pem"
+check "an imported certificate" kept "${DEFAULT}" "${NPM_FAILED}"
+rm "${CASA_STATE_DIR}/tls/imported/default.pem"
 echo '{"domains": [ {"name": "box.example.org"} ]}' >"${CASA_STATE_DIR}/gateway/domains.json"
 check "a domain is served on 443" kept "${DEFAULT}" "${NPM_FAILED}"
 echo '{"domains": []}' >"${CASA_STATE_DIR}/gateway/domains.json"
