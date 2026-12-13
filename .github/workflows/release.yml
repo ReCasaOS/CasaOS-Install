@@ -78,6 +78,9 @@ jobs:
       - name: Check the port the installer's closing banner shows
         run: bash scripts/test-install-banner.sh
 
+      - name: Check when the gateway's own HTTPS is turned off for a proxy
+        run: bash scripts/test-install-free-443.sh
+
       - name: Check how the installer leaves casaos.service
         run: bash scripts/test-install-detach.sh
 
