@@ -6,6 +6,8 @@ All notable changes to the CasaOS fork installer are documented here.
 
 Components: CasaOS `v0.4.167` (was `v0.4.166`), CasaOS-AppManagement `v0.4.171` (was `v0.4.170`). The others as in v0.5.315.
 
+Docs: none, `apps/update-apps` already says the check finds nothing for an image no registry holds, and `get-started/terminal` says nothing of how the terminal's connection is kept: this release makes the box match them.
+
 This release is held as a pre-release, like v0.5.315 whose changes it carries.
 
 ### Fixed
