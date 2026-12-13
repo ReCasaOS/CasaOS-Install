@@ -6,7 +6,7 @@ All notable changes to the CasaOS fork installer are documented here.
 
 Components: as in v0.5.316.
 
-Docs: ReCasaOS/docs#TBD
+Docs: ReCasaOS/docs#43
 
 This release is held as a pre-release, like v0.5.315 and v0.5.316 whose changes it carries.
 
