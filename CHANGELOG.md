@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.316] - 2026-12-13
+
+Components: CasaOS `v0.4.167` (was `v0.4.166`), CasaOS-AppManagement `v0.4.171` (was `v0.4.170`). The others as in v0.5.315.
+
+Docs: none, `apps/update-apps` already says the check finds nothing for an image no registry holds, and `get-started/terminal` says nothing of how the terminal's connection is kept: this release makes the box match them.
+
+This release is held as a pre-release, like v0.5.315 whose changes it carries.
+
+### Fixed
+
+- **An app on an image built on the box no longer fails its update check.** An image that no registry publishes, such as one tagged by hand to go back to an earlier version, made the check answer that the registry could not be reached. The check now reads such an image as local, with no update to offer. A registry that asks for a login the box has, or that answers an error, is still reported as before. ([ReCasaOS/CasaOS#322](https://github.com/ReCasaOS/CasaOS/issues/322), [ReCasaOS/CasaOS-AppManagement#153](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/153))
+- **The dashboard's terminal no longer drops its connection on a busy screen.** The shell's output went to the browser in pieces that could end in the middle of a character of several bytes, such as the ones `btop` draws with; the browser refuses such a piece and closes the connection. A piece now ends on a whole character, and output is no longer lost between two pieces. ([ReCasaOS/CasaOS#318](https://github.com/ReCasaOS/CasaOS/issues/318), [ReCasaOS/CasaOS-Common#22](https://github.com/ReCasaOS/CasaOS-Common/pull/22), [ReCasaOS/CasaOS#326](https://github.com/ReCasaOS/CasaOS/pull/326))
+- **An idle terminal is no longer cut behind a reverse proxy.** A shell where nothing is typed or printed sent nothing, and a proxy closes a silent connection (nginx after 60 seconds by default). The box now sends a ping every 30 seconds on the host terminal. ([ReCasaOS/CasaOS#302](https://github.com/ReCasaOS/CasaOS/pull/302))
+
+install check: result added after the check
+
 ## [0.5.315] - 2026-12-12
 
 Components: CasaOS `v0.4.166` (was `v0.4.165`), CasaOS-AppManagement `v0.4.170` (was `v0.4.169`), CasaOS-Gateway `v0.4.50` (was `v0.4.49`), CasaOS-UI `v0.4.323` (was `v0.4.322`). The others as in v0.5.314.
