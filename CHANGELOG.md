@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.317] - 2026-12-13
+
+Components: as in v0.5.316.
+
+Docs: ReCasaOS/docs#43
+
+This release is held as a pre-release, like v0.5.315 and v0.5.316 whose changes it carries.
+
+### Fixed
+
+- **A reverse proxy on port 443 starts again after a reboot.** The box serves an HTTPS of its own on 443, and at boot it took the port before Docker could, so a proxy that lived there under CasaOS did not start. The install and the update now turn that HTTPS off when another program listens on 443, or when a container that Docker means to start publishes it. Nothing changes where a port was chosen, a certificate imported or set, or a domain configured. A proxy that could not start has to be started again. ([ReCasaOS/CasaOS-Install#643](https://github.com/ReCasaOS/CasaOS-Install/pull/643))
+
+install check: result added after the check
+
 ## [0.5.316] - 2026-12-13
 
 Components: CasaOS `v0.4.167` (was `v0.4.166`), CasaOS-AppManagement `v0.4.171` (was `v0.4.170`). The others as in v0.5.315.

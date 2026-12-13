@@ -110,7 +110,7 @@ A notification on your phone or an e-mail when a backup fails, a disk fails or f
 
 - Passwords are stored with argon2id (each account is upgraded the first time it signs in), and two-factor authentication is available. A session survives a restart.
 - Nothing on the message bus without signing in; a refresh token does not open any route; the loopback address is no longer an identity.
-- HTTPS on 443 without configuring anything (a self-signed certificate: the browser warns once, and `httpsport=0` turns it off).
+- HTTPS on 443 without configuring anything (a self-signed certificate: the browser warns once, and `httpsport=0` turns it off; an install or an update does so itself when a reverse proxy or another program already claims 443).
 - Nothing this distribution installs asks a third party where you are, and the dashboard takes no package from IceWhale.
 - Moving files can no longer delete them, a leaked download link no longer gives write access, and cloud tokens stay out of the logs.
 - Every service is built with a supported Go and the dependencies with known vulnerabilities are updated or removed.
