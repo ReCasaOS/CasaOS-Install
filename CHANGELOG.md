@@ -22,7 +22,9 @@ This release is held as a pre-release, like v0.5.315 to v0.5.317 whose changes i
 
 - **A disk added to a storage protected by SnapRAID no longer reads Protected.** SnapRAID kept the list of disks written when the protection was set up, so a disk merged into the storage later had no parity while the dashboard still said **Protected**. The Storage manager now says **A disk is not protected**, names the disk, and **Protect them too** adds it to the protection: the disks already protected keep their names, the schedule and the removal guard stay, and **Sync needed** shows until a sync went well. The parity file already on the parity disk now counts as room, so adding a disk is no longer refused on a parity disk that is mostly full. ([ReCasaOS/CasaOS#329](https://github.com/ReCasaOS/CasaOS/issues/329), [ReCasaOS/CasaOS-LocalStorage#57](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/57), [ReCasaOS/CasaOS-UI#421](https://github.com/ReCasaOS/CasaOS-UI/pull/421))
 
-install check: result added after the check
+### Proof
+
+The release run 49198222814 signed and published the installer on 2026-12-14 at 07:07Z as a pre-release. Its 23 jobs that ran are green, the 15 install legs and the 4 bundle legs among them; one leg, the published bundle on arm64 with Docker preinstalled, needed a second attempt: on the first, port 443 was already taken on GitHub's runner, so the installer turned the box's own HTTPS off, as v0.5.317 makes it do, and the leg's check of HTTPS on 443 failed. The promote and announce jobs did not run, since `release/PRERELEASE` holds the release. No leg opens the Desktop mode, chooses a dashboard or adds a disk to a storage protected by SnapRAID: the Desktop mode and the default dashboard ran in the tests of CasaOS-UI and in browser walks against a stub; the SnapRAID fix ran in the tests of CasaOS-LocalStorage and with the real `snapraid` in a throwaway container. Not seen: a real box, a touch screen, Firefox and Safari for the Desktop mode.
 
 ## [0.5.317] - 2026-12-13
 
