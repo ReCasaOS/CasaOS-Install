@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.319] - 2026-12-14
+
+Components: CasaOS-UI `v0.4.326` (was `v0.4.324`). The others as in v0.5.318.
+
+Docs: none, the pages are still to write: no page describes the Desktop mode yet, so its widgets and headlines have no page to go to.
+
+This release is held as a pre-release, like v0.5.315 to v0.5.318 whose changes it carries.
+
+### Added
+
+- **The weather, the headlines and the small API widgets in Desktop mode.** Under the big clock, the weather and the API widgets set as compact show as chips: a click opens the details, and when the row is full a **+N** button lists the others. A right-click on a widget (or Shift+F10) switches it between a chip and a card. The headlines of **News in the footer** show on the left of the taskbar when that setting is on and the bar has room. The desktop now follows the order, the hidden widgets and the chip or card choice of the new dashboard, so a change made on one shows on the other; before, it showed every API widget as a card. As before, only the owner sees them. ([ReCasaOS/CasaOS#339](https://github.com/ReCasaOS/CasaOS/issues/339), [ReCasaOS/CasaOS-UI#427](https://github.com/ReCasaOS/CasaOS-UI/pull/427))
+
+### Fixed
+
+- **In Desktop mode, a page's own X closes its window.** Closing the App Store, or any other page opened in a window, with the X of its own header loaded the home page inside the window, so the whole desktop showed twice. The window now closes. ([ReCasaOS/CasaOS#337](https://github.com/ReCasaOS/CasaOS/issues/337), [ReCasaOS/CasaOS-UI#425](https://github.com/ReCasaOS/CasaOS-UI/pull/425))
+- **Files is readable in a window in dark mode.** In Desktop mode, the Files window drew names, dates, column headers and the counter in dark grey on a dark background, and the label of **Upload or create** in dark on blue. They now use the dashboard's own text colours. ([ReCasaOS/CasaOS#338](https://github.com/ReCasaOS/CasaOS/issues/338), [ReCasaOS/CasaOS-UI#426](https://github.com/ReCasaOS/CasaOS-UI/pull/426))
+- **An app that uses another container's network installs again.** The settings form wrote the container name as the hostname, and Docker refuses a hostname with `network_mode: container:` or `service:`, so the app failed with "conflicting options: hostname and the network mode". The form no longer invents a hostname, keeps the one the compose file declares, and writes none with another container's network. An app already saved with the invented hostname on a bridge or host network keeps it. ([ReCasaOS/CasaOS-UI#424](https://github.com/ReCasaOS/CasaOS-UI/pull/424))
+
 ## [0.5.318] - 2026-12-14
 
 Components: CasaOS-UI `v0.4.324` (was `v0.4.323`), CasaOS-LocalStorage `v0.4.83` (was `v0.4.82`). The others as in v0.5.317.
