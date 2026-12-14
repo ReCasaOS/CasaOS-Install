@@ -2,6 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.318] - 2026-12-14
+
+Components: CasaOS-UI `v0.4.324` (was `v0.4.323`), CasaOS-LocalStorage `v0.4.83` (was `v0.4.82`). The others as in v0.5.317.
+
+Docs: none, the pages are still to write: no page describes the Desktop mode yet, and the pages on the dashboard do not say which one an account opens on.
+
+This release is held as a pre-release, like v0.5.315 to v0.5.317 whose changes it carries.
+
+### Added
+
+- **Desktop mode.** In **Settings**, **Display**, **Dashboard style**, an account can choose a desktop: icons on a grid with folders, apps in windows that move, resize and snap, a taskbar with Start, pins, notifications and the clock, and a home screen with a dock on a phone. Files opens in a window, an app's menu starts, stops, updates or uninstalls it where the classic dashboard allows it, the owner restarts or shuts the box down from Start, and a Task Manager shows processes and usage. The look is Aurora, Dusk, Daylight or the account's own picture, with bigger text, high contrast and fewer effects. The layout is kept per account on the box. This is the work of maamoonxviii. ([ReCasaOS/CasaOS-UI#413](https://github.com/ReCasaOS/CasaOS-UI/pull/413), [ReCasaOS/CasaOS-UI#414](https://github.com/ReCasaOS/CasaOS-UI/pull/414), [ReCasaOS/CasaOS-UI#415](https://github.com/ReCasaOS/CasaOS-UI/pull/415), [ReCasaOS/CasaOS-UI#416](https://github.com/ReCasaOS/CasaOS-UI/pull/416))
+
+### Changed
+
+- **The new dashboard is the default.** An account that reads at least one module (storage, virtual machines, backups, fleet, system), the owner included, opens on the new dashboard after the update, even if it never turned the beta on. An account that reads no module keeps the classic one. **Back to the classic dashboard**, or the choice in **Settings**, **Display**, brings Classic back, and that choice is now remembered. An account that had turned the beta on and then off again lands on the new dashboard once. ([ReCasaOS/CasaOS-UI#417](https://github.com/ReCasaOS/CasaOS-UI/pull/417))
+
+### Fixed
+
+- **A disk added to a storage protected by SnapRAID no longer reads Protected.** SnapRAID kept the list of disks written when the protection was set up, so a disk merged into the storage later had no parity while the dashboard still said **Protected**. The Storage manager now says **A disk is not protected**, names the disk, and **Protect them too** adds it to the protection: the disks already protected keep their names, the schedule and the removal guard stay, and **Sync needed** shows until a sync went well. The parity file already on the parity disk now counts as room, so adding a disk is no longer refused on a parity disk that is mostly full. ([ReCasaOS/CasaOS#329](https://github.com/ReCasaOS/CasaOS/issues/329), [ReCasaOS/CasaOS-LocalStorage#57](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/57), [ReCasaOS/CasaOS-UI#421](https://github.com/ReCasaOS/CasaOS-UI/pull/421))
+
+install check: result added after the check
+
 ## [0.5.317] - 2026-12-13
 
 Components: as in v0.5.316.

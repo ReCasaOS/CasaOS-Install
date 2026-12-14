@@ -2,5 +2,5 @@ This release is held as a pre-release: it carries Let's Encrypt through Cloudfla
 certificates, local-only domains and the dashboard's own name (ReCasaOS/CasaOS#294), and images kept
 out of Docker Cleanup (ReCasaOS/CasaOS#316), and none of them has run on a real box yet. It is
 promoted once the owner has tried it on one.
-Promote it with: gh release edit v0.5.317 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
+Promote it with: gh release edit v0.5.318 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
 then delete this file in the next commit (or promote the later release that carries those pins).
