@@ -2065,7 +2065,7 @@ jobs:
       # night. The box is pointed at it explicitly, whatever AppManagement release is
       # installed, and has to show more apps than IceWhale's store alone (181), with an
       # app from each source: PsiTransfer (IceWhale; it quotes its port target, which
-      # the parser used to refuse), big-bear-dockge (Big Bear fork) and beszel
+      # the parser used to refuse), big-bear-gotify (Big Bear fork) and beszel
       # (RoqueOS). Arm64 hides the apps whose images are not built for it, so the
       # count is the evidence there.
       - name: The store, on the ReCasaOS catalogue
@@ -2087,8 +2087,8 @@ jobs:
           test "${apps}" -gt 200
           if [ "${{ matrix.arch }}" = amd64 ]; then
             curl -fsS "${CASA_URL}/v2/app_management/apps" -H "Authorization: ${CASA_TOKEN}" \
-              | jq -e '.data.list | (has("psitransfer") or has("PsiTransfer")) and has("big-bear-dockge") and has("beszel")' >/dev/null
-            echo "psitransfer, big-bear-dockge and beszel are in the store"
+              | jq -e '.data.list | (has("psitransfer") or has("PsiTransfer")) and has("big-bear-gotify") and has("beszel")' >/dev/null
+            echo "psitransfer, big-bear-gotify and beszel are in the store"
           fi
           categories="$(curl -fsS "${CASA_URL}/v2/app_management/categories" -H "Authorization: ${CASA_TOKEN}")"
           echo "${categories}" | jq -c '.data | map(.name)'
