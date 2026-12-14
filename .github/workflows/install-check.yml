@@ -3428,7 +3428,8 @@ jobs:
       # The Fleet over a relay, on this box: a recasaos-relay started here from its own
       # compose file, the master turned on over it (a fleet created there, tailscaled up on
       # its private network), this box added and seen online, a route outside the table
-      # still refused, and tailscaled off again once the master is. Opt-in until the relay
+      # still refused, a second box (a container) joined, read through its tunnel and cut
+      # (optional for now), and tailscaled off again once the master is. Opt-in until the relay
       # is published: the repository variable RELAY_REPO (owner/name on GitHub) turns it on,
       # RELAY_REF picks a branch or tag (main otherwise); without it the step says so and
       # passes. The release installed must have a core with the relay: an older one refuses
@@ -3454,11 +3455,31 @@ jobs:
           relay=https://relay.test:8443
           git clone -q --depth 1 --branch "${RELAY_REF}" "https://github.com/${RELAY_REPO}.git" relay
           cd relay
+          # the second box, a container, reaches the relay on the address of Docker's bridge
+          bridge="$(ip -4 -o addr show docker0 | awk '{print $4}' | cut -d/ -f1 | sed -n 1p)"
+          test -n "${bridge}" || { echo "no address on docker0 for the second box to reach the relay"; exit 1; }
+          # Two boxes talk through the relay's own DERP, at relay.test like the control URL
+          # (headscale/derp.yaml names a host of the operator's; e2e/derp.e2e.yaml port 443)
+          cat > derp.check.yaml <<EOF
+          regions:
+            999:
+              regionid: 999
+              regioncode: relay
+              regionname: ReCasaOS relay
+              nodes:
+                - name: 999a
+                  regionid: 999
+                  hostname: relay.test
+                  derpport: 8443
+                  stunport: 3478
+          EOF
           cat > compose.check.yaml <<EOF
           services:
             headscale:
               environment:
                 HEADSCALE_SERVER_URL: ${relay}
+              volumes:
+                - ./derp.check.yaml:/etc/headscale/derp.yaml:ro
             front:
               ports: !override
                 - "127.0.0.1::8080"
@@ -3473,8 +3494,10 @@ jobs:
                 - ./e2e/Caddyfile.tls:/etc/caddy/Caddyfile:ro
               ports:
                 - "127.0.0.1:8443:443"
+                - "${bridge}:8443:443"
           EOF
           dc() { sudo docker compose -p relaycheck -f compose.yaml -f compose.check.yaml "$@"; }
+          box2=fleet-box2
           cleanup() {
             local rc=$?
             if [ "${rc}" -ne 0 ]; then
@@ -3482,6 +3505,7 @@ jobs:
               dc logs --no-color --tail 80 || true
               sudo journalctl -u tailscaled.service --no-pager -n 60 || true
             fi
+            sudo docker rm -f "${box2}" >/dev/null 2>&1 || true
             dc down -v --remove-orphans >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
@@ -3663,6 +3687,102 @@ jobs:
             sudo rm -f "${ts_moved}"
           }
           relay_identity_proof
+
+          # A second box joins over the relay, is read through its tunnel, and is cut. It is
+          # the release installed here (the files of its manifest, /etc/casaos, tailscale)
+          # copied into a Debian container with its own systemd, network and tailscaled: the
+          # core drives `tailscale` and the tailscaled unit with no socket or unit of its own,
+          # and keeps its fleet in /var/lib/casaos/fleet, so a second core beside the first
+          # would share both. Only the gateway, the bus, the users and the core run there: no
+          # Docker, so no AppManagement, and the writes of the relay's table are left out
+          # (the core's own two update CasaOS or the system's packages). The relayed read is
+          # /v1/sys/os, which says "debian" only from the second box. Optional while it is
+          # new: a failure is a warning, with the container's journal.
+          two_box_proof() {
+            local ip b2 tok key out id2 code online st status
+            printf '%s\n' 'FROM debian:12' \
+              'RUN apt-get update -q && apt-get install -y -q --no-install-recommends systemd systemd-sysv ca-certificates iptables iproute2 >/dev/null && rm -rf /var/lib/apt/lists/*' \
+              'STOPSIGNAL SIGRTMIN+3' 'CMD ["/sbin/init"]' | sudo docker build -q -t fleet-box2 - >/dev/null
+            sudo docker run -d --name "${box2}" --hostname box2 --privileged --cgroupns=private \
+              --tmpfs /run --tmpfs /run/lock --add-host "relay.test:${bridge}" fleet-box2 >/dev/null
+            { sudo sed 's|^/||' /var/lib/casaos/manifest; echo etc/casaos
+              for f in /usr/bin/tailscale /usr/sbin/tailscaled /etc/default/tailscaled "$(systemctl show -p FragmentPath --value tailscaled.service)"; do echo "${f#/}"; done
+            } > box2.files
+            sudo tar -C / --ignore-failed-read -cf - -T box2.files | sudo docker exec -i "${box2}" tar -C / -xf -
+            sudo docker cp relay-ca.crt "${box2}:/usr/local/share/ca-certificates/recasaos-relay-check.crt"
+            # tailscaled is left stopped and disabled, as the installer leaves it: the core starts it
+            timeout 240 sudo docker exec "${box2}" sh -c 'update-ca-certificates >/dev/null && systemctl daemon-reload &&
+              systemctl start casaos-gateway casaos-message-bus casaos-user-service casaos'
+            ip="$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${box2}")"
+            b2="http://${ip}:${CASA_URL##*:}"
+            key=""
+            for _ in $(seq 1 30); do
+              key="$(curl -fsS --max-time 5 "${b2}/v1/users/status" | jq -r '.data.key // empty' || true)"
+              [ -n "${key}" ] && break
+              sleep 2
+            done
+            test -n "${key}" || { echo "the second box's dashboard does not answer at ${b2}"; return 1; }
+            curl -fsS -X POST "${b2}/v1/users/register" -H 'content-type: application/json' \
+              -d "{\"username\":\"smoke\",\"password\":\"Smoke-test-1\",\"key\":\"${key}\"}" >/dev/null
+            tok="$(curl -fsS -X POST "${b2}/v1/users/login" -H 'content-type: application/json' \
+              -d '{"username":"smoke","password":"Smoke-test-1"}' | jq -r '.data.token.access_token')"
+            test -n "${tok}" && test "${tok}" != null
+            echo "::add-mask::${tok}"
+
+            # the code carries the box's key and a join key of the relay: masked, never printed
+            out="$(curl -fsS -X POST "${CASA_URL}/v1/fleet/boxes" -H "Authorization: ${CASA_TOKEN}" \
+              -H 'content-type: application/json' -d '{"name":"second box"}')"
+            code="$(jq -r '.data.code' <<<"${out}")"
+            echo "::add-mask::${code}"
+            id2="$(jq -r '.data.box.id' <<<"${out}")"
+            test -n "${id2}" && test "${id2}" != null && test -n "${code}" && test "${code}" != null
+            out="$(curl -sS --max-time 150 -X PUT "${b2}/v1/fleet/member" -H "Authorization: ${tok}" \
+              -H 'content-type: application/json' -d "$(jq -nc --arg c "${code}" '{code: $c}')")"
+            jq -e --arg r "${relay}" '.data.role == "member" and .data.relay == $r' <<<"${out}" >/dev/null ||
+              { echo "the second box joining: $(jq -r '.message // "no answer"' <<<"${out}" 2>/dev/null)"; return 1; }
+            online=false
+            for _ in $(seq 1 45); do
+              online="$(curl -fsS "${CASA_URL}/v1/fleet" -H "Authorization: ${CASA_TOKEN}" | jq -r --arg id "${id2}" '.data.master.boxes[] | select(.id == $id) | .online' || true)"
+              [ "${online}" = true ] && break
+              sleep 2
+            done
+            echo "second box ${id2} online at the master: ${online}"
+            [ "${online}" = true ] || { curl -fsS "${b2}/v1/fleet" -H "Authorization: ${tok}" | jq -c '.data.member | {connected, last_error, net_connected, net_error}'; return 1; }
+
+            out="$(curl -sS --max-time 70 "${CASA_URL}/v1/fleet/boxes/${id2}/relay/v1/sys/os" -H "Authorization: ${CASA_TOKEN}")"
+            echo "the second box's system, read through its tunnel: $(jq -c '.data | {id, version_id, arch}' <<<"${out}" 2>/dev/null || echo "${out}")"
+            jq -e '.data.id == "debian"' <<<"${out}" >/dev/null
+            # and not the master's own answer
+            curl -fsS "${CASA_URL}/v1/sys/os" -H "Authorization: ${CASA_TOKEN}" | jq -e '.data.id != "debian"' >/dev/null
+
+            # removed, it is cut: the master no longer relays to it, and the box says it has no tunnel
+            curl -fsS -X DELETE "${CASA_URL}/v1/fleet/boxes/${id2}" -H "Authorization: ${CASA_TOKEN}" \
+              | jq -e --arg id "${id2}" '.data.master.boxes | map(select(.id == $id)) | length == 0' >/dev/null
+            status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 70 "${CASA_URL}/v1/fleet/boxes/${id2}/relay/v1/sys/os" -H "Authorization: ${CASA_TOKEN}")"
+            echo "a relayed read once the box is removed: ${status}"
+            test "${status}" = 404
+            st=""
+            for _ in $(seq 1 45); do
+              st="$(curl -fsS "${b2}/v1/fleet" -H "Authorization: ${tok}" | jq -c '.data.member | {connected, last_error, net_connected, net_error}' || true)"
+              jq -e '.connected == false and (.last_error // "") != ""' <<<"${st}" >/dev/null 2>&1 && break
+              sleep 2
+            done
+            echo "the second box once removed: ${st}"
+            jq -e '.connected == false and (.last_error // "") != ""' <<<"${st}" >/dev/null
+
+            # it leaves (its node is already gone at the relay: the logout may only fail, logged)
+            curl -fsS --max-time 120 -X DELETE "${b2}/v1/fleet/member" -H "Authorization: ${tok}" | jq -e '.data.role == "none"' >/dev/null
+            echo "two boxes: joined with a code, read through the tunnel, cut on removal" | tee -a "${GITHUB_STEP_SUMMARY}"
+          }
+          set +e
+          ( set -euo pipefail; two_box_proof )
+          rc=$?
+          set -e
+          if [ "${rc}" -ne 0 ]; then
+            sudo docker exec "${box2}" journalctl -u casaos -u tailscaled -u casaos-gateway --no-pager -n 80 || true
+            echo "::warning title=Fleet relay::the second box did not join, answer or get cut (optional for now): the lines above say where"
+          fi
+          sudo docker rm -f "${box2}" >/dev/null 2>&1 || true
 
           curl -fsS --max-time 150 -X PUT "${CASA_URL}/v1/fleet/master" -H "Authorization: ${CASA_TOKEN}" \
             -H 'content-type: application/json' -d '{"enabled":false}' | jq -e '.data.role == "none"' >/dev/null
