@@ -2,6 +2,40 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.320] - 2026-12-15
+
+Components: CasaOS `v0.4.170` (was `v0.4.167`), CasaOS-AppManagement `v0.4.172` (was `v0.4.171`), CasaOS-Gateway `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.330` (was `v0.4.326`). The others as in v0.5.319.
+
+Docs: none, the pages are still to write: archives in Files, the Fleet journal and the updates that wait for a box have no page yet.
+
+This release is not held: once its install check has passed it becomes the latest one, the first since v0.5.314. It carries the changes of v0.5.315 to v0.5.319, which stayed pre-releases.
+
+### Added
+
+- **Archives in Files.** A right-click on a zip, tar (plain or compressed), 7z or RAR archive offers **Extract here** and **Extract to…**; the content always lands in a new folder, so nothing already there is replaced. A selection can be compressed to zip, tar or tar.gz. Both run as tasks of the copy queue. ([ReCasaOS/CasaOS#335](https://github.com/ReCasaOS/CasaOS/issues/335))
+- **A file task says where it is.** Copy, move, extract and compress show their bytes, their items and the time left; when the total is not known the bar runs without a percent. A task that failed stays in red with its reason (no room left, permission refused, archive protected by a password…) instead of disappearing. Deleting for good runs as a task too, so a big folder no longer freezes the page. ([ReCasaOS/CasaOS#335](https://github.com/ReCasaOS/CasaOS/issues/335))
+- **Fleet: restart or shut down a box from its card**, and search the Updates and Backups tabs.
+- **Fleet: a box's curves.** Its card opens the CPU, memory, disk and network history the box keeps for its own Statistics page.
+- **Fleet: a Journal tab.** It lists what happened to the master's boxes: a box that left or came back, an action sent, an update asked, with its result.
+- **Fleet: an update for a box that is offline can wait for it.** **Update when it is back** on the Updates tab keeps the ReCasaOS update of an offline box; it leaves once, by itself, when the box reaches the master again, and is dropped after 7 days. It can be cancelled until then, and the journal says what became of it. Only the update can wait: a restart or a power-off never leaves days later.
+- **Fleet: install an app on several boxes at once.** **Install an app** on the Containers tab takes one app of the store and the boxes to put it on. Each box installs it from its own store and checks its own ports; a box that already has the app keeps it as it is and says so, a box that refuses says why, and the others go on. Nothing is undone on the boxes where it worked.
+- **Choose a folder on any mounted disk** for an account's folders and for a network share. ([ReCasaOS/CasaOS#341](https://github.com/ReCasaOS/CasaOS/issues/341))
+- **A name for each backup schedule** so two schedules can be told apart. ([ReCasaOS/CasaOS#308](https://github.com/ReCasaOS/CasaOS/issues/308))
+- **Storage shows the space ext4 keeps for root**. ([ReCasaOS/CasaOS#331](https://github.com/ReCasaOS/CasaOS/issues/331))
+- **The GPU line of an app says "manual"** when its compose file hands it a `/dev/dri` device by itself, instead of reading as no GPU. ([ReCasaOS/CasaOS#315](https://github.com/ReCasaOS/CasaOS/issues/315))
+- **The address of an external link is checked**, and a link no longer shows **Running** like an app. ([ReCasaOS/CasaOS#320](https://github.com/ReCasaOS/CasaOS/issues/320))
+
+### Fixed
+
+- **A file sent in several parts is put together from the whole parts of that one upload**, and each upload has its own name, so two uploads of the same file name never share their parts.
+- **IPv6 addresses.** App links and the health check of an app put an IPv6 host in brackets, a port published on IPv4 and IPv6 is listed once, the SMB discovery and the reading of a visitor's address take IPv6 peers, and a reverse proxy that reaches the gateway over `::1` keeps the visitor's own address.
+- **Fleet says when a box's sign-in to the private network has expired**.
+- **The Syncthing widget opens the box's own address** when the app has no Web UI address set, as its app card does.
+- **Desktop mode: the Files window fills its width** and its grid follows the size of the window.
+- **Desktop mode: no dashboard wallpaper, blank frame or Discord banner flashing** before the desktop shows, nor in the App Store window. ([ReCasaOS/CasaOS#342](https://github.com/ReCasaOS/CasaOS/issues/342))
+- **Desktop mode: the Start menu's footer and pins are laid out whole**, and the processor's name no longer sits on its meter.
+- **Desktop mode: a change made while the desktop loads or saves is kept.** A new desktop pins Files alone to the taskbar.
+
 ## [0.5.319] - 2026-12-14
 
 Components: CasaOS-UI `v0.4.326` (was `v0.4.324`). The others as in v0.5.318.
