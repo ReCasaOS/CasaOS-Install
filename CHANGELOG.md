@@ -2,6 +2,23 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.322] - 2026-12-15
+
+Components: CasaOS-UI `v0.4.331` (was `v0.4.330`). The others as in v0.5.321.
+
+Docs: none, the pages are still to write: no page describes the Desktop mode yet.
+
+### Added
+
+- **Desktop mode: the clock, the API cards and the This box panel can be moved.** Drag one with the mouse and it settles on the grid of the icons; its place is kept with the desktop, so it follows the account to another browser and goes into an exported desktop. A right-click on a moved block offers **Put back in its place**. Icons are no longer dropped under a block. On a narrow window and on a phone nothing changes.
+- **Desktop mode: Backups, Fleet, Security and AI access as tools of the desktop.** They show in Start and its search, and in the **Admin tools** folder of a new desktop; Fleet, Security and AI access only where their service answers. They are the owner's, as in the Classic dashboard.
+- **Desktop mode: the backup mark on an app's icon**, as on its card in the Classic dashboard.
+- **Desktop mode: the bell says when a new ReCasaOS is available and when a backup failed.** A click on the notice opens the update window or the backups window.
+
+### Fixed
+
+- **Fleet: closing the window that installs an app on several boxes gives the keyboard back to its button in Safari too.**
+
 ## [0.5.321] - 2026-12-15
 
 Components: as in v0.5.320.
