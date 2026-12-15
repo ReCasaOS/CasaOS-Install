@@ -4,7 +4,7 @@ All notable changes to the CasaOS fork installer are documented here.
 
 ## [0.5.320] - 2026-12-15
 
-Components: CasaOS `v0.4.169` (was `v0.4.167`), CasaOS-AppManagement `v0.4.172` (was `v0.4.171`), CasaOS-Gateway `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.330` (was `v0.4.326`). The others as in v0.5.319.
+Components: CasaOS `v0.4.170` (was `v0.4.167`), CasaOS-AppManagement `v0.4.172` (was `v0.4.171`), CasaOS-Gateway `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.330` (was `v0.4.326`). The others as in v0.5.319.
 
 Docs: none, the pages are still to write: archives in Files, the Fleet journal and the updates that wait for a box have no page yet.
 
@@ -18,7 +18,7 @@ This release is not held: once its install check has passed it becomes the lates
 - **Fleet: a box's curves.** Its card opens the CPU, memory, disk and network history the box keeps for its own Statistics page.
 - **Fleet: a Journal tab.** It lists what happened to the master's boxes: a box that left or came back, an action sent, an update asked, with its result.
 - **Fleet: an update for a box that is offline can wait for it.** **Update when it is back** on the Updates tab keeps the ReCasaOS update of an offline box; it leaves once, by itself, when the box reaches the master again, and is dropped after 7 days. It can be cancelled until then, and the journal says what became of it. Only the update can wait: a restart or a power-off never leaves days later.
-- **Fleet: install an app on several boxes at once.** **Install an app** on the Containers tab takes one app of the store and the boxes to put it on. Each box installs it from its own store and checks its own ports; a box that refuses says why and the others go on. Nothing is undone on the boxes where it worked.
+- **Fleet: install an app on several boxes at once.** **Install an app** on the Containers tab takes one app of the store and the boxes to put it on. Each box installs it from its own store and checks its own ports; a box that already has the app keeps it as it is and says so, a box that refuses says why, and the others go on. Nothing is undone on the boxes where it worked.
 - **Choose a folder on any mounted disk** for an account's folders and for a network share. ([ReCasaOS/CasaOS#341](https://github.com/ReCasaOS/CasaOS/issues/341))
 - **A name for each backup schedule** so two schedules can be told apart. ([ReCasaOS/CasaOS#308](https://github.com/ReCasaOS/CasaOS/issues/308))
 - **Storage shows the space ext4 keeps for root**. ([ReCasaOS/CasaOS#331](https://github.com/ReCasaOS/CasaOS/issues/331))
