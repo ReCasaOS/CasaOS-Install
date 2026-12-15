@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.323] - 2026-12-15
+
+Components: CasaOS-AppManagement `v0.4.173` (was `v0.4.172`), CasaOS-UI `v0.4.333` (was `v0.4.331`). The others as in v0.5.322.
+
+Docs: none, the pages are still to write: no page describes the readings on an app's card yet.
+
+### Added
+
+- **Dashboard: the readings of an API widget on the card of its app.** In **Customize the dashboard**, an API widget can be placed on an installed Compose app: its readings then show on that app's card, in detail, compact or hidden, and the widget leaves its own panel. The choice is kept with the account, so another browser shows the same. Thanks to @icemanemp for the feature.
+- **Dashboard: widgets placed under the apps use the whole width.** Addresses and API widgets moved under the app grid spread their entries across the row instead of one narrow column. Thanks to @icemanemp.
+
+### Fixed
+
+- **Backups: a destination on a drive mounted on demand is accepted** ([ReCasaOS/CasaOS#352](https://github.com/ReCasaOS/CasaOS/issues/352)). With `x-systemd.automount` in `/etc/fstab`, saving a destination on **A drive of this box** failed, and so would its check, its backups and its restores. The drive mounted on top is now the one read; while it is not mounted yet, the destination is said not mounted and nothing is copied.
+
 ## [0.5.322] - 2026-12-15
 
 Components: CasaOS-UI `v0.4.331` (was `v0.4.330`). The others as in v0.5.321.
