@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.321] - 2026-12-15
+
+Components: as in v0.5.320.
+
+Docs: none, no reader sees a difference: the installer and its components are those of v0.5.320.
+
+This release is not held: once its install check has passed it becomes the latest one, the first since v0.5.314. It carries v0.5.320, which stayed a pre-release because one leg of its install check failed on the runner, and the changes of v0.5.315 to v0.5.319.
+
+### Fixed
+
+- **The install check no longer fails on a machine whose port 443 is already taken.** Since v0.5.317 the installer leaves port 443 to the program that holds it and turns its own HTTPS off. The check still expected the gateway to answer there, so the release of v0.5.320 stopped on GitHub's arm64 machine, where another program listens on 443. The step now says who holds the port and passes. Nothing changes on a box.
+
 ## [0.5.320] - 2026-12-15
 
 Components: CasaOS `v0.4.170` (was `v0.4.167`), CasaOS-AppManagement `v0.4.172` (was `v0.4.171`), CasaOS-Gateway `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.330` (was `v0.4.326`). The others as in v0.5.319.

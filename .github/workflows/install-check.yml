@@ -274,10 +274,21 @@ jobs:
       # configured. Self-signed, so curl is told not to verify the chain; what
       # is verified is that the dashboard and the API answer there, that the
       # certificate is the gateway's own, and that its key is root's alone.
+      #
+      # A runner where another program already listens on 443 is the case the
+      # installer leaves alone since v0.5.317: it says so and turns this HTTPS
+      # off, so there is nothing of the gateway's to check there. The step says
+      # who holds the port and passes (GitHub's arm64 image did, v0.5.320).
       - name: HTTPS on 443 with the gateway's own certificate
         if: ${{ !matrix.engine_only }}
         run: |
           set -euo pipefail
+          owner="$(sudo ss -ltnpH 'sport = :443' | sed -nE 's/.*users:\(\("([^"]+)".*/\1/p' | sed -n 1p)"
+          if [ -n "${owner}" ] && [ "${owner}" != casaos-gateway ]; then
+            echo "port 443 belongs to ${owner} on this runner: the installer left HTTPS off, nothing to check here"
+            sudo ss -ltnpH 'sport = :443'
+            exit 0
+          fi
           for _ in $(seq 1 20); do
             curl -k -fsS -o /dev/null https://127.0.0.1:443/ && break
             sleep 3
