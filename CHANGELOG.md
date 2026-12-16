@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.325] - 2026-12-16
+
+Components: CasaOS-AppManagement `v0.4.174` (was `v0.4.173`), CasaOS-UI `v0.4.335` (was `v0.4.334`). The others as in v0.5.324.
+
+Docs: none, the pages are still to write: no page describes adding a device from the box yet.
+
+### Added
+
+- **Apps: give an app a device of the box from a list** ([ReCasaOS/CasaOS#315](https://github.com/ReCasaOS/CasaOS/issues/315)). In an app's settings, the **Devices** section has **Add from the box**: it lists the box's graphics, video, DMA buffer, serial and USB adapter devices and other accelerators, with their driver and group. Ticking one adds its line to the app, and the device's group to the app's groups when the app needs it to open the device; unticking takes it back. Only the owner sees the list, and only devices of those kinds are offered, never disks or memory. Thanks to @Akj511 for the request.
+
+### Changed
+
+- **Backups: restores of the whole box run one at a time.** A second restore asked while one runs now waits for the first to end. The same version also prepares a restore for a fleet whose master can be handed to another box; that part does nothing until the core and the dashboard carry it.
+
 ## [0.5.324] - 2026-12-16
 
 Components: CasaOS-UI `v0.4.334` (was `v0.4.333`). The others as in v0.5.323.
