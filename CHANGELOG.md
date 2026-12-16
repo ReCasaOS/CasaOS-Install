@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.324] - 2026-12-16
+
+Components: CasaOS-UI `v0.4.334` (was `v0.4.333`). The others as in v0.5.323.
+
+Docs: none, the pages are still to write: no page describes the groups of apps yet.
+
+### Added
+
+- **Dashboard: groups of apps** ([ReCasaOS/CasaOS#327](https://github.com/ReCasaOS/CasaOS/issues/327)). On the new dashboard, make your own groups ("Media", "Network"...): each is a section above the apps with no group, whose header folds it to one line and says how many apps it holds and how many run. An app card's menu has **Put in a group…** and **Remove from the group**; on a computer a card can be dragged from one group to another. A group can be renamed or deleted, and deleting it never uninstalls its apps. Groups belong to the account and change nothing in Docker. Thanks to @Akj511 for the request.
+- **Dashboard: start, stop, restart or update a whole group.** A group's menu has **Start all**, **Stop all**, **Restart all** and **Update…**. The apps are listed first, then asked one after another in the group's order (stopping goes the other way round), each waited for; a window shows each app's outcome, with the reason when one fails. **Update…** opens **Update every app** with only the group's apps ticked.
+
+### Fixed
+
+- **Desktop mode: a block can be put flush against the right side.** The clock, the API cards and the This box panel dropped on the last column are drawn flush right instead of leaving a gap.
+
 ## [0.5.323] - 2026-12-15
 
 Components: CasaOS-AppManagement `v0.4.173` (was `v0.4.172`), CasaOS-UI `v0.4.333` (was `v0.4.331`). The others as in v0.5.322.
