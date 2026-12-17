@@ -1353,6 +1353,18 @@ Run_Logged() {
     )
 }
 
+# The cause of a failed package download, a word, from wget's exit status ($1): wget
+# names its failures by status, so no message is read. Else download_other.
+Download_Failure_Cause() {
+    case "$1" in
+    3) echo download_disk ;;
+    4) echo download_network ;;
+    5) echo download_tls ;;
+    8) echo download_http ;;
+    *) echo download_other ;;
+    esac
+}
+
 # The cause of a failed Docker install, a word, from what apt, curl or get.docker.com
 # said ($1, a log): the first that matches, in this order, else other.
 Docker_Failure_Cause() {
@@ -1862,6 +1874,7 @@ Verify_Fork_Package() {
     command -v sha256sum >/dev/null 2>&1 || Show 1 "sha256sum is required to verify CasaOS fork packages"
 
     if ! printf '%s  %s\n' "${expected_sha256}" "${package_file}" | ${sudo_cmd} sha256sum --check --status -; then
+        INSTALL_CAUSE=checksum_mismatch
         Show 1 "Checksum verification failed for ${package_file}"
     fi
 
@@ -2000,7 +2013,10 @@ DownloadAndInstallCasaOS() {
             Show 2 "Downloading ${PACKAGE}..."
             GreyStart
             # GitHub's release downloads answer 5xx in bursts (2026-11-08): wget retries those, never a 404
-            ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -c "${PACKAGE}" || Show 1 "Failed to download package"
+            ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -c "${PACKAGE}" || {
+                INSTALL_CAUSE="$(Download_Failure_Cause "$?")"
+                Show 1 "Failed to download package"
+            }
             ColorReset
         done
 
@@ -2035,7 +2051,10 @@ DownloadAndInstallCasaOS() {
         for PACKAGE_FILE in linux-*.tar.gz; do
             Show 2 "Extracting ${PACKAGE_FILE}..."
             GreyStart
-            ${sudo_cmd} tar zxf "${PACKAGE_FILE}" || Show 1 "Failed to extract package"
+            ${sudo_cmd} tar zxf "${PACKAGE_FILE}" || {
+                INSTALL_CAUSE=extract_failed
+                Show 1 "Failed to extract package"
+            }
             ColorReset
         done
 
@@ -2450,28 +2469,6 @@ Welcome_Banner() {
     fi
     echo -e ""
     echo -e " ${COLOUR_RESET}${aCOLOUR[1]}Uninstall       ${COLOUR_RESET}: casaos-uninstall"
-    echo -e "${COLOUR_RESET}"
-}
-
-# The closing block of every run: whether this box sends anonymous statistics,
-# what they contain, and how to turn them off. Off when this run turned them
-# off, when that request still waits for the core, or when the core has them off.
-Telemetry_Notice() {
-    echo -e "${GREEN_LINE}"
-    if ((NO_TELEMETRY)) || [[ -e "${CASA_STATE_DIR}/telemetry-off" ]] ||
-        ${sudo_cmd} grep -Eqs '"enabled"[[:space:]]*:[[:space:]]*false' "${CASA_STATE_DIR}/telemetry.json"; then
-        echo -e " ${aCOLOUR[1]}Anonymous statistics are off.${COLOUR_RESET}"
-        echo -e " Upgrades keep them off; the dashboard's settings can turn them on."
-    else
-        echo -e " ${aCOLOUR[1]}Anonymous statistics are on.${COLOUR_RESET}"
-        echo -e " Once a day this box tells the ReCasaOS maintainers which release it runs"
-        echo -e " and on what hardware, through PostHog (EU), which keeps the country of"
-        echo -e " the connection, never its address. No apps, files, accounts or names."
-        echo -e " Turn them off in the dashboard's settings (Anonymous usage statistics),"
-        echo -e " or run the installer again with --no-telemetry or RECASAOS_TELEMETRY=0."
-    fi
-    echo -e " What they contain: https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics"
-    echo -e "${GREEN_LINE}"
     echo -e "${COLOUR_RESET}"
 }
 
@@ -2990,8 +2987,6 @@ Valid options are:
                             release's catalogue (same as RECASAOS_MODULE_UPDATE=0). Without it, a
                             module whose update fails keeps running at its old version
     -h                      Show this help message and exit
-
-Anonymous statistics: https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics
 EOF
     exit "$1"
 }
@@ -3118,4 +3113,3 @@ Update_Installed_Modules
 Welcome_Banner
 
 # Step 11: Anonymous statistics, on or off, and how to turn them off
-Telemetry_Notice
