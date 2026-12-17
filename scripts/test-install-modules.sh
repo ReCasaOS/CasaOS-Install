@@ -419,8 +419,6 @@ Valid options are:
                             release's catalogue (same as RECASAOS_MODULE_UPDATE=0). Without it, a
                             module whose update fails keeps running at its old version
     -h                      Show this help message and exit
-
-Anonymous statistics: https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics
 TEXT
 )"
 

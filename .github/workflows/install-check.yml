@@ -332,16 +332,15 @@ jobs:
           fi
 
       # The install above ran with --no-telemetry on a machine that never had
-      # CasaOS: the installer named what it replaced, closed on the statistics
-      # being off, and the core came up with them off. Its preview is what it
+      # CasaOS: the installer named what it replaced, said it turned the statistics
+      # off, and the core came up with them off. Its preview is what it
       # would send, built by the code that sends.
       - name: Statistics are off after an install with --no-telemetry
         if: ${{ !matrix.engine_only }}
         run: |
           set -euo pipefail
           grep -E '\] Previous release: new *$' install.log
-          grep -F 'Anonymous statistics are off.' install.log
-          grep -F 'https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics' install.log
+          grep -F 'Anonymous statistics turned off.' install.log
           state="$(curl -fsS "${CASA_URL}/v1/sys/telemetry" -H "Authorization: ${CASA_TOKEN}")"
           echo "${state}" | jq -c '.data'
           jq -e --arg tag "${CASAOS_RELEASE_TAG}" \
