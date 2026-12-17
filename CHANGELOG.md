@@ -2,9 +2,9 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [0.5.326] - 2026-12-17
+## [0.5.327] - 2026-12-17
 
-Components: CasaOS-UI `v0.4.338` (was `v0.4.336`). The others as in v0.5.325.
+Components: CasaOS-UI `v0.4.338` (was `v0.4.336`). The others as in v0.5.325. v0.5.326 was tagged and never published: its run stopped in the installer's own tests, before signing; this release is the same content with the tests fixed.
 
 Docs: none.
 
