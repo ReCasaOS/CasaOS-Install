@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.326] - 2026-12-17
+
+Components: CasaOS-UI `v0.4.338` (was `v0.4.336`). The others as in v0.5.325.
+
+Docs: none.
+
+### Fixed
+
+- **Dashboard: the Graphics card tile keeps each card's temperature when the box has two.** With two graphics cards the tile showed only load and memory on each row; the temperature now ends each row when it is measured, even when a card gives no load reading.
+
 ## [0.5.325] - 2026-12-16
 
 Components: CasaOS-AppManagement `v0.4.174` (was `v0.4.173`), CasaOS-UI `v0.4.336` (was `v0.4.334`). The others as in v0.5.324.
