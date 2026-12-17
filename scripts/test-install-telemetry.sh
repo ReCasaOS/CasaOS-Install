@@ -34,7 +34,7 @@ tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
 # The functions under test, as install.sh defines them.
-FUNCTIONS=(Previous_Release Write_Telemetry_Markers Write_Update_Failed_Marker Telemetry_Notice onExit)
+FUNCTIONS=(Previous_Release Write_Telemetry_Markers Write_Update_Failed_Marker Download_Failure_Cause onExit)
 for f in "${FUNCTIONS[@]}"; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
@@ -336,8 +336,6 @@ echo "ok: --no-telemetry and RECASAOS_TELEMETRY=0 set NO_TELEMETRY, nothing else
 if [[ -r /etc/os-release ]]; then
     bash "${ROOT}/install.sh" -h >"${WORK}/usage.txt" 2>/dev/null || fail "install.sh -h failed"
     grep -e '--no-telemetry' "${WORK}/usage.txt" >/dev/null || fail "usage does not name --no-telemetry"
-    grep -F 'https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics' "${WORK}/usage.txt" >/dev/null ||
-        fail "usage does not link the README section"
     bash "${ROOT}/install.sh" --no-telemetry -h >/dev/null 2>&1 || fail "--no-telemetry is refused"
     if bash "${ROOT}/install.sh" --no-such-option >/dev/null 2>&1; then
         fail "an unknown long option is accepted"
@@ -345,30 +343,17 @@ if [[ -r /etc/os-release ]]; then
     echo "ok: install.sh takes --no-telemetry and refuses other long options"
 fi
 
-# Telemetry_Notice: on unless this run turned them off, that request still
-# waits for the core, or the core has them off; the README section either way.
-README_URL="https://github.com/ReCasaOS/CasaOS-Install#anonymous-statistics"
-expect_notice() { # <on|off> <case>
-    local out
-    out="$(Telemetry_Notice)"
-    [[ "${out}" == *"Anonymous statistics are $1."* ]] || fail "$2: the notice does not say $1: ${out}"
-    [[ "${out}" == *"${README_URL}"* ]] || fail "$2: the notice does not link ${README_URL}"
-}
-reset notice
-expect_notice on "nothing on the box yet"
-NO_TELEMETRY=1 expect_notice off "--no-telemetry"
+# Download_Failure_Cause: wget's exit status names the failure, never a message.
+[[ "$(Download_Failure_Cause 3)" == download_disk ]] || fail "wget 3 is not download_disk"
+[[ "$(Download_Failure_Cause 4)" == download_network ]] || fail "wget 4 is not download_network"
+[[ "$(Download_Failure_Cause 5)" == download_tls ]] || fail "wget 5 is not download_tls"
+[[ "$(Download_Failure_Cause 8)" == download_http ]] || fail "wget 8 is not download_http"
+[[ "$(Download_Failure_Cause 1)" == download_other ]] || fail "wget 1 is not download_other"
+reset download-cause
 mkdir -p "${CASA_STATE_DIR}"
-: >"${CASA_STATE_DIR}/telemetry-off"
-expect_notice off "telemetry-off waiting for the core"
-rm "${CASA_STATE_DIR}/telemetry-off"
-printf '{"enabled":false,"id":"x","notice_seen":true}\n' >"${CASA_STATE_DIR}/telemetry.json"
-expect_notice off "the core has them off"
-printf '{\n  "enabled": false\n}\n' >"${CASA_STATE_DIR}/telemetry.json"
-expect_notice off "the core has them off, indented"
-printf '{"enabled":true,"id":"x","notice_seen":false}\n' >"${CASA_STATE_DIR}/telemetry.json"
-expect_notice on "the core has them on"
-
-# And it closes the run: install.sh's last line calls it.
-last="$(grep -v '^[[:space:]]*$' "${INSTALL_SH}" | tail -n 1)"
-[[ "${last}" == Telemetry_Notice ]] || fail "install.sh ends with '${last}', not the Telemetry_Notice call"
-echo "ok: the closing notice says on or off, links the README, and ends install.sh"
+PREVIOUS_RELEASE=v0.5.299 INSTALL_CAUSE="$(Download_Failure_Cause 4)" Write_Update_Failed_Marker download none
+[[ "$(cat "${CASA_STATE_DIR}/update-failed")" == $'target=v0.5.300\nprevious=v0.5.299\nstage=download\nundo=none\ncause=download_network' ]] ||
+    fail "update-failed of a download: $(cat "${CASA_STATE_DIR}/update-failed")"
+# the run says nothing about the statistics at its end
+! grep -q '^Telemetry_Notice' "${INSTALL_SH}" || fail "install.sh still has a closing notice about the statistics"
+echo "ok: a failed download names its cause by wget's status, and the run ends without a notice about the statistics"
