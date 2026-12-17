@@ -3462,6 +3462,14 @@ jobs:
             exit 0
           fi
           [[ "${RELAY_REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "RELAY_REPO is owner/name, not '${RELAY_REPO}'"; exit 1; }
+          # The master over a relay needs the gateway's HTTPS. Where another program holds 443
+          # the installer leaves it off (since v0.5.317), so there is nothing to test: say who
+          # holds the port and pass, as the HTTPS step does (GitHub's arm64 image, v0.5.327).
+          owner="$(sudo ss -ltnpH 'sport = :443' | sed -nE 's/.*users:\(\("([^"]+)".*/\1/p' | sed -n 1p)"
+          if [ -n "${owner}" ] && [ "${owner}" != casaos-gateway ]; then
+            echo "::notice title=Fleet relay::not run: port 443 belongs to ${owner} on this runner, the gateway serves no HTTPS"
+            exit 0
+          fi
           relay=https://relay.test:8443
           git clone -q --depth 1 --branch "${RELAY_REF}" "https://github.com/${RELAY_REPO}.git" relay
           cd relay
