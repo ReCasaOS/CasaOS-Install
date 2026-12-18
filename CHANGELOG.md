@@ -12,18 +12,18 @@ Docs: none, the pages are still to write: no page describes handing the master r
 
 - **Fleet: hand the master role to another box.** A box card's menu has **Make it the master**: that box becomes the master and the old master becomes one of its boxes, without joining them again. It needs a relay, and the chosen box has to be online and up to date (the menu says why when it is not offered). Boxes that are offline follow when they come back; the confirmation lists those too old to follow, which need a new code. Alert channels are not copied. If the new master never confirms, the change can be cancelled. The dashboard's side of this shipped in v0.5.327; it needs the core of this release.
 
+### Changed
+
+- **Dashboard: a right-click anywhere on an app's card opens its menu** ([ReCasaOS/CasaOS#327](https://github.com/ReCasaOS/CasaOS/issues/327)).
+- **No more notice about the anonymous statistics**, neither on the dashboard after signing in nor at the end of the installer. The switch and **See what is sent** stay in Settings, System, and nothing changes in what is sent by default. This came with v0.5.327.
+- **Translations from Crowdin:** Simplified Chinese covers many more screens, with smaller additions in other languages.
+
 ### Fixed
 
 - **Files: a folder with entries the disk cannot read is listed** ([ReCasaOS/CasaOS#364](https://github.com/ReCasaOS/CasaOS/issues/364)). On a damaged file system, one unreadable entry showed an error and an empty folder. Files now lists what it can read and says which entries it cannot; a copy, move or delete stopped by the disk says so. Thanks to @Akj511 for the report.
 - **Files: a cancelled upload no longer leaves its half-written file on the disk**, and neither does a copy or a move cut off by the box stopping the core, or an upload that cannot be finished.
 - **Files: copying a folder no longer stops at a link that points to nothing** ([ReCasaOS/CasaOS#353](https://github.com/ReCasaOS/CasaOS/issues/353)). The link is left out, the rest is copied and the dashboard says so.
 - **Apps: an install or update error is shown in full** ([ReCasaOS/CasaOS#367](https://github.com/ReCasaOS/CasaOS/issues/367)) instead of being cut after one line.
-
-### Changed
-
-- **Dashboard: a right-click anywhere on an app's card opens its menu** ([ReCasaOS/CasaOS#327](https://github.com/ReCasaOS/CasaOS/issues/327)).
-- **No more notice about the anonymous statistics**, neither on the dashboard after signing in nor at the end of the installer. The switch and **See what is sent** stay in Settings, System, and nothing changes in what is sent by default. This came with v0.5.327.
-- **Translations:** the latest ones from Crowdin.
 
 ### Under the hood
 
