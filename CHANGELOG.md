@@ -2,6 +2,34 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.328] - 2026-12-18
+
+Components: CasaOS `v0.4.171` (was `v0.4.170`), CasaOS-AppManagement `v0.4.175` (was `v0.4.174`), CasaOS-Gateway `v0.4.52` (was `v0.4.51`), CasaOS-UserService `v0.4.48` (was `v0.4.47`), CasaOS-MessageBus `v0.4.35` (was `v0.4.34`), CasaOS-LocalStorage `v0.4.84` (was `v0.4.83`), CasaOS-UI `v0.4.339` (was `v0.4.338`). The App Store and the tools are unchanged.
+
+Docs: none, the pages are still to write: no page describes handing the master role to another box yet.
+
+### Added
+
+- **Fleet: hand the master role to another box.** A box card's menu has **Make it the master**: that box becomes the master and the old master becomes one of its boxes, without joining them again. It needs a relay, and the chosen box has to be online and up to date (the menu says why when it is not offered). Boxes that are offline follow when they come back; the confirmation lists those too old to follow, which need a new code. Alert channels are not copied. If the new master never confirms, the change can be cancelled. The dashboard's side of this shipped in v0.5.327; it needs the core of this release.
+
+### Changed
+
+- **Dashboard: a right-click anywhere on an app's card opens its menu** ([ReCasaOS/CasaOS#327](https://github.com/ReCasaOS/CasaOS/issues/327)).
+- **No more notice about the anonymous statistics**, neither on the dashboard after signing in nor at the end of the installer. The switch and **See what is sent** stay in Settings, System, and nothing changes in what is sent by default. This came with v0.5.327.
+- **Translations from Crowdin:** Simplified Chinese covers many more screens, with smaller additions in other languages.
+
+### Fixed
+
+- **Files: a folder with entries the disk cannot read is listed** ([ReCasaOS/CasaOS#364](https://github.com/ReCasaOS/CasaOS/issues/364)). On a damaged file system, one unreadable entry showed an error and an empty folder. Files now lists what it can read and says which entries it cannot; a copy, move or delete stopped by the disk says so. Thanks to @Akj511 for the report.
+- **Files: a cancelled upload no longer leaves its half-written file on the disk**, and neither does a copy or a move cut off by the box stopping the core, or an upload that cannot be finished.
+- **Files: copying a folder no longer stops at a link that points to nothing** ([ReCasaOS/CasaOS#353](https://github.com/ReCasaOS/CasaOS/issues/353)). The link is left out, the rest is copied and the dashboard says so.
+- **Apps: an install or update error is shown in full** ([ReCasaOS/CasaOS#367](https://github.com/ReCasaOS/CasaOS/issues/367)) instead of being cut after one line.
+
+### Under the hood
+
+- **Go dependencies updated** in the core, app management, gateway, local storage, message bus and user service (`golang.org/x/net` 0.64.0 among them, with `brotli`, `compress` and `gobwas/ws` where used), for advisories reported by govulncheck. Thanks to @Rafael-Dagostim.
+- **The installer names why a download failed** (network, server, TLS, disk, checksum, archive) in the statistics it already sends, when they are on. This came with v0.5.327.
+
 ## [0.5.327] - 2026-12-17
 
 Components: CasaOS-UI `v0.4.338` (was `v0.4.336`). The others as in v0.5.325. v0.5.326 was tagged and never published: its run stopped in the installer's own tests, before signing; this release is the same content with the tests fixed.
