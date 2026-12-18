@@ -1997,6 +1997,56 @@ Free_443_For_A_Proxy() {
     Show 3 "Port 443 belongs to ${who}: the HTTPS that ReCasaOS served there is turned off. To turn it back on: Settings, Web UI port, HTTPS port. A proxy that could not start has to be started again."
 }
 
+# Reads what wget says while it downloads $1, and says in the log which try is
+# starting and why: otherwise the update just looks stuck. Returns wget's status.
+Say_Retries() {
+    local what="$1" line host="The download server" why="" status=1
+    local tries="${WGET_OPTS#-t }"
+    while IFS= read -r line; do
+        case "${line}" in
+        "--"*"://"*)
+            host="${line#*://}"
+            host="${host%%/*}"
+            if [[ "${line}" =~ \(try:\ *([0-9]+)\) ]]; then
+                if [[ "${why}" == "answered "* ]]; then
+                    Show 3 "${host} ${why} (try ${BASH_REMATCH[1]} of ${tries%% *}, ${what})"
+                else
+                    Show 3 "${host} does not answer (try ${BASH_REMATCH[1]} of ${tries%% *}, ${what})${why:+: ${why}}"
+                fi
+            fi
+            ;;
+        *"Read error"*"("*")"*)
+            why="${line##*\(}"
+            why="${why%%\)*}"
+            ;;
+        *"Connection closed at byte"*) why="connection closed" ;;
+        *"failed: "*) why="${line##*failed: }" ;;
+        *"No data received"*) why="no data received" ;;
+        *"awaiting response... "[45][0-9][0-9]*) why="answered ${line##*awaiting response... }" ;;
+        *"Cannot write to "*) why="${line}" ;;
+        "wget-status "*) status="${line#wget-status }" ;;
+        esac
+    done
+    ((status == 0)) || Show 3 "${what} could not be downloaded from ${host}: ${why:-wget status ${status}}"
+    return "${status}"
+}
+
+# wget on $2... for the download called $1. Its tries, waits and resume are those
+# of WGET_OPTS: only -q goes, so that Say_Retries can read it. A terminal keeps
+# its progress bar instead.
+Explained_Download() {
+    local what="$1" status=0
+    shift
+    if [[ -n "${WGET_PROGRESS}" ]]; then
+        ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} "$@"
+        return
+    fi
+    {
+        ${sudo_cmd} env LC_ALL=C wget ${WGET_OPTS% -q} --progress=dot:giga "$@" || status=$?
+        printf '\nwget-status %s\n' "${status}"
+    } 2>&1 | Say_Retries "${what}"
+}
+
 DownloadAndInstallCasaOS() {
     INSTALL_STAGE=download
     # With -p <build_dir> the packages are neither downloaded nor verified:
@@ -2013,7 +2063,7 @@ DownloadAndInstallCasaOS() {
             Show 2 "Downloading ${PACKAGE}..."
             GreyStart
             # GitHub's release downloads answer 5xx in bursts (2026-11-08): wget retries those, never a 404
-            ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -c "${PACKAGE}" || {
+            Explained_Download "${PACKAGE##*/}" -c "${PACKAGE}" || {
                 INSTALL_CAUSE="$(Download_Failure_Cause "$?")"
                 Show 1 "Failed to download package"
             }

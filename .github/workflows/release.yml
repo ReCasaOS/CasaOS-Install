@@ -124,6 +124,10 @@ jobs:
         timeout-minutes: 5
         run: bash scripts/test-install-undo.sh
 
+      - name: Check what the update log says while a download retries
+        timeout-minutes: 5
+        run: bash scripts/test-install-retry-lines.sh
+
       - name: Load component pins
         run: |
           set -euo pipefail
