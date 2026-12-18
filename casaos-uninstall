@@ -567,6 +567,16 @@ fi
 
 #Inputs
 
+# Removing the services or /etc/casaos would discard the independent evidence
+# that keeps Docker off a missing AppData disk. A managed layout needs an
+# explicitly supported offline teardown, even when the owner requested purge.
+for appdata_evidence in /etc/casaos/data-directories.ini /var/lib/recasaos-data-directories /etc/systemd/system/docker.service.d/90-recasaos-appdata-managed.conf; do
+    if [[ -e "$appdata_evidence" || -L "$appdata_evidence" ]]; then
+        Show 3 "Managed AppData is configured. This uninstaller keeps all data and the storage gate. Use the supported offline teardown procedure."
+        exit 1
+    fi
+done
+
 Detecting_CasaOS
 
 while true; do
