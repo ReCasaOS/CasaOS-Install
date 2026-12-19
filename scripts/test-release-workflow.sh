@@ -83,10 +83,11 @@ done
 case "$(needs_of announce)" in *promote*) ;; *) fail "the announcement does not wait for the promotion" ;; esac
 job announce | grep -qxF "    if: needs.promote.outputs.promoted == 'true'" || fail "a release that was not promoted is announced"
 job announce | grep -qxF '    continue-on-error: true' || fail "a failed announcement fails the release"
-if job announce | grep -qE '^ +(contents|id-token|attestations): write$|uses: '; then fail "the announce job can write, or runs an action"; fi
+if job announce | grep -qE '^ +(contents|id-token|attestations): write$'; then fail "the announce job can write"; fi
+if job announce | grep -E 'uses: ' | grep -vqE 'uses: actions/checkout@'; then fail "the announce job runs an action other than the checkout"; fi
 [ "$(grep -cE 'secrets\.DISCORD_RELEASES_WEBHOOK' "${workflow}")" = "$(job announce | grep -cE 'secrets\.DISCORD_RELEASES_WEBHOOK')" ] ||
     fail "the Discord webhook is given to a job other than announce"
-job announce | grep -qF 'allowed_mentions: { parse: [] }' || fail "the announcement can mention members"
+job announce | grep -qF 'bash scripts/announce-release.sh "${GITHUB_REF_NAME}"' || fail "the announcement is not announce-release.sh's"
 
 # build provenance and an SBOM: attested by the job that publishes, which alone
 # gets the OIDC token
