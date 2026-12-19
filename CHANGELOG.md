@@ -10,7 +10,7 @@ Docs: none.
 
 ### Added
 
-- **Files: a Google Drive's "Shared with me"** ([ReCasaOS/CasaOS#372](https://github.com/ReCasaOS/CasaOS/issues/372)). The menu of a Google Drive in Files has **Show Shared with me**: the files other people shared with that account appear as a second entry in the sidebar, read only. **Hide Shared with me** takes it away; removing the drive removes it too.
+- **Files: a Google Drive's "Shared with me"** ([ReCasaOS/CasaOS#372](https://github.com/ReCasaOS/CasaOS/issues/372)). The **+** menu of Files has **Show Shared with me of** followed by the account, for each Google Drive: the files other people shared with that account appear as a second entry in the sidebar, read only. **Hide Shared with me**, on that entry, takes it away; removing the drive removes it too.
 
 ### Fixed
 
