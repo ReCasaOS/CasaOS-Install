@@ -1,0 +1,39 @@
+name: announce a promoted release
+
+# Announces on Discord a pre-release that somebody promoted by hand
+# (gh release edit <tag> --prerelease=false --latest). The promotion release.yml
+# does itself is made with GITHUB_TOKEN, whose events start no workflow, so that
+# one is announced by release.yml's announce job alone and never twice.
+#
+# "released" is a release published, or a pre-release changed to a release. Not
+# "published", which fires for pre-releases too and not for a promotion, and not
+# "edited", which would announce again each time the notes are corrected. A
+# release demoted and promoted again is announced again.
+#
+# GitHub runs the workflow of the release's tag: a release tagged before this
+# file existed is not announced.
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    name: Announce the release on Discord
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    steps:
+      - name: Checkout installer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Post the notes to the releases channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: bash scripts/announce-release.sh "${TAG}"
