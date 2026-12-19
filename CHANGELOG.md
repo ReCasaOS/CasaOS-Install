@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.329] - 2026-12-19
+
+Components: CasaOS `v0.4.172` (was `v0.4.171`), CasaOS-UI `v0.4.340` (was `v0.4.339`). The others as in v0.5.328.
+
+Docs: none.
+
+### Added
+
+- **Files: a Google Drive's "Shared with me"** ([ReCasaOS/CasaOS#372](https://github.com/ReCasaOS/CasaOS/issues/372)). The **+** menu of Files has **Show Shared with me of** followed by the account, for each Google Drive: the files other people shared with that account appear as a second entry in the sidebar, read only. **Hide Shared with me**, on that entry, takes it away; removing the drive removes it too.
+
+### Fixed
+
+- **Desktop mode: the copy taken before an update can be used and removed** ([ReCasaOS/CasaOS#374](https://github.com/ReCasaOS/CasaOS/issues/374)). An update made from Desktop mode kept its copy, but nothing there could go back to it or delete it. An app's menu, **More…**, now has an **Updates** section: go back to the version before, delete the copy, update without a copy, do not check for updates, release notes, rebuild images. Thanks to @Akj511 for the report.
+- **A second "go back" or "delete the copy" is no longer sent while the first is still on its way**, on the dashboard's app card as in Desktop mode.
+
 ## [0.5.328] - 2026-12-18
 
 Components: CasaOS `v0.4.171` (was `v0.4.170`), CasaOS-AppManagement `v0.4.175` (was `v0.4.174`), CasaOS-Gateway `v0.4.52` (was `v0.4.51`), CasaOS-UserService `v0.4.48` (was `v0.4.47`), CasaOS-MessageBus `v0.4.35` (was `v0.4.34`), CasaOS-LocalStorage `v0.4.84` (was `v0.4.83`), CasaOS-UI `v0.4.339` (was `v0.4.338`). The App Store and the tools are unchanged.
