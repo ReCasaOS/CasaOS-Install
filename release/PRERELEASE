@@ -1,3 +1,4 @@
 This release is held as a pre-release: the check of an update has run on a real box from the
 Security window, but its nightly run has not been seen there yet. It is promoted once the owner
 has tried it on one.
+v0.5.338 also carries the linked apps of CasaOS#365, never tried with a real Docker.
