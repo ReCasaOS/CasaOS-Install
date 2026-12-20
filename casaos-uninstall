@@ -75,7 +75,7 @@ readonly CASAOS_MODULES_MIN_CORE_TAG="__CASAOS_MODULES_MIN_CORE_TAG__"
 readonly CASA_MODULE_BIN=/usr/bin/casaos
 readonly CASA_MODULE_MANIFESTS=/etc/casaos/modules
 # what `casaos podman add` changed on this machine
-readonly CASA_PODMAN_STATE=/var/lib/casaos/podman.json
+readonly CASA_PODMAN_STATE=/var/lib/casaos-podman/state.json
 
 readonly COLOUR_RESET='\e[0m'
 readonly aCOLOUR=(
