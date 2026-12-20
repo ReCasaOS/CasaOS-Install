@@ -1,7 +1,8 @@
-This release is held as a pre-release: changing the space ext4 keeps for the system has been tried on a disk image
-only, not on a real drive. It is promoted once the owner says so and every required leg of this release's install
-check is green (the optional legs may stay red; "Debian 13 with Podman" does until a core with the command is pinned).
+This release is held as a pre-release: the Desktop mode look in every window has been tried in the demo only, not on a
+real box, and it also carries v0.5.333's ext4 change, tried on a disk image only. It is promoted once the owner says so
+and every required leg of this release's install check is green (the optional legs may stay red; "Debian 13 with Podman"
+does until a core with the command is pinned).
 Check first that no newer release is already the latest (gh release view -R ReCasaOS/CasaOS-Install
 --json tagName): if one is, do not promote this one. Then promote it with:
-gh release edit v0.5.333 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
+gh release edit v0.5.334 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
 then delete this file in the next commit (or promote the later release that carries those pins).

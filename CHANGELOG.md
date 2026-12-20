@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.334] - 2026-12-20
+
+Components: CasaOS-UI `v0.4.345` (was `v0.4.344`). The others as in v0.5.333.
+
+Docs: none, the page about Desktop mode is not published yet (ReCasaOS/docs#44).
+
+### Changed
+
+- **Desktop mode: the windows wear the look of the desktop** ([ReCasaOS/CasaOS#342](https://github.com/ReCasaOS/CasaOS/issues/342)). Files, Settings and its windows, the App Store, Logs, Statistics, Storage, virtual machines and the Compose import follow **Aurora**, **Dusk** or **Daylight**, and **High contrast**. A new look applies at once to the windows and tabs already open. The **Appearance** setting is hidden in Desktop mode, where the desktop's look decides. The classic and the new dashboards do not change. A color taken from your own wallpaper stays on the desktop. Not tried on a real box yet. Thanks to @Akj511 for the request.
+
 ## [0.5.333] - 2026-12-20
 
 Components: CasaOS-LocalStorage `v0.4.86` (was `v0.4.85`), CasaOS-UI `v0.4.344` (was `v0.4.343`). The others as in v0.5.332.
