@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.330] - 2026-12-20
+
+Components: CasaOS-LocalStorage `v0.4.85` (was `v0.4.84`), CasaOS-UI `v0.4.341` (was `v0.4.340`). The others as in v0.5.329.
+
+Docs: none, no page describes this setting yet.
+
+### Added
+
+- **Storage: the minimum free space of a MergerFS pool can be set** ([ReCasaOS/CasaOS#330](https://github.com/ReCasaOS/CasaOS/issues/330)). In the Storage Manager, a pool has **Advanced Settings** with **Minimum free space**: a disk with less free space than this is skipped when a new file is created. The panel shows the value in effect and the saved one, takes a custom amount and can go back to the default. The value is kept for each pool and applied again when the box starts. Only the owner can change it. Thanks to @icemanemp for this work.
+
+### Fixed
+
+- **Files: unticking a folder in list view no longer opens it.**
+- **Desktop mode: the network speed labels no longer read "not working" and "upwards"** in some languages.
+- **The network chart names its two series in the user's language.**
+
 ## [0.5.329] - 2026-12-19
 
 Components: CasaOS `v0.4.172` (was `v0.4.171`), CasaOS-UI `v0.4.340` (was `v0.4.339`). The others as in v0.5.328.
