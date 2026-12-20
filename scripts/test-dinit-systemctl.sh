@@ -8,8 +8,8 @@ set -u
 # the two scripts, as install.sh writes them
 bin=$(mktemp -d)
 installer=$(dirname "$0")/../install.sh
-sed -n "/<<'DINIT_SYSTEMCTL'$/,/^DINIT_SYSTEMCTL$/{//!p}" "$installer" >"$bin/systemctl"
-sed -n "/<<'DINIT_SYSTEMD_RUN'$/,/^DINIT_SYSTEMD_RUN$/{//!p}" "$installer" >"$bin/systemd-run"
+sed -n "/<<'DINIT_SYSTEMCTL'/,/^DINIT_SYSTEMCTL$/{//!p}" "$installer" >"$bin/systemctl"
+sed -n "/<<'DINIT_SYSTEMD_RUN'/,/^DINIT_SYSTEMD_RUN$/{//!p}" "$installer" >"$bin/systemd-run"
 [[ -s $bin/systemctl && -s $bin/systemd-run ]] || { echo "FAIL install.sh no longer holds the two scripts"; exit 1; }
 chmod +x "$bin/systemctl" "$bin/systemd-run"
 sc="$bin/systemctl"
@@ -73,6 +73,15 @@ check 'smb is smbd' 0 '' $sc --no-block start smb
 check 'restart smbd' 0 '' $sc restart smbd
 sleep 1
 check 'reload samba' 0 '' $sc reload smb
+# a service started by hand is reloaded too
+service byhand '/usr/bin/sleep 901'
+check 'start by hand' 0 '' $sc start byhand
+service byhand '/usr/bin/sleep 902'
+check 'daemon-reload' 0 '' $sc daemon-reload
+check 'restart after it' 0 '' $sc restart byhand
+sleep 1
+grep -qsa 'sleep.902' /proc/[0-9]*/cmdline || { echo "FAIL daemon-reload left the old description of a service started by hand"; failed=1; }
+check 'stop it' 0 '' $sc stop byhand
 check 'unknown: start' 5 '' $sc start nosuch
 check 'unknown: LoadState' 0 not-found $sc show nosuch --property=LoadState --value
 check 'unknown: ActiveState' 0 inactive $sc show casaos-update.service --property=ActiveState --value

@@ -329,7 +329,7 @@ Write_Undo_Copy() {
             # the uninstaller's list of this release's files, the databases beside the folders,
             # and the uninstaller: downloaded beside the release, it is in no sysroot
             cd "${root}" || exit 1
-            for file in var/lib/casaos/manifest var/lib/casaos/*.db* usr/bin/casaos-uninstall; do
+            for file in var/lib/casaos/manifest var/lib/casaos/*.db* usr/bin/casaos-uninstall ${DINIT_UNDO[@]+"${DINIT_UNDO[@]}"}; do
                 [[ ! -f "${file}" ]] || printf '%s\0' "${file}"
             done
         } | ${sudo_cmd} tee "${CASA_UNDO_DIR}/files.list" >/dev/null
@@ -411,7 +411,9 @@ EOF
     if Is_Artix_Dinit; then
         unit="${CASA_UNDO_ROOT}/etc/dinit.d/casaos-update-undo"
         {
+            echo "# ReCasaOS (written by install.sh)"
             echo "type = scripted"
+            echo "depends-on = local.target"
             # the copy and its script are gone after an update that ended well: this stays (ConditionPathExists)
             echo "command = /bin/sh -c \"[ ! -f ${CASA_UNDO_DIR}/running ] || exec /bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh\""
             echo "restart = false"
@@ -590,6 +592,10 @@ onExit() {
         for service in "${STOPPED_CASA_SERVICES[@]}"; do
             ${sudo_cmd} systemctl start "${service}" >/dev/null 2>&1 || true
         done
+    fi
+
+    if ((INSTALL_COMPLETED == 0)) && [[ -n "${DINIT_FRESH:-}" ]]; then
+        Remove_Dinit_Support
     fi
 
     # The dashboard's update dialog waits for this line in its log.
@@ -853,15 +859,32 @@ Is_Artix_Dinit() {
     [[ "${ID:-}" == artix ]] && [[ "$(cat "${PREFIX}/proc/1/comm" 2>/dev/null)" == dinit ]]
 }
 
+readonly DINIT_SERVICES=(casaos-gateway casaos-message-bus casaos-user-service casaos-local-storage casaos-local-storage-first casaos-app-management casaos rclone casaos-wsdd casaos-update-undo)
+
+# Only what carries one of these lines is ever written over or removed.
+Is_Our_Dinit_File() {
+    grep -qE '^# ReCasaOS|over dinitctl|transient dinit service' "$1" 2>/dev/null
+}
+
+# Writes stdin to $1 with mode $2, whole or not at all.
+Put_Dinit_File() {
+    ${sudo_cmd} tee "$1.new" >/dev/null && ${sudo_cmd} chmod "$2" "$1.new" && ${sudo_cmd} mv -f "$1.new" "$1"
+}
+
 # The dinit descriptions of the services, in the folder $1.
 Write_Dinit_Services() {
-    local dir="$1"
+    local dir="$1" failed=0
     Write_Dinit_Service() {
         local name="$1"
+        if [[ -e "${dir}/${name}" ]] && ! Is_Our_Dinit_File "${dir}/${name}"; then
+            Show 3 "${dir}/${name} is not ReCasaOS's: it is left as it is."
+            return 0
+        fi
         {
+            echo "# ReCasaOS (written by install.sh)"
             printf '%s\n' "${@:2}"
             echo "logfile = /var/log/dinit/${name}.log"
-        } | ${sudo_cmd} tee "${dir}/${name}" >/dev/null
+        } | Put_Dinit_File "${dir}/${name}" 0644 || failed=1
     }
     local keep=("restart = true" "restart-delay = 5" "restart-limit-count = 0")
     Write_Dinit_Service casaos-gateway "type = process" "command = /usr/bin/casaos-gateway" "${keep[@]}" "after = network.target"
@@ -869,17 +892,18 @@ Write_Dinit_Services() {
     Write_Dinit_Service casaos-user-service "type = process" "command = /usr/bin/casaos-user-service -c /etc/casaos/user-service.conf" "${keep[@]}" "after = casaos-message-bus"
     # signal-process-only (KillMode=process): the mergerfs process of /DATA is started from here
     Write_Dinit_Service casaos-local-storage "type = process" "command = /usr/bin/casaos-local-storage -c /etc/casaos/local-storage.conf" "options = signal-process-only" "${keep[@]}" "after = casaos-gateway" "after = casaos-message-bus"
-    Write_Dinit_Service casaos-local-storage-first "type = scripted" "command = /usr/bin/casaos-local-storage -init" "options = signal-process-only" "restart = false" "start-timeout = 300" "before = dockerd"
-    Write_Dinit_Service casaos-app-management "type = process" "command = /usr/bin/casaos-app-management -c /etc/casaos/app-management.conf" "${keep[@]}" "waits-for = dockerd" "after = casaos-message-bus"
+    Write_Dinit_Service casaos-local-storage-first "type = scripted" "command = /bin/sh -c \"/usr/bin/casaos-local-storage -init && exit 0; dinitctl is-started dockerd || dinitctl stop --pin --no-wait dockerd; echo 'ReCasaOS: the storage could not be mounted, so Docker is not started. Once it is repaired, restart the box, or: dinitctl unpin dockerd && dinitctl start casaos-local-storage-first && dinitctl start dockerd'; exit 1\"" "options = signal-process-only" "restart = false" "start-timeout = 300" "depends-on = local.target" "before = dockerd"
+    Write_Dinit_Service casaos-app-management "type = process" "command = /usr/bin/casaos-app-management -c /etc/casaos/app-management.conf" "${keep[@]}" "after = dockerd" "after = casaos-message-bus"
     Write_Dinit_Service casaos "type = process" "command = /usr/bin/casaos -c /etc/casaos/casaos.conf" "${keep[@]}" "after = casaos-gateway" "after = casaos-message-bus" "after = rclone"
-    Write_Dinit_Service rclone "type = process" "command = /bin/sh -c \"mkdir -p /var/run/rclone && rm -f /var/run/rclone/rclone.sock && exec /usr/bin/rclone rcd --rc-addr unix:///var/run/rclone/rclone.sock --rc-no-auth --rc-allow-origin '*'\"" "${keep[@]}"
+    Write_Dinit_Service rclone "type = process" "command = /bin/sh -c \"mkdir -p /var/run/rclone && rm -f /var/run/rclone/rclone.sock && exec /usr/bin/rclone rcd --rc-addr unix:///var/run/rclone/rclone.sock --rc-no-auth --rc-allow-origin '*'\"" "${keep[@]}" "depends-on = local.target"
     Write_Dinit_Service casaos-wsdd "type = process" "command = /bin/bash /usr/share/casaos/shell/smb-discovery.sh" "run-as = nobody" "${keep[@]}" "depends-on = smbd"
+    ((failed == 0))
 }
 
 # systemctl and systemd-run, into the folder $1.
 Write_Dinit_Compat() {
     local dir="$1"
-    ${sudo_cmd} tee "${dir}/systemctl" >/dev/null <<'DINIT_SYSTEMCTL'
+    Put_Dinit_File "${dir}/systemctl" 0755 <<'DINIT_SYSTEMCTL'
 #!/bin/bash
 # The part of systemctl that ReCasaOS calls, over dinitctl. For Artix with dinit only, where no
 # systemctl exists: never install it over systemd's. Anything not listed below fails, so a
@@ -1058,7 +1082,7 @@ daemon-reload)
     # dinit keeps a loaded description until told otherwise, so a changed file needs this.
     while read -r n; do
         dinitctl reload "$n" >/dev/null 2>&1
-    done < <(dinitctl list 2>/dev/null | sed -E 's/^\[[^]]*\] ([^ ]+).*/\1/')
+    done < <(dinitctl list 2>/dev/null | sed -E 's/^\[.*\] ([^ ]+).*/\1/')
     ;;
 reload)
     # only Samba reads its files again on a signal; systemd reloads what says how to
@@ -1074,7 +1098,7 @@ reboot | poweroff | halt) exec "$verb" ;;
 esac
 exit "$status"
 DINIT_SYSTEMCTL
-    ${sudo_cmd} tee "${dir}/systemd-run" >/dev/null <<'DINIT_SYSTEMD_RUN'
+    Put_Dinit_File "${dir}/systemd-run" 0755 <<'DINIT_SYSTEMD_RUN'
 #!/bin/bash
 # The part of systemd-run that ReCasaOS uses to hand a job (the update of the dashboard) to a
 # process of its own, over a transient dinit service. For Artix with dinit only: never install it
@@ -1142,21 +1166,49 @@ script="$scripts/$unit.sh"
 
 exec dinitctl --quiet start $nowait "$unit"
 DINIT_SYSTEMD_RUN
-    ${sudo_cmd} chmod 0755 "${dir}/systemctl" "${dir}/systemd-run"
+    [[ -x "${dir}/systemctl" && -x "${dir}/systemd-run" ]]
 }
 
 Install_Dinit_Support() {
-    local bin="${PREFIX}/usr/bin" tool
+    local bin="${PREFIX}/usr/bin" tool name
     # never over a systemctl or a systemd-run that is not one of these two
     for tool in systemctl systemd-run; do
-        if [[ -e "${bin}/${tool}" ]] && ! grep -q 'over dinitctl\|transient dinit service' "${bin}/${tool}"; then
+        if [[ -e "${bin}/${tool}" ]] && ! Is_Our_Dinit_File "${bin}/${tool}"; then
             Show 1 "${bin}/${tool} is already there and is not ReCasaOS's: nothing was changed."
         fi
     done
     ${sudo_cmd} mkdir -p "${bin}" "${PREFIX}/etc/dinit.d/boot.d" "${PREFIX}/var/log/dinit"
-    Write_Dinit_Compat "${bin}" || Show 1 "Failed to install systemctl and systemd-run for dinit"
-    Write_Dinit_Services "${PREFIX}/etc/dinit.d" || Show 1 "Failed to write the dinit services"
+    if [[ "$(Previous_Release)" == new ]]; then DINIT_FRESH=1; fi
+    # on an update what is there stays until Save_For_Undo has copied it
+    DINIT_UNDO=(usr/bin/systemctl usr/bin/systemd-run)
+    for name in "${DINIT_SERVICES[@]}"; do
+        if Is_Our_Dinit_File "${PREFIX}/etc/dinit.d/${name}"; then DINIT_UNDO+=("etc/dinit.d/${name}"); fi
+    done
+    if [[ ! -x "${bin}/systemctl" || ! -x "${bin}/systemd-run" ]]; then
+        Write_Dinit_Compat "${bin}" || Show 1 "Failed to install systemctl and systemd-run for dinit"
+    fi
     Show 3 "Artix with dinit: merged storage and USB auto-mount are not available (mergerfs and udevil are not packaged), and neither are the updates of system packages, of Docker, the optional modules and the upgrade of the system."
+}
+
+# This release's scripts and descriptions, once the copy of the old ones is taken.
+Write_Dinit_Files() {
+    Write_Dinit_Compat "${PREFIX}/usr/bin" || Show 1 "Failed to install systemctl and systemd-run for dinit"
+    Write_Dinit_Services "${PREFIX}/etc/dinit.d" || Show 1 "Failed to write the dinit services"
+}
+
+# A first install that failed leaves nothing of the above behind.
+Remove_Dinit_Support() {
+    local name file
+    echo "Removing what was written for dinit."
+    for name in "${DINIT_SERVICES[@]}"; do
+        file="${PREFIX}/etc/dinit.d/${name}"
+        Is_Our_Dinit_File "${file}" || continue
+        ${sudo_cmd} systemctl disable --now "${name}" >/dev/null 2>&1
+        ${sudo_cmd} rm -f "${file}" "${PREFIX}/etc/dinit.d/boot.d/${name}"
+    done
+    for file in "${PREFIX}/usr/bin/systemctl" "${PREFIX}/usr/bin/systemd-run"; do
+        if Is_Our_Dinit_File "${file}"; then ${sudo_cmd} rm -f "${file}"; fi
+    done
 }
 
 # The services of Samba, Avahi and Docker that Artix packages apart.
@@ -2557,6 +2609,7 @@ DownloadAndInstallCasaOS() {
     FORK_RELEASE_REPLACED=1
     ${sudo_cmd} cp -rf "${SYSROOT_DIR}"/* / || Show 1 "Failed to install CasaOS"
     CORE_INSTALLED_NOW=1
+    if Is_Artix_Dinit; then Write_Dinit_Files; fi
     ColorReset
 
     SETUP_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/setup/script.d || Show 1 "Failed to find setup script directory")
@@ -3496,12 +3549,12 @@ Check_OS
 # Step 3: Check Distribution
 INSTALL_STAGE=distribution
 Check_Distribution
-if Is_Artix_Dinit; then Install_Dinit_Support; fi
 
 # Step 4: Check System Required
 INSTALL_STAGE=requirements
 Check_Memory
 Check_Disk
+if Is_Artix_Dinit; then Install_Dinit_Support; fi
 
 # Step 5: Install Depends
 INSTALL_STAGE=depends
