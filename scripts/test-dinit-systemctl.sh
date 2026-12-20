@@ -29,7 +29,7 @@ service broken /nonexistent 'restart = false'
 service exits /usr/bin/false 'restart = false'
 printf 'type = internal\nwaits-for.d = /etc/dinit.d/boot.d\n' >/etc/dinit.d/t-boot
 mkdir -p /run/dinit.d
-dinit -o -s -d /etc/dinit.d -d /run/dinit.d -p /run/dinitctl t-boot >/tmp/dinit.log 2>&1 &
+dinit -o -s -p /run/dinitctl t-boot >/tmp/dinit.log 2>&1 &
 sleep 2
 
 check 'never started' 3 inactive $sc is-active casaos.service
@@ -119,6 +119,10 @@ sleep 1
 check 'and is active' 0 active $sc is-active casaos-update
 check 'and stops' 0 '' $sc stop casaos-update
 check 'stopped' 3 inactive $sc is-active casaos-update
+grep -qsa 'sleep.30' /proc/[0-9]*/cmdline && { echo "FAIL the stopped job still runs"; failed=1; }
+# the installer's undo at boot is a systemd unit: enabling it must fail, so that the installer says so
+check 'the undo unit cannot be enabled' 1 '' $sc enable casaos-update-undo.service
+echo "LoadState of a stopped job: $($sc show casaos-update --property=LoadState --value)"
 
 check 'a limit is refused' 1 '' $run --unit=x --property=RuntimeMaxSec=60 /usr/bin/true
 check 'a wait is refused' 1 '' $run --wait --pipe --unit=x /usr/bin/true
