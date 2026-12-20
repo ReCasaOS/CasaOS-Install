@@ -1,0 +1,66 @@
+#!/bin/bash
+# The part of systemd-run that ReCasaOS uses to hand a job (the update of the dashboard) to a
+# process of its own, over a transient dinit service. For Artix with dinit only: never install it
+# over systemd's. An option or a property it does not know is refused before anything is made, so
+# a job that needs a real systemd limit or hook never runs without it.
+
+dir=/run/dinit.d
+scripts=/run/casaos-transient
+
+die() { echo "systemd-run: $1" >&2; exit 1; }
+
+unit='' nowait='' env=()
+while (($#)); do
+    case "$1" in
+    --unit=*) unit=${1#*=} ;;
+    --setenv=*=*) env+=("${1#*=}") ;;
+    --no-block) nowait=--no-wait ;;
+    --quiet | --collect | --description=* | --property=Type=exec) ;;
+    --) shift && break ;;
+    -*) die "option $1 is not supported without systemd" ;;
+    *) break ;;
+    esac
+    shift
+done
+
+unit=${unit%.service}
+[[ $unit =~ ^[A-Za-z0-9_][A-Za-z0-9:_.-]*$ ]] || die "--unit=$unit is not a name of a unit"
+(($#)) || die "no command"
+command -v "$1" >/dev/null || die "failed to find executable $1"
+
+# never over a service of the box, never beside a run of the same name
+for d in /etc/dinit.d /usr/local/lib/dinit.d /usr/lib/dinit.d; do
+    [[ ! -e "$d/$unit" ]] || die "unit $unit.service already exists"
+done
+if status=$(dinitctl status "$unit" 2>/dev/null); then
+    [[ $status == *"State: STOPPED"* ]] || die "unit $unit.service was already loaded"
+    dinitctl --quiet unload "$unit" || die "the last run of $unit.service could not be unloaded"
+fi
+
+mkdir -p "$dir" "$scripts" && chmod 700 "$scripts" || die "cannot write in /run"
+
+script="$scripts/$unit.sh"
+(
+    umask 077
+    {
+        echo 'cd /'
+        for pair in "${env[@]}"; do
+            printf 'export %q\n' "$pair"
+        done
+        printf '%q ' "$@"
+        echo
+        # --collect: the unit is gone once its command has ended
+        echo 'status=$?'
+        printf 'rm -f -- %q %q\n' "$dir/$unit" "$script"
+        echo 'exit $status'
+    } >"$script"
+) || die "cannot write $script"
+
+{
+    echo 'type = process'
+    echo "command = /bin/bash $script"
+    echo 'restart = false'
+    [[ ! -d /var/log/dinit ]] || echo "logfile = /var/log/dinit/$unit.log"
+} >"$dir/$unit" || die "cannot write $dir/$unit"
+
+exec dinitctl --quiet start $nowait "$unit"

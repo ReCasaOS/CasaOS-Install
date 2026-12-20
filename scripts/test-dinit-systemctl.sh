@@ -1,11 +1,12 @@
 #!/bin/bash
-# compat/dinit/systemctl against a real dinit. Needs a throwaway Artix dinit container:
+# compat/dinit/systemctl and systemd-run against a real dinit. Needs a throwaway Artix dinit container:
 #   docker run --rm -v "$PWD:/src:ro" artixlinux/artixlinux:base-dinit bash /src/scripts/test-dinit-systemctl.sh
 set -u
 
 [[ -e /.dockerenv && -x /usr/bin/dinit ]] || { echo "run this inside a throwaway Artix dinit container"; exit 2; }
 
 sc="bash $(dirname "$0")/../compat/dinit/systemctl"
+run="bash $(dirname "$0")/../compat/dinit/systemd-run"
 failed=0
 check() { # description, wanted status, wanted output, command...
     local what=$1 status=$2 want=$3 out got
@@ -27,7 +28,8 @@ service smbd '/usr/bin/sleep 1000'
 service broken /nonexistent 'restart = false'
 service exits /usr/bin/false 'restart = false'
 printf 'type = internal\nwaits-for.d = /etc/dinit.d/boot.d\n' >/etc/dinit.d/t-boot
-dinit -o -s -d /etc/dinit.d -p /run/dinitctl t-boot >/tmp/dinit.log 2>&1 &
+mkdir -p /run/dinit.d
+dinit -o -s -d /etc/dinit.d -d /run/dinit.d -p /run/dinitctl t-boot >/tmp/dinit.log 2>&1 &
 sleep 2
 
 check 'never started' 3 inactive $sc is-active casaos.service
@@ -85,6 +87,45 @@ pid=$(dinitctl status casaos | sed -n 's/.*Process ID: //p')
 check 'a timer is refused' 1 '' $sc stop apt-daily.timer
 check 'an unknown verb is refused' 1 '' $sc is-system-running
 check 'an unknown property is refused' 1 '' $sc show casaos --property=Result
+
+# systemd-run: a job asked from inside a service that is restarted while the job runs
+cat >/tmp/job.sh <<'EOF'
+sleep 3
+printf '%s|%s|%s\n' "$CASAOS_INSTALLER_DETACHED" "$PWD" "$1" >/tmp/job.out
+EOF
+rm -f /tmp/job.out /tmp/started
+cat >/tmp/caller.sh <<EOF
+$run --quiet --collect --unit=casaos-update --property=Type=exec --setenv=CASAOS_INSTALLER_DETACHED=1 "--description=CasaOS update v9.9.9" /bin/bash /tmp/job.sh "it's \\\$HOME; a b" && echo started >/tmp/started
+exec sleep 1000
+EOF
+service caller '/usr/bin/bash /tmp/caller.sh'
+$sc start caller
+sleep 1
+check 'the job is active' 0 active $sc is-active casaos-update
+check 'the job shows active' 0 active $sc show casaos-update.service --property=ActiveState --value
+[[ -f /tmp/started ]] || { echo "FAIL systemd-run did not return while the job runs"; failed=1; }
+check 'a second job of the same name is refused' 1 '' $run --collect --unit=casaos-update /usr/bin/true
+check 'restart the caller' 0 '' $sc restart caller
+check 'stop the caller' 0 '' $sc stop caller
+check 'daemon-reload during the job' 0 '' $sc daemon-reload
+check 'the job survived' 0 active $sc is-active casaos-update
+[[ $($sc list-unit-files 'casaos*') != *casaos-update* ]] || { echo "FAIL a transient unit is listed as a unit file"; failed=1; }
+sleep 3
+[[ $(cat /tmp/job.out 2>/dev/null) == "1|/|it's \$HOME; a b" ]] || { echo "FAIL the job wrote '$(cat /tmp/job.out 2>/dev/null)'"; failed=1; }
+check 'the job ended' 3 inactive $sc is-active casaos-update
+check 'the job is collected' 0 not-found $sc show casaos-update.service --property=LoadState --value
+check 'the same name runs again' 0 '' $run --unit=casaos-update --no-block /usr/bin/sleep 30
+sleep 1
+check 'and is active' 0 active $sc is-active casaos-update
+check 'and stops' 0 '' $sc stop casaos-update
+check 'stopped' 3 inactive $sc is-active casaos-update
+
+check 'a limit is refused' 1 '' $run --unit=x --property=RuntimeMaxSec=60 /usr/bin/true
+check 'a wait is refused' 1 '' $run --wait --pipe --unit=x /usr/bin/true
+check 'a service of the box is not overwritten' 1 '' $run --unit=dockerd /usr/bin/true
+check 'a path as a unit is refused' 1 '' $run --unit=../x /usr/bin/true
+check 'a missing command is refused' 1 '' $run --unit=x /nonexistent
+[[ ! -e /run/dinit.d/x && ! -e /run/casaos-transient/x.sh ]] || { echo "FAIL a refused job left files"; failed=1; }
 
 dinitctl shutdown >/dev/null 2>&1
 ((failed)) && exit 1

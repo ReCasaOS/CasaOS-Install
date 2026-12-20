@@ -151,6 +151,8 @@ list-unit-files)
     declare -A seen
     ((${#units[@]})) || units=('*')
     for d in "${dirs[@]}"; do
+        # the transient units of systemd-run are not unit files of the box
+        [[ $d != /run/dinit.d ]] || continue
         for f in "$d"/*; do
             [[ -f $f ]] || continue
             n=${f##*/}
