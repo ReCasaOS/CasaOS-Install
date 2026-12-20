@@ -408,6 +408,22 @@ EOF
     for service in "${CASA_SERVICES[@]}"; do
         before+=" ${service}"
     done
+    if Is_Artix_Dinit; then
+        unit="${CASA_UNDO_ROOT}/etc/dinit.d/casaos-update-undo"
+        {
+            echo "type = scripted"
+            echo "command = /bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh"
+            echo "restart = false"
+            echo "start-timeout = 3600"
+            echo "after = casaos-local-storage-first"
+            for service in ${before}; do
+                echo "before = ${service%.service}"
+            done
+        } | ${sudo_cmd} tee "${unit}" >/dev/null || return 1
+        ${sudo_cmd} systemctl enable casaos-update-undo.service >/dev/null 2>&1 ||
+            Show 3 "casaos-update-undo could not be enabled: a power cut during this update would not be undone at the next start."
+        return 0
+    fi
     ${sudo_cmd} mkdir -p "${unit%/*}" || return 1
     ${sudo_cmd} tee "${unit}" >/dev/null <<EOF || return 1
 [Unit]
@@ -826,6 +842,358 @@ Is_Rocky_Or_Alma() {
     [[ "${ID:-}" == rocky || "${ID:-}" == almalinux ]]
 }
 
+###############################################################################
+# Artix with dinit                                                           #
+###############################################################################
+
+# The one system without systemd that ReCasaOS installs on. What it asks of systemd goes to two
+# scripts over dinitctl, and each of its services has a dinit description written here.
+Is_Artix_Dinit() {
+    [[ "${ID:-}" == artix ]] && [[ "$(cat "${PREFIX}/proc/1/comm" 2>/dev/null)" == dinit ]]
+}
+
+# The dinit descriptions of the services, in the folder $1.
+Write_Dinit_Services() {
+    local dir="$1"
+    Write_Dinit_Service() {
+        local name="$1"
+        {
+            printf '%s\n' "${@:2}"
+            echo "logfile = /var/log/dinit/${name}.log"
+        } | ${sudo_cmd} tee "${dir}/${name}" >/dev/null
+    }
+    local keep=("restart = true" "restart-delay = 5" "restart-limit-count = 0")
+    Write_Dinit_Service casaos-gateway "type = process" "command = /usr/bin/casaos-gateway" "${keep[@]}" "after = network.target"
+    Write_Dinit_Service casaos-message-bus "type = process" "command = /usr/bin/casaos-message-bus -c /etc/casaos/message-bus.conf" "${keep[@]}" "after = casaos-gateway"
+    Write_Dinit_Service casaos-user-service "type = process" "command = /usr/bin/casaos-user-service -c /etc/casaos/user-service.conf" "${keep[@]}" "after = casaos-message-bus"
+    # signal-process-only (KillMode=process): the mergerfs process of /DATA is started from here
+    Write_Dinit_Service casaos-local-storage "type = process" "command = /usr/bin/casaos-local-storage -c /etc/casaos/local-storage.conf" "options = signal-process-only" "${keep[@]}" "after = casaos-gateway" "after = casaos-message-bus"
+    Write_Dinit_Service casaos-local-storage-first "type = scripted" "command = /usr/bin/casaos-local-storage -init" "options = signal-process-only" "restart = false" "start-timeout = 300" "before = dockerd"
+    Write_Dinit_Service casaos-app-management "type = process" "command = /usr/bin/casaos-app-management -c /etc/casaos/app-management.conf" "${keep[@]}" "waits-for = dockerd" "after = casaos-message-bus"
+    Write_Dinit_Service casaos "type = process" "command = /usr/bin/casaos -c /etc/casaos/casaos.conf" "${keep[@]}" "after = casaos-gateway" "after = casaos-message-bus" "after = rclone"
+    Write_Dinit_Service rclone "type = process" "command = /bin/sh -c \"mkdir -p /var/run/rclone && rm -f /var/run/rclone/rclone.sock && exec /usr/bin/rclone rcd --rc-addr unix:///var/run/rclone/rclone.sock --rc-no-auth --rc-allow-origin '*'\"" "${keep[@]}"
+    Write_Dinit_Service casaos-wsdd "type = process" "command = /bin/bash /usr/share/casaos/shell/smb-discovery.sh" "run-as = nobody" "${keep[@]}" "depends-on = smbd"
+}
+
+# systemctl and systemd-run, into the folder $1.
+Write_Dinit_Compat() {
+    local dir="$1"
+    ${sudo_cmd} tee "${dir}/systemctl" >/dev/null <<'DINIT_SYSTEMCTL'
+#!/bin/bash
+# The part of systemctl that ReCasaOS calls, over dinitctl. For Artix with dinit only, where no
+# systemctl exists: never install it over systemd's. Anything not listed below fails, so a
+# feature that needs real systemd reports an error instead of believing it worked.
+
+dirs=(/etc/dinit.d /run/dinit.d /usr/local/lib/dinit.d /usr/lib/dinit.d)
+boot=/etc/dinit.d/boot.d
+
+die() { echo "systemctl: $1" >&2; exit "${2:-1}"; }
+
+# systemd unit name -> dinit service name. A socket has no dinit counterpart: empty.
+name() {
+    case "$1" in
+    *.socket) echo ;;
+    *.timer | *.mount | *.target | *.path | *.slice | *.scope) return 1 ;;
+    docker | docker.service) echo dockerd ;;
+    smb | smb.service) echo smbd ;;
+    nmb | nmb.service) echo nmbd ;;
+    *) basename "${1%.service}" ;;
+    esac
+}
+
+file() {
+    local d
+    for d in "${dirs[@]}"; do
+        # name@arg is read from the file "name"
+        [[ -f "$d/$1" ]] && { echo "$d/$1"; return; }
+        [[ -f "$d/${1%%@*}" ]] && { echo "$d/${1%%@*}"; return; }
+    done
+    return 1
+}
+
+state() {
+    local out
+    out=$(dinitctl status "$1" 2>/dev/null) || { echo inactive; return; }
+    case "$out" in
+    *"State: STARTED"*) echo active ;;
+    *"State: STARTING"*) echo activating ;;
+    *"State: STOPPING"*) echo deactivating ;;
+    *"could not be launched"* | *"exited - status "[1-9]* | *"signal "* | *"start failed"*) echo failed ;;
+    *) echo inactive ;;
+    esac
+}
+
+now='' nowait='' property='' value='' units=() verb=''
+while (($#)); do
+    case "$1" in
+    --now) now=1 ;;
+    --no-block) nowait=--no-wait ;;
+    --value) value=1 ;;
+    --property=*) property=${1#*=} ;;
+    -p) property=$2 && shift ;;
+    --quiet | -q) quiet=1 ;;
+    --force | --no-ask-password | --no-pager | --no-legend | --plain | --full) ;;
+    -*) die "option $1 is not supported without systemd" ;;
+    *) if [[ -z $verb ]]; then verb=$1; else units+=("$1"); fi ;;
+    esac
+    shift
+done
+
+start() {
+    file "$1" >/dev/null || { echo "systemctl: unit $1 not found" >&2; return 5; }
+    dinitctl --quiet start $nowait "$1"
+}
+
+stop() {
+    file "$1" >/dev/null || { echo "systemctl: unit $1 not found" >&2; return 5; }
+    # --force: like systemd, stopping a service stops the ones that depend on it
+    dinitctl --quiet stop --force $nowait "$1"
+}
+
+# Enabling is the link alone: dinitctl's own enable would also start the service.
+enable() {
+    local f
+    f=$(file "$1") || { echo "systemctl: unit $1 not found" >&2; return 1; }
+    mkdir -p "$boot" && ln -sfn "$f" "$boot/$1"
+}
+
+status=0
+each() {
+    local u n
+    ((${#units[@]})) || die "$verb needs a unit"
+    for u in "${units[@]}"; do
+        n=$(name "$u") || die "$u is not supported without systemd"
+        [[ -z $n ]] && continue
+        "$@" "$n" || status=$?
+    done
+}
+
+case "$verb" in
+start) each start ;;
+stop) each stop ;;
+restart)
+    restart() {
+        if [[ $(state "$1") == active ]]; then
+            dinitctl --quiet restart --force $nowait "$1"
+        else
+            start "$1"
+        fi
+    }
+    each restart
+    ;;
+enable)
+    on() { enable "$1" && { [[ -z $now ]] || start "$1"; }; }
+    each on
+    ;;
+disable)
+    off() {
+        rm -f "$boot/$1" || return
+        [[ -z $now ]] || ! file "$1" >/dev/null || stop "$1"
+    }
+    each off
+    ;;
+is-active)
+    status=3
+    for u in "${units[@]}"; do
+        n=$(name "$u") || n=
+        s=inactive
+        [[ -z $n ]] || s=$(state "$n")
+        [[ $s == active ]] && status=0
+        [[ -n ${quiet:-} ]] || echo "$s"
+    done
+    ;;
+is-enabled)
+    n=$(name "${units[0]:-}") || n=
+    if [[ -n $n && -L "$boot/$n" ]]; then
+        s=enabled
+    elif [[ -n $n ]] && file "$n" >/dev/null; then
+        s=disabled status=1
+    else
+        s=not-found status=1
+    fi
+    [[ -n ${quiet:-} ]] || echo "$s"
+    ;;
+show)
+    u=${units[0]:-}
+    n=$(name "$u") || n=
+    load=not-found active=inactive
+    if [[ -n $n ]] && file "$n" >/dev/null; then
+        load=loaded active=$(state "$n")
+    fi
+    case "$property" in
+    LoadState) out=$load ;;
+    ActiveState) out=$active ;;
+    *) die "show: property '$property' is not supported without systemd" ;;
+    esac
+    [[ -n $value ]] && echo "$out" || echo "$property=$out"
+    ;;
+list-unit-files)
+    status=1
+    declare -A seen
+    ((${#units[@]})) || units=('*')
+    for d in "${dirs[@]}"; do
+        # the transient units of systemd-run are not unit files of the box
+        [[ $d != /run/dinit.d ]] || continue
+        for f in "$d"/*; do
+            [[ -f $f ]] || continue
+            n=${f##*/}
+            case "$n" in
+            dockerd) u=docker.service ;;
+            *) u=$n.service ;;
+            esac
+            [[ -z ${seen[$u]:-} ]] || continue
+            for pattern in "${units[@]}"; do
+                # shellcheck disable=SC2053 # the pattern is meant to glob
+                if [[ $u == $pattern ]]; then
+                    seen[$u]=1 status=0
+                    [[ -L "$boot/$n" ]] && echo "$u enabled" || echo "$u disabled"
+                    break
+                fi
+            done
+        done
+    done
+    ;;
+daemon-reload)
+    # dinit keeps a loaded description until told otherwise, so a changed file needs this.
+    while read -r n; do
+        dinitctl reload "$n" >/dev/null 2>&1
+    done < <(dinitctl list 2>/dev/null | sed -E 's/^\[[^]]*\] ([^ ]+).*/\1/')
+    ;;
+reload)
+    # only Samba reads its files again on a signal; systemd reloads what says how to
+    hup() {
+        [[ $1 == smbd || $1 == nmbd ]] || die "reload of $1 is not supported without systemd"
+        dinitctl --quiet signal HUP "$1"
+    }
+    each hup
+    ;;
+reset-failed) ;;
+reboot | poweroff | halt) exec "$verb" ;;
+*) die "'$verb' is not supported without systemd" ;;
+esac
+exit "$status"
+DINIT_SYSTEMCTL
+    ${sudo_cmd} tee "${dir}/systemd-run" >/dev/null <<'DINIT_SYSTEMD_RUN'
+#!/bin/bash
+# The part of systemd-run that ReCasaOS uses to hand a job (the update of the dashboard) to a
+# process of its own, over a transient dinit service. For Artix with dinit only: never install it
+# over systemd's. An option or a property it does not know is refused before anything is made, so
+# a job that needs a real systemd limit or hook never runs without it.
+
+dir=/run/dinit.d
+scripts=/run/casaos-transient
+
+die() { echo "systemd-run: $1" >&2; exit 1; }
+
+unit='' nowait='' env=()
+while (($#)); do
+    case "$1" in
+    --unit=*) unit=${1#*=} ;;
+    --setenv=*=*) env+=("${1#*=}") ;;
+    --no-block) nowait=--no-wait ;;
+    --quiet | --collect | --description=* | --property=Type=exec) ;;
+    --) shift && break ;;
+    -*) die "option $1 is not supported without systemd" ;;
+    *) break ;;
+    esac
+    shift
+done
+
+unit=${unit%.service}
+[[ $unit =~ ^[A-Za-z0-9_][A-Za-z0-9:_.-]*$ ]] || die "--unit=$unit is not a name of a unit"
+(($#)) || die "no command"
+command -v "$1" >/dev/null || die "failed to find executable $1"
+
+# never over a service of the box, never beside a run of the same name
+for d in /etc/dinit.d /usr/local/lib/dinit.d /usr/lib/dinit.d; do
+    [[ ! -e "$d/$unit" ]] || die "unit $unit.service already exists"
+done
+if status=$(dinitctl status "$unit" 2>/dev/null); then
+    [[ $status == *"State: STOPPED"* ]] || die "unit $unit.service was already loaded"
+    dinitctl --quiet unload "$unit" || die "the last run of $unit.service could not be unloaded"
+fi
+
+mkdir -p "$dir" "$scripts" && chmod 700 "$scripts" || die "cannot write in /run"
+
+script="$scripts/$unit.sh"
+(
+    umask 077
+    {
+        echo 'cd /'
+        for pair in "${env[@]}"; do
+            printf 'export %q\n' "$pair"
+        done
+        printf '%q ' "$@"
+        echo
+        # --collect: the unit is gone once its command has ended
+        echo 'status=$?'
+        printf 'rm -f -- %q %q\n' "$dir/$unit" "$script"
+        echo 'exit $status'
+    } >"$script"
+) || die "cannot write $script"
+
+{
+    echo 'type = process'
+    echo "command = /bin/bash $script"
+    echo 'restart = false'
+    [[ ! -d /var/log/dinit ]] || echo "logfile = /var/log/dinit/$unit.log"
+} >"$dir/$unit" || die "cannot write $dir/$unit"
+
+exec dinitctl --quiet start $nowait "$unit"
+DINIT_SYSTEMD_RUN
+    ${sudo_cmd} chmod 0755 "${dir}/systemctl" "${dir}/systemd-run"
+}
+
+Install_Dinit_Support() {
+    local bin="${PREFIX}/usr/bin" tool
+    # never over a systemctl or a systemd-run that is not one of these two
+    for tool in systemctl systemd-run; do
+        if [[ -e "${bin}/${tool}" ]] && ! grep -q 'over dinitctl\|transient dinit service' "${bin}/${tool}"; then
+            Show 1 "${bin}/${tool} is already there and is not ReCasaOS's: nothing was changed."
+        fi
+    done
+    ${sudo_cmd} mkdir -p "${bin}" "${PREFIX}/etc/dinit.d/boot.d" "${PREFIX}/var/log/dinit"
+    Write_Dinit_Compat "${bin}" || Show 1 "Failed to install systemctl and systemd-run for dinit"
+    Write_Dinit_Services "${PREFIX}/etc/dinit.d" || Show 1 "Failed to write the dinit services"
+    Show 3 "Artix with dinit: merged storage and USB auto-mount are not available (mergerfs and udevil are not packaged), and neither are the updates of system packages, of Docker, the optional modules and the upgrade of the system."
+}
+
+# The services of Samba, Avahi and Docker that Artix packages apart.
+Install_Dinit_Packages() {
+    Install_Artix_Packages samba samba-dinit avahi avahi-dinit
+    # Artix ships no smb.conf, and smbd does not start without one; CasaOS writes its own over it
+    [[ -e "${PREFIX}/etc/samba/smb.conf" ]] || echo '[global]' | ${sudo_cmd} tee "${PREFIX}/etc/samba/smb.conf" >/dev/null
+}
+
+# Only what is missing, so that an update asks nothing of the mirrors.
+Install_Artix_Packages() {
+    pacman -Q "$@" >/dev/null 2>&1 && return 0
+    ${sudo_cmd} pacman --noconfirm --needed -S "$@" ||
+        Show 1 "pacman could not install $*: its message is above. Run 'sudo pacman -Syu', then this installer again."
+}
+
+# get.docker.com does not know Artix. dinit answers as soon as dockerd is launched.
+Install_Docker_Dinit() {
+    local i
+    Install_Artix_Packages docker docker-dinit
+    ${sudo_cmd} systemctl enable --now docker || Show 1 "Docker could not be started: see /var/log/dinit/dockerd.log."
+    for ((i = 0; i < 30; i++)); do
+        ${sudo_cmd} docker version >/dev/null 2>&1 && return 0
+        sleep 1
+    done
+}
+
+# The services ship their setup, migration and cleanup scripts for Arch; os-release of Artix names
+# no ID_LIKE, so each needs a folder of its own name.
+Link_Artix_Scripts() {
+    local dir
+    for dir in "$1"/scripts/*/service.d/* "$1"/sysroot/usr/share/casaos/cleanup/service.d/*; do
+        if [[ -d "${dir}/arch" && ! -e "${dir}/artix" ]]; then
+            ${sudo_cmd} ln -s arch "${dir}/artix"
+        fi
+    done
+}
+
 # 2 Check Distribution
 Check_Distribution() {
     sType=0
@@ -852,6 +1220,9 @@ Check_Distribution() {
     esac
     if [[ "${ID:-}" == devuan ]]; then
         refusal="Devuan runs without systemd, which every ReCasaOS service needs."
+    fi
+    if [[ "${ID:-}" == artix ]] && ! Is_Artix_Dinit; then
+        refusal="ReCasaOS installs on Artix with dinit only: this one runs another init."
     fi
     if Is_Rocky_Or_Alma; then
         rhel_major="${VERSION_ID:-}"
@@ -1023,6 +1394,11 @@ Get_Port() {
 Update_Package_Resource() {
     Show 2 "Updating package manager..."
     GreyStart
+    # no database at all (never synced): without one pacman installs nothing. A synced one is left
+    # as it is, since a refresh without an upgrade is not supported
+    if Is_Artix_Dinit && ! pacman -Si docker >/dev/null 2>&1; then
+        ${sudo_cmd} pacman -Sy --noconfirm || Show 3 "Could not fetch the package databases."
+    fi
     local refreshed=0
     if [ -x "$(command -v apk)" ]; then
         ${sudo_cmd} apk update || refreshed=$?
@@ -1205,6 +1581,7 @@ Install_Depends() {
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
         if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
+        if [[ "$cmd" == udevil || "$cmd" == mount.mergerfs ]] && Is_Artix_Dinit; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 2 "Install the necessary dependencies: \e[33m$packagesNeeded \e[0m"
@@ -1220,7 +1597,11 @@ Install_Depends() {
             elif [ -x "$(command -v yum)" ]; then
                 ${sudo_cmd} yum install -y "$packagesNeeded"
             elif [ -x "$(command -v pacman)" ]; then
-                ${sudo_cmd} pacman -S "$packagesNeeded"
+                if Is_Artix_Dinit; then
+                    ${sudo_cmd} pacman --noconfirm --needed -S "$packagesNeeded"
+                else
+                    ${sudo_cmd} pacman -S "$packagesNeeded"
+                fi
             elif [ -x "$(command -v paru)" ]; then
                 ${sudo_cmd} paru -S "$packagesNeeded"
             else
@@ -1235,6 +1616,7 @@ Check_Dependency_Installation() {
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
         if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
+        if [[ "$cmd" == udevil || "$cmd" == mount.mergerfs ]] && Is_Artix_Dinit; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 1 "Dependency \e[33m$packagesNeeded \e[0m installation failed, please try again manually!"
@@ -1425,6 +1807,7 @@ Put /var/lib/docker on a real disk (ext4, a partition of its own), or turn the o
 
 #Check Docker Installed and version
 Check_Docker_Install() {
+    if Is_Artix_Dinit; then Install_Docker_Dinit; fi
     if [[ -x "$(command -v docker)" ]]; then
         # Under set -e a failing command substitution ends the script on its own line,
         # so the question is asked in an if: a docker on the PATH whose daemon does not
@@ -1815,6 +2198,9 @@ Install_Tailscale() {
         ${sudo_cmd} zypper --non-interactive install tailscale || status=$?
     elif command -v pacman >/dev/null 2>&1; then
         ${sudo_cmd} pacman --noconfirm --needed -S tailscale || status=$?
+        if ((status == 0)) && Is_Artix_Dinit; then
+            ${sudo_cmd} pacman --noconfirm --needed -S tailscale-dinit || status=$?
+        fi
     else
         status=1
     fi
@@ -2115,6 +2501,8 @@ DownloadAndInstallCasaOS() {
 
         popd
     fi
+
+    if Is_Artix_Dinit; then Link_Artix_Scripts "${BUILD_DIR}"; fi
 
     INSTALL_STAGE=stop_services
     for SERVICE in "${CASA_SERVICES[@]}"; do
@@ -3107,6 +3495,7 @@ Check_OS
 # Step 3: Check Distribution
 INSTALL_STAGE=distribution
 Check_Distribution
+if Is_Artix_Dinit; then Install_Dinit_Support; fi
 
 # Step 4: Check System Required
 INSTALL_STAGE=requirements
@@ -3116,6 +3505,8 @@ Check_Disk
 # Step 5: Install Depends
 INSTALL_STAGE=depends
 Update_Package_Resource
+# the checks below use which, which the base system of Artix does not have
+if Is_Artix_Dinit; then Install_Artix_Packages which; fi
 if Is_Rocky_Or_Alma; then
     # EPEL only while a package it brings is missing: an update never sets it again
     command -v ntfs-3g >/dev/null 2>&1 || Enable_EPEL
@@ -3123,6 +3514,7 @@ if Is_Rocky_Or_Alma; then
 fi
 Install_Depends
 Check_Dependency_Installation
+if Is_Artix_Dinit; then Install_Dinit_Packages; fi
 Install_SMB_Discovery_Depends
 # a share lets its account into a folder another owner keeps by a POSIX ACL; without setfacl it hands the
 # folder to the account, as before, so neither an install nor an update stops for it
@@ -3145,6 +3537,14 @@ DownloadAndInstallCasaOS
 INSTALL_STAGE=services
 Check_Service_status
 Apply_Machine_Settings
+if Is_Artix_Dinit; then
+    # the storage comes back before Docker at the next start
+    ${sudo_cmd} systemctl enable casaos-local-storage-first >/dev/null 2>&1 || Show 3 "Could not enable casaos-local-storage-first."
+    ${sudo_cmd} systemctl enable --now smb >/dev/null 2>&1 || Show 3 "Could not start Samba: see /var/log/dinit/smbd.log."
+    # enabled by the discovery setup while Samba did not run yet
+    ! ${sudo_cmd} systemctl is-enabled --quiet casaos-wsdd ||
+        ${sudo_cmd} systemctl start casaos-wsdd >/dev/null 2>&1 || Show 3 "Could not start casaos-wsdd: see /var/log/dinit/casaos-wsdd.log."
+fi
 ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed

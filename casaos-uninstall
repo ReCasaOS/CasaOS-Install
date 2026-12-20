@@ -495,6 +495,17 @@ Uninstall_Casaos() {
         ${sudo_cmd} rm -rf ${CASA_ADDON2}
     fi
 
+    # Artix with dinit: what the installer wrote in the place of systemd
+    if grep -q 'over dinitctl' /usr/bin/systemctl 2>/dev/null; then
+        for SERVICE in casaos-wsdd casaos-local-storage-first casaos-update-undo; do
+            systemctl disable --now "${SERVICE}" >/dev/null 2>&1 || true
+        done
+        for SERVICE in casaos-gateway casaos-message-bus casaos-user-service casaos-local-storage casaos-local-storage-first casaos-app-management casaos rclone casaos-wsdd casaos-update-undo; do
+            ${sudo_cmd} rm -f "/etc/dinit.d/${SERVICE}" "/etc/dinit.d/boot.d/${SERVICE}"
+        done
+        ${sudo_cmd} rm -f /usr/bin/systemctl /usr/bin/systemd-run
+    fi
+
     # written by an update, outside the release's files: the way back at start
     ${sudo_cmd} rm -f /etc/systemd/system/casaos-update-undo.service
 

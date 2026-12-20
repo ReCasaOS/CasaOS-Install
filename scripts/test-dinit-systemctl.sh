@@ -1,12 +1,19 @@
 #!/bin/bash
-# compat/dinit/systemctl and systemd-run against a real dinit. Needs a throwaway Artix dinit container:
+# The systemctl and systemd-run that install.sh writes on Artix, against a real dinit. Needs a throwaway Artix dinit container:
 #   docker run --rm -v "$PWD:/src:ro" artixlinux/artixlinux:base-dinit bash /src/scripts/test-dinit-systemctl.sh
 set -u
 
 [[ -e /.dockerenv && -x /usr/bin/dinit ]] || { echo "run this inside a throwaway Artix dinit container"; exit 2; }
 
-sc="bash $(dirname "$0")/../compat/dinit/systemctl"
-run="bash $(dirname "$0")/../compat/dinit/systemd-run"
+# the two scripts, as install.sh writes them
+bin=$(mktemp -d)
+installer=$(dirname "$0")/../install.sh
+sed -n "/<<'DINIT_SYSTEMCTL'$/,/^DINIT_SYSTEMCTL$/{//!p}" "$installer" >"$bin/systemctl"
+sed -n "/<<'DINIT_SYSTEMD_RUN'$/,/^DINIT_SYSTEMD_RUN$/{//!p}" "$installer" >"$bin/systemd-run"
+[[ -s $bin/systemctl && -s $bin/systemd-run ]] || { echo "FAIL install.sh no longer holds the two scripts"; exit 1; }
+chmod +x "$bin/systemctl" "$bin/systemd-run"
+sc="$bin/systemctl"
+run="$bin/systemd-run"
 failed=0
 check() { # description, wanted status, wanted output, command...
     local what=$1 status=$2 want=$3 out got
@@ -63,6 +70,9 @@ check 'docker.socket is a no-op' 0 '' $sc stop docker.socket
 check 'docker.socket left docker alone' 0 active $sc is-active docker
 check 'smb is smbd' 0 '' $sc --no-block start smb
 
+check 'restart smbd' 0 '' $sc restart smbd
+sleep 1
+check 'reload samba' 0 '' $sc reload smb
 check 'unknown: start' 5 '' $sc start nosuch
 check 'unknown: LoadState' 0 not-found $sc show nosuch --property=LoadState --value
 check 'unknown: ActiveState' 0 inactive $sc show casaos-update.service --property=ActiveState --value
@@ -74,7 +84,8 @@ check 'exited with an error' 3 failed $sc is-active exits
 
 listed=$($sc list-unit-files --no-legend 'casaos*' | sort | tr '\n' ,)
 [[ $listed == 'casaos-gateway.service disabled,casaos.service enabled,' ]] || { echo "FAIL list-unit-files: $listed"; failed=1; }
-check 'list-unit-files smb' 0 'smb.service disabled' $sc list-unit-files smb.service
+check 'list-unit-files smbd' 0 'smbd.service disabled' $sc list-unit-files smbd.service
+check 'another reload is refused' 1 '' $sc reload casaos
 check 'list-unit-files of nothing' 1 '' $sc list-unit-files tailscaled.nothing
 
 $sc stop casaos
