@@ -111,7 +111,13 @@ said "pkg.tar.gz could not be downloaded from ${host}: answered 404"
 echo "ok: a 404 is not retried, its reason and wget's status are kept"
 
 download /503/99/pkg
-[[ "${status}" -eq 8 && "${requests}" -eq 10 ]] || fail "503 for ever: status ${status}, ${requests} requests"
+[[ "${status}" -eq 4 && "${requests}" -eq 10 ]] || fail "503 for ever: status ${status}, ${requests} requests"
 said "(try 10 of 10, pkg.tar.gz)"
 said "pkg.tar.gz could not be downloaded from ${host}: answered 503"
 echo "ok: ten tries, then the reason"
+
+status=0
+Explained_Download pkg.tar.gz "https://${host}/x" >"${WORK}/out" 2>&1 || status=$?
+[[ "${status}" -ne 0 ]] || fail "TLS against a plain server: status 0"
+said "pkg.tar.gz could not be downloaded from ${host}: TLS connection failed"
+echo "ok: a TLS failure is said"

@@ -2011,7 +2011,7 @@ Say_Retries() {
                 if [[ "${why}" == "answered "* ]]; then
                     Show 3 "${host} ${why} (try ${BASH_REMATCH[1]} of ${tries%% *}, ${what})"
                 else
-                    Show 3 "${host} does not answer (try ${BASH_REMATCH[1]} of ${tries%% *}, ${what})${why:+: ${why}}"
+                    Show 3 "${host} does not answer (try ${BASH_REMATCH[1]} of ${tries%% *}, ${what})${why:+: ${why%.}}"
                 fi
             fi
             ;;
@@ -2020,8 +2020,11 @@ Say_Retries() {
             why="${why%%\)*}"
             ;;
         *"Connection closed at byte"*) why="connection closed" ;;
-        *"failed: "*) why="${line##*failed: }" ;;
+        *"failed: "*) why="${line##*failed: }"
+            why="${why%.}" ;;
         *"No data received"*) why="no data received" ;;
+        *"Unable to establish SSL connection"*) why="TLS connection failed" ;;
+        "ERROR: "*certificate*) why="${line#ERROR: }" ;;
         *"awaiting response... "[45][0-9][0-9]*) why="answered ${line##*awaiting response... }" ;;
         *"Cannot write to "*) why="${line}" ;;
         "wget-status "*) status="${line#wget-status }" ;;
