@@ -105,6 +105,9 @@ jobs:
       - name: Check what the uninstaller does with a module
         run: sh scripts/test-uninstall-modules.sh
 
+      - name: Check what the installer and the uninstaller do with Podman
+        run: bash scripts/test-podman.sh
+
       - name: Check what the uninstaller does with the storage merge on /DATA
         run: bash scripts/test-uninstall-data.sh
 

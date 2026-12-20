@@ -3929,6 +3929,18 @@ jobs:
             image: ubuntu-26.04-server-cloudimg-amd64.img
             sums: SHA256SUMS
             algo: sha256sum
+          # Podman beside Docker (ReCasaOS/CasaOS#328), experimental: the installer adds it
+          # with --podman. Optional: it must not hold a release back.
+          - name: Debian 13 with Podman
+            id: debian
+            version: '13'
+            base: https://cloud.debian.org/images/cloud/trixie/latest
+            image: debian-13-genericcloud-amd64.qcow2
+            sums: SHA512SUMS
+            algo: sha512sum
+            args: --podman
+            variant: podman
+            optional: true
           # AlmaLinux 9, a reduced box (no Docker from the distribution's own
           # repositories at install time, no apt): proves the installer, the
           # firewall, SELinux and the dashboard reached from outside. Optional
@@ -4364,7 +4376,7 @@ jobs:
           fi
           "${qemu[@]}" -m 6144 -smp 4 -display none -daemonize \
             -drive file=disk.img,if=virtio,format="${FORMAT}" "${drives[@]}" \
-            -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8080-:80 -device virtio-net-pci,netdev=n0 \
+            -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8080-:80,hostfwd=tcp:127.0.0.1:8082-:8082 -device virtio-net-pci,netdev=n0 \
             -serial file:serial.log
           for _ in $(seq 1 "${boots}"); do
             ssh -F ssh_config -o ConnectTimeout=5 vm true 2>/dev/null && break
@@ -4524,6 +4536,30 @@ jobs:
           code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 http://127.0.0.1:8080/ || true)"
           echo "the dashboard from outside the guest: ${code}"
           test "${code}" = 200
+
+      # A port Podman publishes is what Docker's firewall closes when nothing is done for it,
+      # and it can only be asked from outside; the restart says that the setting lasts.
+      - name: Podman beside Docker, from outside the machine, before and after a restart
+        if: matrix.variant == 'podman'
+        run: |
+          set -euo pipefail
+          ask() {
+            ssh -F ssh_config vm 'sudo docker version --format "docker {{.Server.Version}}"; sudo podman --url unix:///run/podman/podman.sock version --format "podman {{.Server.Version}}"'
+            code="$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-all-errors --retry-delay 3 --max-time 15 http://127.0.0.1:8082/hostname || true)"
+            echo "a port Podman publishes, from outside the guest: ${code}"
+            test "${code}" = 200
+          }
+          ssh -F ssh_config vm 'sudo podman run -d --name web --restart always -p 8082:80 docker.io/library/busybox:1.36 httpd -f -p 80 -h /etc'
+          ask
+          before="$(ssh -F ssh_config vm 'cat /proc/sys/kernel/random/boot_id')"
+          ssh -F ssh_config vm 'sudo systemctl reboot' || true
+          for _ in $(seq 1 60); do
+            sleep 5
+            now="$(ssh -F ssh_config -o ConnectTimeout=5 vm 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null || true)"
+            if [ -n "${now}" ] && [ "${now}" != "${before}" ]; then break; fi
+          done
+          test "${now}" != "${before}"
+          ask
 
       - name: What the machine says when it is not well
         if: always()

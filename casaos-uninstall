@@ -74,6 +74,8 @@ readonly CASA_HELPER_PATH=/usr/share/casaos
 readonly CASAOS_MODULES_MIN_CORE_TAG="__CASAOS_MODULES_MIN_CORE_TAG__"
 readonly CASA_MODULE_BIN=/usr/bin/casaos
 readonly CASA_MODULE_MANIFESTS=/etc/casaos/modules
+# what `casaos podman add` changed on this machine
+readonly CASA_PODMAN_STATE=/var/lib/casaos/podman.json
 
 readonly COLOUR_RESET='\e[0m'
 readonly aCOLOUR=(
@@ -316,6 +318,16 @@ Remove_Modules() {
     for name in ${names}; do
         Remove_One_Module "${name}"
     done
+}
+
+# Podman, when ReCasaOS added it beside Docker (the record is there): the core's own command
+# takes back what it changed, and refuses while Podman has containers. Best effort.
+Remove_Podman() {
+    [ -f "${CASA_PODMAN_STATE}" ] || return 0
+    if ! grep -q CASAOS_PODMAN_RESULT "${CASA_MODULE_BIN}" 2>/dev/null ||
+        ! ${sudo_cmd} "${CASA_MODULE_BIN}" podman remove </dev/null; then
+        Show 3 "Podman stays on this machine, with the line \"ip-forward-no-drop\" that ReCasaOS wrote in /etc/docker/daemon.json for it. Docker goes back to its own setting once that line is out of the file and Docker is restarted."
+    fi
 }
 
 # The last words of an uninstall that removed modules: what a remove never takes, said
@@ -647,5 +659,6 @@ fi
 Unistall_Container
 Remove_Images
 Remove_Modules
+Remove_Podman
 Uninstall_Casaos
 Modules_Left_Notice
