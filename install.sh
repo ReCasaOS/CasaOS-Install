@@ -212,6 +212,8 @@ NO_MODULE_UPDATE=0
 if [[ "${RECASAOS_MODULE_UPDATE:-}" == "0" ]]; then
     NO_MODULE_UPDATE=1
 fi
+# --podman adds Podman beside Docker once ReCasaOS runs (Install_Podman).
+WITH_PODMAN=0
 # Debian 11 is out of support and its security repository lists packages it no
 # longer serves. --use-debian-archive, or RECASAOS_DEBIAN_ARCHIVE=1 on the install
 # line, lets the installer point apt at archive.debian.org for that repository
@@ -3018,6 +3020,25 @@ Update_Installed_Modules() {
     fi
 }
 
+# Podman beside Docker (--podman): the core's own command adds it, and casaos-uninstall takes
+# it away with the same one. Best effort, as the modules: the exit status of this installer is
+# the one ReCasaOS earned.
+Install_Podman() {
+    ((WITH_PODMAN)) || return 0
+    # a core that does not have the command would start as a second server: its program is
+    # asked for the command's own word first
+    if ! grep -q CASAOS_PODMAN_RESULT "${CASA_BIN}" 2>/dev/null; then
+        Show 3 "Podman was not added: ${CASA_BIN} does not have 'casaos podman'. ReCasaOS itself is installed and is not affected."
+        return 0
+    fi
+    Show 2 "Adding Podman beside Docker (experimental)..."
+    if ${sudo_cmd} "${CASA_BIN}" podman add </dev/null; then
+        Show 0 "Podman is added beside Docker."
+    else
+        Show 3 "Podman was not added, see above. ReCasaOS itself is installed and is not affected. To try again: sudo casaos podman add"
+    fi
+}
+
 ###############################################################################
 # Main                                                                        #
 ###############################################################################
@@ -3039,6 +3060,8 @@ Valid options are:
     --no-module-update      Do not update the installed optional modules to the versions of this
                             release's catalogue (same as RECASAOS_MODULE_UPDATE=0). Without it, a
                             module whose update fails keeps running at its old version
+    --podman                Once ReCasaOS runs, add Podman beside Docker (experimental; Debian 13
+                            and Ubuntu 26.04 or later)
     -h                      Show this help message and exit
 EOF
     exit "$1"
@@ -3067,6 +3090,9 @@ while getopts ":p:h-:" arg; do
             ;;
         no-module-update)
             NO_MODULE_UPDATE=1
+            ;;
+        podman)
+            WITH_PODMAN=1
             ;;
         module)
             # "--module name": getopts leaves the name as the next argument
@@ -3161,6 +3187,7 @@ fi
 # stays the one of the install above
 Install_Modules
 Update_Installed_Modules
+Install_Podman
 
 # Step 10: Clear Term and Show Welcome Banner
 Welcome_Banner

@@ -418,6 +418,8 @@ Valid options are:
     --no-module-update      Do not update the installed optional modules to the versions of this
                             release's catalogue (same as RECASAOS_MODULE_UPDATE=0). Without it, a
                             module whose update fails keeps running at its old version
+    --podman                Once ReCasaOS runs, add Podman beside Docker (experimental; Debian 13
+                            and Ubuntu 26.04 or later)
     -h                      Show this help message and exit
 TEXT
 )"
