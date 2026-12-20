@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.335] - 2026-12-20
+
+Components: CasaOS `v0.4.174` (was `v0.4.173`), CasaOS-AppManagement `v0.4.177` (was `v0.4.176`), CasaOS-UI `v0.4.346` (was `v0.4.345`). The others as in v0.5.334.
+
+Docs: ReCasaOS/docs#53 (Podman beside Docker).
+
+### Added
+
+- **Podman beside Docker, experimental** ([ReCasaOS/CasaOS#328](https://github.com/ReCasaOS/CasaOS/issues/328)), on Debian 13 and Ubuntu 26.04 or later. Nothing changes for a box that does not ask for it. Thanks to @Akj511 for the request.
+  - **Add it or take it away**: **Add Podman** in Settings, Docker and apps, Container engines; `sudo casaos podman add` and `sudo casaos podman remove` in a terminal; or `--podman` when installing. Docker is neither replaced nor restarted.
+  - **Choose the engine of each app** when installing it, from the App Store or your own compose file. Its tile says **Podman**. Docker stays the default, and an app keeps its engine.
+  - **Apps on Podman come back after a restart of the box**, unless you had stopped them or their restart policy says no.
+  - **What is missing on Podman**: no copy of an app's data before an update, so no going back to the version before; no apps from a Git repository, image rebuilds, clean-up or NVIDIA cards; an app restored after being uninstalled comes back on Docker. While Podman is installed but stopped, its apps cannot be uninstalled.
+  - Tried in virtual machines, not yet on a real box.
+- **Links: a link can be renamed, and watched from Desktop mode** ([ReCasaOS/CasaOS#320](https://github.com/ReCasaOS/CasaOS/issues/320)). **Edit link** changes the name on every dashboard. In Desktop mode, a link's menu has **Watch this address**, and its icon shows whether the address answers. Thanks to @Akj511.
+
 ## [0.5.334] - 2026-12-20
 
 Components: CasaOS-UI `v0.4.345` (was `v0.4.344`). The others as in v0.5.333.
