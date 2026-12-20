@@ -42,7 +42,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         hits[self.path] += 1
         with open(sys.argv[2], "a") as log:
-            log.write(self.path + "\n")
+            log.write(self.path + " " + self.headers.get("Range", "-") + "\n")
         kind, arg = self.path.split("/")[1:3]
         if kind == "404":
             return self.send_error(404)
@@ -100,6 +100,7 @@ echo "ok: each retry after a 503 is said"
 
 download /cut/pkg
 [[ "${status}" -eq 0 && "${requests}" -eq 2 ]] || fail "cut: status ${status}, ${requests} requests"
+grep -qxF -- "/cut/pkg bytes=500-" "${WORK}/hits" || fail "cut: the retry did not resume at byte 500"
 said "${host} does not answer (try 2 of 10, pkg.tar.gz)"
 whole pkg
 echo "ok: a transfer cut midway is resumed and said"
