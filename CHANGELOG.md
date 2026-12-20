@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.332] - 2026-12-20
+
+Components: CasaOS-UI `v0.4.343` (was `v0.4.342`). The others as in v0.5.331.
+
+Docs: ReCasaOS/docs#49 (Copy and paste on a phone or a tablet).
+
+### Added
+
+- **Terminal: Copy and Paste buttons on a touch screen** ([ReCasaOS/CasaOS#373](https://github.com/ReCasaOS/CasaOS/issues/373)), for the box's terminal and an app's. On a phone or a tablet nothing could be copied from the terminal, nor pasted into it. **Copy** opens its text, history included, to select with a finger or copy whole; **Paste** takes a text and sends it. Both are made to work over plain HTTP too. Tried in an emulated phone, not yet on a real one. Thanks to Billybobertjoe for the report.
+
+### Fixed
+
+- **Terminal: the login prompt comes back after the session drops.** The old screen stayed, and nothing more could be typed until the page was reloaded.
+
 ## [0.5.331] - 2026-12-20
 
 Components: CasaOS `v0.4.173` (was `v0.4.172`), CasaOS-AppManagement `v0.4.176` (was `v0.4.175`), CasaOS-UI `v0.4.342` (was `v0.4.341`). The others as in v0.5.330.
