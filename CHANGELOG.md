@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.337] - 2026-12-20
+
+Components: CasaOS `v0.4.176` (was `v0.4.175`), CasaOS-AppManagement `v0.4.178` (was `v0.4.177`), CasaOS-UI `v0.4.348` (was `v0.4.347`), module vuln-scan `v0.2.6` (was `v0.2.5`). The others as in v0.5.336.
+
+Docs: none.
+
+### Added
+
+- **Check what an update fixes, before taking it.** The Security window of an app no longer says that its update fixes a vulnerability when nobody has looked at the new image. **Check the update** downloads the image the update would install, without updating the app or moving its tag, scans it, and says which vulnerabilities it fixes and which ones it still has. The image is kept when it fixes something, so the update downloads nothing again, and removed otherwise. Only the owner of the box can run it.
+- **The night checks the flagged apps.** After the nightly scan, the box checks the update of each app that has critical or exploited vulnerabilities, one app at a time, and only when Docker has at least 20 GiB free. An answer is checked again after a week, and dropped when the registry no longer publishes what was looked at.
+
+### Changed
+
+- **The list, the app card and the alerts stop offering an update that fixes nothing.** An app whose checked update keeps its critical or exploited vulnerabilities no longer shows **update**, and the alerts no longer say that updating fixes them.
+
 ## [0.5.336] - 2026-12-20
 
 Components: CasaOS `v0.4.175` (was `v0.4.174`), CasaOS-UI `v0.4.347` (was `v0.4.346`). The others as in v0.5.335.
