@@ -2,6 +2,25 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.331] - 2026-12-20
+
+Components: CasaOS `v0.4.173` (was `v0.4.172`), CasaOS-AppManagement `v0.4.176` (was `v0.4.175`), CasaOS-UI `v0.4.342` (was `v0.4.341`). The others as in v0.5.330.
+
+Docs: none, the pages are still to write: no page describes watching a link's address or the container engines window yet.
+
+### Added
+
+- **Apps: watch the address of an external link** ([ReCasaOS/CasaOS#320](https://github.com/ReCasaOS/CasaOS/issues/320)). On the owner's account, the menu of an external link has **Watch this address**. The box then checks the address every minute, and on the new dashboard the card says **Online**, **No answer**, **Unreachable since** with the time, or **Pending**. Deleting the link, or changing its address, takes the monitor with it. An address already watched from Settings is left alone: the menu says **Watched in Settings**. It is the box that checks, not the browser: an address reachable only through a VPN, or one that asks for a login (401/403), can read unreachable. Thanks to @Akj511 for the report.
+- **Settings, Docker and apps: Container engines** ([ReCasaOS/CasaOS#328](https://github.com/ReCasaOS/CasaOS/issues/328)). The owner sees the box's container engines, with their version and whether they run: Docker, and Podman when it answers, with what ReCasaOS cannot do with it. Podman is only shown for now: apps are still installed on Docker.
+
+### Changed
+
+- **The update log says which package download is retrying, and why** ([ReCasaOS/CasaOS#317](https://github.com/ReCasaOS/CasaOS/issues/317)): the server, the number of the try and the reason, instead of staying silent. The tries and the waits are the same. Thanks to @Akj511 for the report.
+
+### Fixed
+
+- **Files: a Google Drive's "Shared with me" can be shown again** ([ReCasaOS/CasaOS#372](https://github.com/ReCasaOS/CasaOS/issues/372)) when an earlier try had left it mounted without saving it; it answered "already in use".
+
 ## [0.5.330] - 2026-12-20
 
 Components: CasaOS-LocalStorage `v0.4.85` (was `v0.4.84`), CasaOS-UI `v0.4.341` (was `v0.4.340`). The others as in v0.5.329.
