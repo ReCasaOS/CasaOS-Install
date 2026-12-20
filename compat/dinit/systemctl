@@ -1,0 +1,184 @@
+#!/bin/bash
+# The part of systemctl that ReCasaOS calls, over dinitctl. For Artix with dinit only, where no
+# systemctl exists: never install it over systemd's. Anything not listed below fails, so a
+# feature that needs real systemd reports an error instead of believing it worked.
+
+dirs=(/etc/dinit.d /run/dinit.d /usr/local/lib/dinit.d /usr/lib/dinit.d)
+boot=/etc/dinit.d/boot.d
+
+die() { echo "systemctl: $1" >&2; exit "${2:-1}"; }
+
+# systemd unit name -> dinit service name. A socket has no dinit counterpart: empty.
+name() {
+    case "$1" in
+    *.socket) echo ;;
+    *.timer | *.mount | *.target | *.path | *.slice | *.scope) return 1 ;;
+    docker | docker.service) echo dockerd ;;
+    smb | smb.service) echo smbd ;;
+    nmb | nmb.service) echo nmbd ;;
+    *) basename "${1%.service}" ;;
+    esac
+}
+
+file() {
+    local d
+    for d in "${dirs[@]}"; do
+        # name@arg is read from the file "name"
+        [[ -f "$d/$1" ]] && { echo "$d/$1"; return; }
+        [[ -f "$d/${1%%@*}" ]] && { echo "$d/${1%%@*}"; return; }
+    done
+    return 1
+}
+
+state() {
+    local out
+    out=$(dinitctl status "$1" 2>/dev/null) || { echo inactive; return; }
+    case "$out" in
+    *"State: STARTED"*) echo active ;;
+    *"State: STARTING"*) echo activating ;;
+    *"State: STOPPING"*) echo deactivating ;;
+    *"could not be launched"* | *"exited - status "[1-9]* | *"signal "* | *"start failed"*) echo failed ;;
+    *) echo inactive ;;
+    esac
+}
+
+now='' nowait='' property='' value='' units=() verb=''
+while (($#)); do
+    case "$1" in
+    --now) now=1 ;;
+    --no-block) nowait=--no-wait ;;
+    --value) value=1 ;;
+    --property=*) property=${1#*=} ;;
+    -p) property=$2 && shift ;;
+    --quiet | -q) quiet=1 ;;
+    --force | --no-pager | --no-legend | --plain | --full) ;;
+    -*) die "option $1 is not supported without systemd" ;;
+    *) if [[ -z $verb ]]; then verb=$1; else units+=("$1"); fi ;;
+    esac
+    shift
+done
+
+start() {
+    file "$1" >/dev/null || { echo "systemctl: unit $1 not found" >&2; return 5; }
+    dinitctl --quiet start $nowait "$1"
+}
+
+stop() {
+    file "$1" >/dev/null || { echo "systemctl: unit $1 not found" >&2; return 5; }
+    # --force: like systemd, stopping a service stops the ones that depend on it
+    dinitctl --quiet stop --force $nowait "$1"
+}
+
+# Enabling is the link alone: dinitctl's own enable would also start the service.
+enable() {
+    local f
+    f=$(file "$1") || { echo "systemctl: unit $1 not found" >&2; return 1; }
+    mkdir -p "$boot" && ln -sfn "$f" "$boot/$1"
+}
+
+status=0
+each() {
+    local u n
+    ((${#units[@]})) || die "$verb needs a unit"
+    for u in "${units[@]}"; do
+        n=$(name "$u") || die "$u is not supported without systemd"
+        [[ -z $n ]] && continue
+        "$@" "$n" || status=$?
+    done
+}
+
+case "$verb" in
+start) each start ;;
+stop) each stop ;;
+restart)
+    restart() {
+        if [[ $(state "$1") == active ]]; then
+            dinitctl --quiet restart --force $nowait "$1"
+        else
+            start "$1"
+        fi
+    }
+    each restart
+    ;;
+enable)
+    on() { enable "$1" && { [[ -z $now ]] || start "$1"; }; }
+    each on
+    ;;
+disable)
+    off() {
+        rm -f "$boot/$1" || return
+        [[ -z $now ]] || ! file "$1" >/dev/null || stop "$1"
+    }
+    each off
+    ;;
+is-active)
+    status=3
+    for u in "${units[@]}"; do
+        n=$(name "$u") || n=
+        s=inactive
+        [[ -z $n ]] || s=$(state "$n")
+        [[ $s == active ]] && status=0
+        [[ -n ${quiet:-} ]] || echo "$s"
+    done
+    ;;
+is-enabled)
+    n=$(name "${units[0]:-}") || n=
+    if [[ -n $n && -L "$boot/$n" ]]; then
+        s=enabled
+    elif [[ -n $n ]] && file "$n" >/dev/null; then
+        s=disabled status=1
+    else
+        s=not-found status=1
+    fi
+    [[ -n ${quiet:-} ]] || echo "$s"
+    ;;
+show)
+    u=${units[0]:-}
+    n=$(name "$u") || n=
+    load=not-found active=inactive
+    if [[ -n $n ]] && file "$n" >/dev/null; then
+        load=loaded active=$(state "$n")
+    fi
+    case "$property" in
+    LoadState) out=$load ;;
+    ActiveState) out=$active ;;
+    *) die "show: property '$property' is not supported without systemd" ;;
+    esac
+    [[ -n $value ]] && echo "$out" || echo "$property=$out"
+    ;;
+list-unit-files)
+    status=1
+    declare -A seen
+    ((${#units[@]})) || units=('*')
+    for d in "${dirs[@]}"; do
+        for f in "$d"/*; do
+            [[ -f $f ]] || continue
+            n=${f##*/}
+            case "$n" in
+            dockerd) u=docker.service ;;
+            smbd) u=smb.service ;;
+            *) u=$n.service ;;
+            esac
+            [[ -z ${seen[$u]:-} ]] || continue
+            for pattern in "${units[@]}"; do
+                # shellcheck disable=SC2053 # the pattern is meant to glob
+                if [[ $u == $pattern ]]; then
+                    seen[$u]=1 status=0
+                    [[ -L "$boot/$n" ]] && echo "$u enabled" || echo "$u disabled"
+                    break
+                fi
+            done
+        done
+    done
+    ;;
+daemon-reload)
+    # dinit keeps a loaded description until told otherwise, so a changed file needs this.
+    while read -r n; do
+        dinitctl reload "$n" >/dev/null 2>&1
+    done < <(dinitctl list 2>/dev/null | sed -E 's/^\[[^]]*\] ([^ ]+).*/\1/')
+    ;;
+reset-failed) ;;
+reboot | poweroff | halt) exec "$verb" ;;
+*) die "'$verb' is not supported without systemd" ;;
+esac
+exit "$status"
