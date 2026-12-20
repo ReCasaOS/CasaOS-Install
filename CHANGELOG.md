@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.333] - 2026-12-20
+
+Components: CasaOS-LocalStorage `v0.4.86` (was `v0.4.85`), CasaOS-UI `v0.4.344` (was `v0.4.343`). The others as in v0.5.332.
+
+Docs: ReCasaOS/docs#52 (Change the space ext4 keeps for the system).
+
+### Added
+
+- **Storage: the space an ext4 drive keeps for the system can be changed** ([ReCasaOS/CasaOS#331](https://github.com/ReCasaOS/CasaOS/issues/331)). In the Storage Manager, the line **Reserved for the system** of a data drive has a **Change** button: 0, 1, 2 or 5 %. A confirmation says about how much space is gained or lost. Nothing is erased and the drive stays in use. The button is not shown for the drive the system runs on. Tried on a disk image, not yet on a real drive. Thanks to @icemanemp for the request.
+
+### Fixed
+
+- **Storage: two operations on one disk at the same instant no longer overlap.** Formatting, removing, adding to a RAID or taking out of one: the second request is told that the disk is busy. A disk and its partitions now count as one, and a disk leaving a RAID is covered too.
+
+### Notes
+
+- The installer's new `--podman` option (experimental, [ReCasaOS/CasaOS#328](https://github.com/ReCasaOS/CasaOS/issues/328)) adds nothing with this release: it needs a later version of CasaOS, and says so. ReCasaOS itself installs as usual.
+
 ## [0.5.332] - 2026-12-20
 
 Components: CasaOS-UI `v0.4.343` (was `v0.4.342`). The others as in v0.5.331.
