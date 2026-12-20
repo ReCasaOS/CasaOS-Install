@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.338] - 2026-12-21
+
+Components: CasaOS-AppManagement `v0.4.179` (was `v0.4.178`), CasaOS-UI `v0.4.349` (was `v0.4.348`). The others as in v0.5.337.
+
+Docs: none.
+
+### Added
+
+- **Stop the apps that use another one during its copy (CasaOS#365).** In **Settings → Backups → Schedules**, **Linked apps** says which apps to stop along with an app while it is copied, such as the apps that use a Redis. They stop before it and start again after it, once it is back. This holds for every backup that stops the app, whichever schedule or click starts it. An app that answers DNS is never stopped, and an app already busy is left running and named in the backup history.
+- **The dashboard says why an app is off.** An app stopped for the copy of another reads **Stopped during the backup of** that app, and the backup history lists the apps it also stopped.
+
+### Changed
+
+- **Starting an app during its copy is refused.** An app stopped for a backup, its own or another's, can no longer be started or restarted until the copy ends: before, it could come back under the copy.
+- **An app that does not come back is tried again.** A container that fails to start after a copy gets a second try, and the box tries again at its next start for those still off.
+
 ## [0.5.337] - 2026-12-20
 
 Components: CasaOS `v0.4.176` (was `v0.4.175`), CasaOS-AppManagement `v0.4.178` (was `v0.4.177`), CasaOS-UI `v0.4.348` (was `v0.4.347`), module vuln-scan `v0.2.6` (was `v0.2.5`). The others as in v0.5.336.
