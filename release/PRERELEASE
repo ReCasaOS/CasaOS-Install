@@ -1,6 +1,6 @@
-This release is held as a pre-release: it carries the MergerFS setting of v0.5.330 (the minimum free space of a pool),
-which changes how pools are mounted, and neither that nor what came after it has been tried on a real box. It is promoted
-once the owner has tried it and every required leg of this release's install check is green (the optional legs may stay red).
+This release is held as a pre-release: its terminal changes (Copy and Paste on a touch screen, the login prompt after a
+dropped session) have been tried in an emulated phone only, not on a real box nor a real phone. It is promoted once the
+owner says so and every required leg of this release's install check is green (the optional legs may stay red).
 Check first that no newer release is already the latest (gh release view -R ReCasaOS/CasaOS-Install
 --json tagName): if one is, do not promote this one. Then promote it with:
 gh release edit v0.5.332 -R ReCasaOS/CasaOS-Install --prerelease=false --latest
