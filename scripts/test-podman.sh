@@ -53,7 +53,7 @@ for c in "1 CASAOS_PODMAN_RESULT" "0 old"; do
     # shellcheck disable=SC2086 # (two words, split on purpose)
     core ${c}
     out="$(Remove_Podman)" || fail "a remove that fails ends the uninstall"
-    [[ ${out} == *"ip-forward-no-drop"* ]] || fail "what stays is not said: ${out}"
+    [[ ${out} == *"casaos-podman-firewall.service"* ]] || fail "what stays is not said: ${out}"
 done
 [ -z "$(calls)" ] || fail "a core without the command was run by the uninstaller"
 pass "the uninstaller takes Podman away only where it was added, and says what stays"

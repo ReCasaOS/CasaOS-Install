@@ -326,7 +326,7 @@ Remove_Podman() {
     [ -f "${CASA_PODMAN_STATE}" ] || return 0
     if ! grep -q CASAOS_PODMAN_RESULT "${CASA_MODULE_BIN}" 2>/dev/null ||
         ! ${sudo_cmd} "${CASA_MODULE_BIN}" podman remove </dev/null; then
-        Show 3 "Podman stays on this machine, with the line \"ip-forward-no-drop\" that ReCasaOS wrote in /etc/docker/daemon.json for it. Docker goes back to its own setting once that line is out of the file and Docker is restarted."
+        Show 3 "Podman stays on this machine, with casaos-podman-firewall.service, which lets the ports it publishes through Docker's firewall. Its containers keep running."
     fi
 }
 

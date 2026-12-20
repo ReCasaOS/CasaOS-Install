@@ -3061,7 +3061,7 @@ Valid options are:
                             release's catalogue (same as RECASAOS_MODULE_UPDATE=0). Without it, a
                             module whose update fails keeps running at its old version
     --podman                Once ReCasaOS runs, add Podman beside Docker (experimental; Debian 13
-                            and Ubuntu 26.04 or later). Docker restarts once
+                            and Ubuntu 26.04 or later)
     -h                      Show this help message and exit
 EOF
     exit "$1"

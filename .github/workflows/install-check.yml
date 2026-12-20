@@ -4548,6 +4548,9 @@ jobs:
             code="$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-all-errors --retry-delay 3 --max-time 15 http://127.0.0.1:8082/hostname || true)"
             echo "a port Podman publishes, from outside the guest: ${code}"
             test "${code}" = 200
+            # what keeps the ports that are not published closed
+            ssh -F ssh_config vm 'sudo iptables -S CASAOS-PODMAN | tail -1' | tee /dev/stderr | grep -qx -- '-A CASAOS-PODMAN -o podman+ -j DROP'
+            ssh -F ssh_config vm 'sudo iptables -C DOCKER-USER -j CASAOS-PODMAN'
           }
           ssh -F ssh_config vm 'sudo podman run -d --name web --restart always -p 8082:80 docker.io/library/busybox:1.36 httpd -f -p 80 -h /etc'
           ask
