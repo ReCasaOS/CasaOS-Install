@@ -131,8 +131,8 @@ check 'and is active' 0 active $sc is-active casaos-update
 check 'and stops' 0 '' $sc stop casaos-update
 check 'stopped' 3 inactive $sc is-active casaos-update
 grep -qsa 'sleep.30' /proc/[0-9]*/cmdline && { echo "FAIL the stopped job still runs"; failed=1; }
-# the installer's undo at boot is a systemd unit: enabling it must fail, so that the installer says so
-check 'the undo unit cannot be enabled' 1 '' $sc enable casaos-update-undo.service
+# enabling a service that has no description must fail, so that the installer says so
+check 'a unit with no dinit description cannot be enabled' 1 '' $sc enable casaos-update-undo.service
 echo "LoadState of a stopped job: $($sc show casaos-update --property=LoadState --value)"
 
 check 'a limit is refused' 1 '' $run --unit=x --property=RuntimeMaxSec=60 /usr/bin/true

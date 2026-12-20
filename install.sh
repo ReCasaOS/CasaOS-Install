@@ -412,7 +412,8 @@ EOF
         unit="${CASA_UNDO_ROOT}/etc/dinit.d/casaos-update-undo"
         {
             echo "type = scripted"
-            echo "command = /bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh"
+            # the copy and its script are gone after an update that ended well: this stays (ConditionPathExists)
+            echo "command = /bin/sh -c \"[ ! -f ${CASA_UNDO_DIR}/running ] || exec /bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh\""
             echo "restart = false"
             echo "start-timeout = 3600"
             echo "after = casaos-local-storage-first"
