@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.336] - 2026-12-20
+
+Components: CasaOS `v0.4.175` (was `v0.4.174`), CasaOS-UI `v0.4.347` (was `v0.4.346`). The others as in v0.5.335.
+
+Docs: none.
+
+### Fixed
+
+- **Watched addresses are read as soon as the box starts** ([ReCasaOS/CasaOS#320](https://github.com/ReCasaOS/CasaOS/issues/320)). They used to wait five minutes on **Waiting for first check**. During those five minutes a failed read is shown but is not counted as an outage and sends no alert, since the apps of the box are still starting; an outage that begins then is reported a few minutes later.
+- **The dots on the links follow the box sooner** ([ReCasaOS/CasaOS#320](https://github.com/ReCasaOS/CasaOS/issues/320)). They could stay grey for up to a minute after **Address monitoring** already showed the answer. They now show what that window reads, and are read every ten seconds while an address waits for its first check. Thanks to @Akj511 for both reports.
+
 ## [0.5.335] - 2026-12-20
 
 Components: CasaOS `v0.4.174` (was `v0.4.173`), CasaOS-AppManagement `v0.4.177` (was `v0.4.176`), CasaOS-UI `v0.4.346` (was `v0.4.345`). The others as in v0.5.334.
