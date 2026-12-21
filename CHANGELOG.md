@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.341] - 2026-12-21
+
+Components: CasaOS `v0.4.178` (was `v0.4.177`), CasaOS-Gateway `v0.4.53` (was `v0.4.52`), CasaOS-UI `v0.4.351` (was `v0.4.350`). The others as in v0.5.340.
+
+Docs: none.
+
+### Added
+
+- **A fixed IP address from the dashboard** ([ReCasaOS/CasaOS#387](https://github.com/ReCasaOS/CasaOS/issues/387)). **Settings → System → Access → IP address** sets a wired card to a fixed IPv4 address (address, mask, gateway, DNS) or back to DHCP. The change is a trial of two minutes: the dashboard opens a confirm page at the new address, and unless **Keep** is clicked there the old setting comes back by itself, also after a restart in the middle. The address is checked first: not already taken on the network, not inside a Docker or Tailscale range. It works on systems whose network is managed by netplan or NetworkManager (Ubuntu Server, Ubuntu Desktop, the Debian cloud images, Armbian, Raspberry Pi OS); on the others the card is shown with the reason it cannot be changed. `sudo casaos network` does the same from a shell. Wi-Fi, IPv6, VLANs and bonds are not covered. Thanks to @opentux-project for the request.
+
 ## [0.5.340] - 2026-12-21
 
 Components: CasaOS `v0.4.177` (was `v0.4.176`). The others as in v0.5.339.
