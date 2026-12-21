@@ -56,6 +56,17 @@ EOF
 
 nm_uuid() { cat "${O}/uuid"; }
 
+# file names here hold spaces ("Wired connection 1.nmconnection"): one per line
+rm_lines() { while IFS= read -r f; do [ -n "${f}" ] && rm -v -- "${f}"; done; }
+
+# the profile active on the card now (a profile NM made by itself comes back under a new UUID)
+nm_refresh_uuid() {
+	nmcli -t -f UUID,DEVICE connection show --active | awk -F: -v d="${IF}" '$2 == d {print $1; exit}' >"${O}/uuid"
+	echo "active profile now $(nm_uuid)"
+}
+
+nm_file() { nmcli -g connection.filename connection show "$(nm_uuid)" 2>/dev/null || nmcli -t -f UUID,FILENAME connection show | awk -F: -v u="$(nm_uuid)" '$1 == u {sub(/^[^:]*:/, ""); print; exit}'; }
+
 nm_modify_up() {
 	nmcli connection modify "$(nm_uuid)" ipv4.method manual ipv4.addresses "${NEW}/24" ipv4.gateway "${GW}" ipv4.dns "${DNS1} ${DNS2}"
 	echo "modify rc=$?"
@@ -73,13 +84,14 @@ nm_snapshot_dirs() { for d in etc/NetworkManager/system-connections etc/netplan;
 # back to what nm-info saw: the files byte for byte, the ones made since removed, then NM told
 nm_baseline() {
 	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort >"${O}/now.list"
-	comm -13 "${O}/nmbase.list" "${O}/now.list" | xargs -r rm -v
+	comm -13 "${O}/nmbase.list" "${O}/now.list" | rm_lines
 	tar -C / -xpf "${O}/nmbase.tar"
 	if [ -s "${O}/nmfile" ] && [ -e "$(cat "${O}/nmfile")" ]; then nmcli connection load "$(cat "${O}/nmfile")"; echo "load rc=$?"; fi
 	nmcli connection reload; echo "reload rc=$?"
 	[ -d /etc/netplan ] && ls /etc/netplan
 	nmcli connection up "$(nm_uuid)" 2>&1 || nmcli device connect "${IF}" 2>&1
 	sleep 5
+	nm_refresh_uuid
 }
 
 info() {
@@ -347,7 +359,7 @@ nm_modify() {
 	echo "--- files changed or made by modify + up"
 	find /etc/NetworkManager /etc/netplan /run/NetworkManager -newer "${O}/nm.marker" -type f 2>/dev/null
 	nmcli -f NAME,UUID,FILENAME connection show
-	for f in $(find /etc/NetworkManager/system-connections /etc/netplan -newer "${O}/nm.marker" -type f 2>/dev/null); do echo "--- ${f}"; cat "${f}"; done
+	find /etc/NetworkManager/system-connections /etc/netplan -newer "${O}/nm.marker" -type f 2>/dev/null | while IFS= read -r f; do echo "--- ${f}"; cat "${f}"; done
 	state after-modify
 	dstate
 }
@@ -355,7 +367,7 @@ nm_modify() {
 nm_restore_up() {
 	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort >"${O}/now.list"
 	echo "--- made since the copy (removed now)"
-	comm -13 "${O}/nmbase.list" "${O}/now.list" | tee "${O}/nm-created.list" | xargs -r rm -v
+	comm -13 "${O}/nmbase.list" "${O}/now.list" | tee "${O}/nm-created.list" | rm_lines
 	tar -C / -xpf "${O}/nmbase.tar"
 	echo "=== files restored byte for byte; only nmcli connection up"
 	nmcli connection up "$(nm_uuid)" 2>&1
@@ -376,6 +388,7 @@ nm_restore_load() {
 	nmcli -f ipv4.method,ipv4.addresses connection show "$(nm_uuid)" 2>&1
 	nmcli connection up "$(nm_uuid)" 2>&1 || nmcli device connect "${IF}" 2>&1
 	sleep 6
+	nm_refresh_uuid
 	state "restore + load + reload + up"
 	dstate
 	if ! ip -4 -br addr show dev "${IF}" | grep -q 10.0.2.15; then
@@ -388,6 +401,8 @@ nm_restore_load() {
 
 nm_ckpt() {
 	local dev cp
+	nm_refresh_uuid
+	state "before the checkpoints"
 	dev="$(nm_dev)"
 	echo "device ${dev}"
 	echo "=== control: checkpoint 30 s, change, wait"
@@ -414,6 +429,37 @@ nm_ckpt() {
 	nm_checkpoints
 	nm_baseline
 	state "baseline"
+}
+
+# a profile that is already a file on disk (a box where somebody saved the profile once): the bytes back,
+# then up alone, then load + up
+nm_persist() {
+	nm_refresh_uuid
+	nmcli connection modify "$(nm_uuid)" ipv4.method auto
+	nmcli connection up "$(nm_uuid)"
+	sleep 5
+	f="$(nm_file)"
+	echo "profile file now: ${f}"
+	cp -p "${f}" "${O}/persist.bak"
+	sha256sum "${f}"
+	state "persisted DHCP profile"
+	nm_modify_up
+	sha256sum "${f}"
+	echo "profile file after the change: $(nm_file)"
+	state "changed"
+	cp -p "${O}/persist.bak" "${f}"
+	echo "=== bytes back; up only"
+	nmcli connection up "$(nm_uuid)" 2>&1
+	sleep 5
+	state "bytes back + up only"
+	echo "=== bytes back; load + up"
+	nmcli connection load "${f}"
+	echo "load rc=$?"
+	nmcli connection up "$(nm_uuid)" 2>&1
+	sleep 5
+	nmcli -f ipv4.method,ipv4.addresses connection show "$(nm_uuid)"
+	state "bytes back + load + up"
+	sha256sum "${f}"
 }
 
 nm_ckpt_reboot() {
@@ -455,6 +501,7 @@ nm-modify) nm_modify ;;
 nm-restore-up) nm_restore_up ;;
 nm-restore-load) nm_restore_load ;;
 nm-ckpt) nm_ckpt ;;
+nm-persist) nm_persist ;;
 nm-ckpt-reboot) nm_ckpt_reboot ;;
 nm-after-reboot) nm_after_reboot ;;
 *) echo "unknown step ${STEP}"; false ;;

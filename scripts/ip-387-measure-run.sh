@@ -81,6 +81,7 @@ nm-debian | nm-ubuntu-desktop)
 		step nm-restore-up
 		step nm-restore-load
 		step nm-ckpt 400
+		step nm-persist 240
 		step nm-ckpt-reboot 120 reboot
 		step nm-after-reboot 300
 	fi

@@ -73,11 +73,13 @@ jobs:
       ALGO: ${{ matrix.algo }}
       SEQ: ${{ matrix.seq }}
     steps:
+      # a commit message with [nm-only] runs the NetworkManager legs alone
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: The distribution's cloud image
+        if: ${{ !contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'nm-') }}
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -85,6 +87,7 @@ jobs:
           curl -fsSL "${BASE}/${SUMS}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
 
       - name: Boot it
+        if: ${{ !contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'nm-') }}
         timeout-minutes: 15
         run: |
           set -euo pipefail
@@ -133,11 +136,12 @@ jobs:
           ssh -F ssh_config -p 2222 vm 'cat /etc/os-release; timeout 300 systemctl is-system-running --wait; true'
 
       - name: Measure
+        if: ${{ !contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'nm-') }}
         timeout-minutes: 40
         run: bash scripts/ip-387-measure-run.sh "${SEQ}"
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ always() && (!contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'nm-')) }}
         with:
           name: ip-387-${{ matrix.name }}-${{ matrix.seq }}
           path: |
