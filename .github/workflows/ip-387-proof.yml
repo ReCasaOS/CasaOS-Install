@@ -34,7 +34,64 @@ jobs:
             image: debian-13-genericcloud-amd64.qcow2
             sums: SHA512SUMS
             algo: sha512sum
-          - name: casa
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BASE: ${{ matrix.base }}
+      IMAGE: ${{ matrix.image }}
+      SUMS: ${{ matrix.sums }}
+      ALGO: ${{ matrix.algo }}
+      SEQ: ${{ matrix.seq }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ReCasaOS/CasaOS
+          ref: feat/static-ipv4-387
+          path: core
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache: false
+
+      - name: The core, built from the branch
+        run: |
+          set -euo pipefail
+          cd core
+          go generate .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -tags "musl netgo osusergo" -o ../casaos .
+          cd ..
+          ./casaos network 2>&1 | head -3 || true
+
+      - name: The distribution's cloud image
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          curl -fsSL -o disk.img "${BASE}/${IMAGE}"
+          curl -fsSL "${BASE}/${SUMS}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
+
+      - name: Boot it
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            sudo timeout 120 apt-get update -qq && sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 --download-only qemu-system-x86 qemu-utils cloud-image-utils && sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 qemu-system-x86 qemu-utils cloud-image-utils && break
+            [ "${attempt}" -lt 3 ] || exit 1
+            echo "apt stalled or failed (try ${attempt}), again"
+            sudo dpkg --configure -a || true
+          done
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ssh-keygen -q -t ed25519 -N '' -f vm_key
+          cat > user-data <<EOF
+          #cloud-config
+          users:
+            - name: casa
               sudo: ALL=(ALL) NOPASSWD:ALL
               shell: /bin/bash
               ssh_authorized_keys:
