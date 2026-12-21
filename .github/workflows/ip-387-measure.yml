@@ -7,6 +7,9 @@ name: ip-387-measure
 
 on:
   workflow_dispatch:
+  # a measure branch: GitHub dispatches only workflows that are on the default branch
+  push:
+    branches: [measure/ip-387-lot0]
 
 permissions:
   contents: read
