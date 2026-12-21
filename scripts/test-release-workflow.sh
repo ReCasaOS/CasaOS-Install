@@ -156,7 +156,7 @@ unpinned="$(grep -HE '^ +(- )?uses: ' "${workflow}" "${install_check}" | grep -v
 [ -z "${unpinned}" ] || fail "actions that are not named by their commit:
 ${unpinned}"
 
-# nine legs, and no other, may fail without holding the release back: Debian 13 with Podman (experimental), Armbian's two (x86, arm64), whose images come
+# ten legs, and no other, may fail without holding the release back: Debian 13 and Ubuntu 24.04 with Podman (experimental), Armbian's two (x86, arm64), whose images come
 # from a server that was down for hours; Raspberry Pi OS's two (64-bit, 32-bit) and AlmaLinux's and Rocky Linux's four
 # (9 and 10), on the owner's word (new legs, optional first, their links follow the newest image; the release-9 ones
 # become blocking once seen green several times)
@@ -164,8 +164,8 @@ grep -qxF '    continue-on-error: ${{ matrix.optional == true }}' "${install_che
     fail "the legs of the install check do not read which of them is optional"
 [ "$(grep -cE '^ +continue-on-error:' "${install_check}")" = 1 ] || fail "more than one place of the install check lets a failure pass"
 optional="$(awk '/^          - name: /{name=$0} /^            optional: true$/{print name}' "${install_check}" | sed 's/^ *- name: //' | paste -sd'|')"
-[ "${optional}" = "Debian 13 with Podman|AlmaLinux 9|AlmaLinux 10|Rocky Linux 9|Rocky Linux 10|Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)|Raspberry Pi OS 32-bit (arm64 kernel, Trixie)" ] ||
-    fail "the optional legs of the install check are not Podman's one, AlmaLinux's two, Rocky Linux's two, Armbian's two and Raspberry Pi OS's two alone: ${optional}"
+[ "${optional}" = "Debian 13 with Podman|Ubuntu 24.04 with Podman|AlmaLinux 9|AlmaLinux 10|Rocky Linux 9|Rocky Linux 10|Armbian (x86, Trixie)|Armbian (arm64, Trixie)|Raspberry Pi OS (arm64, Trixie)|Raspberry Pi OS 32-bit (arm64 kernel, Trixie)" ] ||
+    fail "the optional legs of the install check are not Podman's two, AlmaLinux's two, Rocky Linux's two, Armbian's two and Raspberry Pi OS's two alone: ${optional}"
 # a leg its job's timeout cuts is cancelled, not failed, and a cancelled leg cancels the run even when it is optional: the two
 # steps of a leg that wait on the network end by themselves first, as failures
 vm_job="$(awk '/^  vm:$/{on=1} on' "${install_check}")"

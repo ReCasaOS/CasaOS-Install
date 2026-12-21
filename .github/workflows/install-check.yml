@@ -3941,6 +3941,17 @@ jobs:
             args: --podman
             variant: podman
             optional: true
+          # Ubuntu 24.04's Podman 4.9, the oldest one added: its own leg, optional too.
+          - name: Ubuntu 24.04 with Podman
+            id: ubuntu
+            version: '24.04'
+            base: https://cloud-images.ubuntu.com/releases/24.04/release
+            image: ubuntu-24.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
+            args: --podman
+            variant: podman
+            optional: true
           # AlmaLinux 9, a reduced box (no Docker from the distribution's own
           # repositories at install time, no apt): proves the installer, the
           # firewall, SELinux and the dashboard reached from outside. Optional
