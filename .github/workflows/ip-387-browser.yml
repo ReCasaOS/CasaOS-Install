@@ -96,9 +96,9 @@ jobs:
             -netdev tap,id=n0,ifname=tap387,script=no,downscript=no \
             -device virtio-net-pci,netdev=n0,mac=52:54:00:12:34:56 -serial file:out/serial.log
           cat > addr.sh <<'EOF'
-          # the VM's DHCP address once SSH answers there
+          # the last address the VM was given (NetworkManager asks for one of its own), once SSH answers there
           for _ in $(seq 1 100); do
-            ip="$(sudo awk '$2 == "52:54:00:12:34:56" {print $3}' /tmp/leases387 2>/dev/null | tail -1)"
+            ip="$(sudo sed -nE 's/.*DHCPACK\(br387\) ([0-9.]+) 52:54:00:12:34:56.*/\1/p' /tmp/dnsmasq387.log 2>/dev/null | tail -1)"
             [ -n "${ip}" ] && ssh -F ssh_config "${ip}" true 2>/dev/null && { echo "${ip}"; exit 0; }
             sleep 4
           done
