@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.340] - 2026-12-21
+
+Components: CasaOS `v0.4.177` (was `v0.4.176`). The others as in v0.5.339.
+
+Docs: ReCasaOS/docs#54 (Podman on Ubuntu 24.04).
+
+### Added
+
+- **Podman beside Docker on Ubuntu 24.04 too, experimental** ([ReCasaOS/CasaOS#328](https://github.com/ReCasaOS/CasaOS/issues/328)). **Add Podman** in **Settings → Docker and apps → Container engines**, `sudo casaos podman add` and the installer's `--podman` now also work on Ubuntu 24.04, which comes with Podman 4.9. Debian 13 or later and Ubuntu 26.04 or later work as before; Ubuntu's releases between the two LTS and Debian 12 are still refused. The install check gets an optional `Ubuntu 24.04 with Podman` leg. Thanks to @Akj511 for the request.
+
+install check: result added after the check
+
 ## [0.5.339] - 2026-12-21
 
 Components: CasaOS-UI `v0.4.350` (was `v0.4.349`). The others as in v0.5.338.

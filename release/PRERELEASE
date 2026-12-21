@@ -3,3 +3,4 @@ Security window, but its nightly run has not been seen there yet. It is promoted
 has tried it on one.
 v0.5.338 also carries the linked apps of CasaOS#365, never tried with a real Docker.
 v0.5.339 adds two Desktop mode fixes (CasaOS#384, CasaOS#342), not seen in a real browser yet.
+v0.5.340 adds Podman on Ubuntu 24.04 (CasaOS#328), proven in a virtual machine, never on a real box.
