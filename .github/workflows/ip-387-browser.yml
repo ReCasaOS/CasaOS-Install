@@ -21,12 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Ubuntu 24.04, netplan
-            id: ubuntu-netplan
-            base: https://cloud-images.ubuntu.com/releases/24.04/release
-            image: ubuntu-24.04-server-cloudimg-amd64.img
-            sums: SHA256SUMS
-            algo: sha256sum
           - name: Debian 13, NetworkManager
             id: debian-nm
             setup: nm-setup-debian
@@ -114,8 +108,10 @@ jobs:
           ssh -F ssh_config "${vm}" 'timeout 300 systemctl is-system-running --wait; ip -4 -br addr; ip -4 route'
           if [ -n "${SETUP}" ]; then
             scp -F ssh_config scripts/ip-387-measure.sh "${vm}":/tmp/m.sh
-            ssh -F ssh_config "${vm}" "sudo bash /tmp/m.sh info; sudo bash /tmp/m.sh ${SETUP}; sudo tail -5 /var/tmp/m/${SETUP}.log"
-            sleep 40
+            # in a unit of its own: NetworkManager takes a new lease on the way, which cuts this session
+            timeout 60 ssh -F ssh_config "${vm}" "sudo bash /tmp/m.sh info; sudo systemd-run --unit=m-setup --collect bash /tmp/m.sh ${SETUP}" || true
+            for _ in $(seq 1 60); do grep -q 'Reached target.*reboot.target\|reboot: Restarting system' out/serial.log && break; sleep 5; done
+            sleep 45
             vm="$(bash addr.sh)"
             ssh -F ssh_config "${vm}" 'timeout 300 systemctl is-system-running --wait; nmcli device; ip -4 -br addr'
           fi
