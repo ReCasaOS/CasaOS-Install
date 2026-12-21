@@ -77,6 +77,13 @@ nm-debian | nm-ubuntu-desktop)
 	else
 		step docker 600
 		step nm-info
+		if [ "${NM_ROUND:-1}" = 3 ]; then
+			# the third round: a reboot in the middle, with the full revert at boot
+			step nm-modify
+			step nm-reboot-mid 120 reboot
+			step nm-after-boot-revert
+			NM_DONE=1
+		fi
 		if [ "${NM_ROUND:-1}" = 2 ]; then
 			# the second round: a true byte revert of an in-memory profile, then a reboot in the middle
 			step nm-modify

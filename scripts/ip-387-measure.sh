@@ -499,12 +499,23 @@ nm_reboot_mid() {
 }
 
 nm_boot_revert() {
+	# Round 2 did delete + reload only: after a reboot NM had no profile left for the card and the box answered on
+	# no address at all for 25 minutes. Here the full revert: the in-memory profile's /run file back (a reboot
+	# empties /run), the file the modify made removed and dropped, both loaded, the old profile up.
+	local run created
+	run="$(cat "${O}/nmfile")"
 	state "nm-boot-revert start"
 	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
-	while IFS= read -r created; do [ -n "${created}" ] && rm -v -- "${created}"; done <"${O}/nm-created.list"
-	nmcli connection reload; echo "reload rc=$?"
-	sleep 10
-	state "after delete + reload, nothing else"
+	while IFS= read -r created; do
+		[ -n "${created}" ] || continue
+		rm -v -- "${created}"
+		nmcli connection load "${created}"; echo "load of the removed ${created} rc=$?"
+	done <"${O}/nm-created.list"
+	install -D -m 0600 "${O}/runprofile.bak" "${run}"
+	nmcli connection load "${run}"; echo "load ${run} rc=$?"
+	nmcli connection up "$(nm_uuid)" 2>&1; echo "up rc=$?"
+	sleep 6
+	state "after the full revert at boot"
 	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
 	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort
 }
