@@ -545,6 +545,101 @@ nm_after_reboot() {
 	state "baseline"
 }
 
+# --- lot 2 proof: the core's own "casaos network" (built from the branch) on this card ---------------------------
+P_STATIC='{"method":"static","address":"10.0.2.50","prefix":24,"gateway":"10.0.2.2","dns":["10.0.2.3","9.9.9.9"]}'
+P_DNS='{"method":"static","address":"10.0.2.50","prefix":"255.255.255.0","gateway":"10.0.2.2","dns":["1.1.1.1"]}'
+P_DHCP='{"method":"dhcp"}'
+
+p_files() { # label: every file the managers keep, with its checksum
+	# Docker's bridges and lo come and go with Docker: left out
+	find /etc/netplan /etc/NetworkManager/system-connections /run/NetworkManager/system-connections -type f 2>/dev/null | sort |
+		grep -Ev '/(docker0|br-[0-9a-f]+|lo|veth[0-9a-f]*)\.nmconnection$' |
+		while IFS= read -r f; do printf '%s  %s\n' "$(sha256sum <"${f}" | cut -c1-16)" "${f}"; done >"${O}/files-$1"
+	echo "--- files ($1)"
+	cat "${O}/files-$1"
+}
+
+p_install() {
+	install -m 0755 /tmp/casaos /usr/bin/casaos
+	# the core reverts a trial left open when it starts; here, without the rest of the stack, a unit does the same at boot
+	cat >/etc/systemd/system/casaos-network-recover.service <<'UNIT'
+[Unit]
+Description=ReCasaOS: go back from a trial of an IPv4 address left open (stands in for the core's start)
+After=network.target NetworkManager.service systemd-networkd.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/casaos network recover
+[Install]
+WantedBy=multi-user.target
+UNIT
+	systemctl daemon-reload
+	systemctl enable casaos-network-recover.service
+	casaos network list
+	casaos network list >"${O}/list-0.json"
+	p_files before
+	state p-install
+}
+
+p_apply() { # body
+	casaos network apply "${IF}" "$1" | tee "${O}/apply.json"
+	rc=${PIPESTATUS[0]}
+	echo "apply rc=${rc}"
+	sleep 3
+	state "after apply"
+	dstate
+	return "${rc}"
+}
+
+p_id() { grep -o '"id": "[^"]*"' "${O}/apply.json" | head -1 | cut -d'"' -f4; }
+p_code() { grep -o '"code": "[^"]*"' "${O}/apply.json" | head -1 | cut -d'"' -f4; }
+
+p_keep() {
+	casaos network keep "$(p_id)" "$(p_code)"
+	echo "keep rc=$?"
+	casaos network list
+}
+
+p_wait_end() { # wait for the trial to end by itself (the backup timer), at most 330 s
+	local i
+	for i in $(seq 1 110); do
+		casaos network list | grep -q '"trial": null' && break
+		sleep 3
+	done
+	echo "trial ended after about $((i * 3)) s of waiting"
+	systemctl list-timers --all 'casaos-network-revert-*' 2>&1 | head -5
+	journalctl -u "casaos-network-revert-$(p_id).service" --no-pager 2>&1 | tail -20
+	casaos network list
+	state "after the end of the trial"
+	dstate
+}
+
+p_stay() { # the trial was kept: nothing goes back, even after the backup timer's time
+	sleep 240
+	casaos network list
+	systemctl list-timers --all 'casaos-network-revert-*' 2>&1 | head -5
+	state "240 s after keep"
+}
+
+p_compare() { # label-a label-b
+	if diff "${O}/files-$1" "${O}/files-$2"; then echo "SAME files-$1 files-$2"; else echo "DIFFER files-$1 files-$2"; fi
+}
+
+p_dhcp_reboot() {
+	p_files before-d
+	p_apply "${P_DHCP}"
+	casaos network list | head -40
+	reboot_after
+}
+
+p_after_boot() {
+	state "after the boot"
+	systemctl status casaos-network-recover.service --no-pager 2>&1 | tail -15
+	journalctl -b -u casaos-network-recover.service --no-pager 2>&1 | tail -20
+	casaos network list
+	p_files after-d
+	p_compare before-c after-d
+}
+
 exec >"${O}/${STEP}.log" 2>&1
 set -x
 case "${STEP}" in
@@ -574,6 +669,15 @@ nm-boot-revert) nm_boot_revert ;;
 nm-after-boot-revert) nm_after_boot_revert ;;
 nm-ckpt-reboot) nm_ckpt_reboot ;;
 nm-after-reboot) nm_after_reboot ;;
+p-install) p_install ;;
+p-apply-static) p_apply "${P_STATIC}" ;;
+p-wait-a) p_wait_end; p_files after-a; p_compare before after-a ;;
+p-keep) p_keep; p_files kept ;;
+p-stay) p_stay; p_files stay; p_compare kept stay ;;
+p-apply-dns) p_files before-c; p_apply "${P_DNS}" ;;
+p-wait-c) p_wait_end; p_files after-c; p_compare before-c after-c ;;
+p-dhcp-reboot) p_dhcp_reboot ;;
+p-after-boot) p_after_boot ;;
 *) echo "unknown step ${STEP}"; false ;;
 esac
 rc=$?

@@ -102,6 +102,30 @@ nm-debian | nm-ubuntu-desktop)
 		[ -n "${NM_DONE:-}" ] || step nm-after-reboot 300
 	fi
 	;;
+proof-netplan | proof-nm-debian | proof-nm-ubuntu-desktop)
+	# lot 2 of #387: the core's "casaos network", built from the branch, on a real card
+	scp -F ssh_config -P 2222 casaos vm:/tmp/casaos
+	step info
+	if [ "${SEQ}" != proof-netplan ]; then
+		step "nm-setup-${SEQ#proof-nm-}" 600 reboot
+		step info
+	fi
+	step docker 600
+	step p-install
+	# A: a new address nobody keeps: the backup timer brings the old one back
+	step p-apply-static 120
+	step p-wait-a 360
+	# B: the new address, kept on the new address; nothing goes back afterwards
+	step p-apply-static 120
+	step p-keep
+	step p-stay 300
+	# C: a second change on top of the kept one (same address, other DNS), not kept: the kept files come back
+	step p-apply-dns 120
+	step p-wait-c 360
+	# D: back to DHCP, then a restart in the middle of the trial: the kept static address comes back at boot
+	step p-dhcp-reboot 120 reboot
+	step p-after-boot
+	;;
 *)
 	echo "unknown sequence ${SEQ}"
 	exit 2
