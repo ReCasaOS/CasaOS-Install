@@ -1,0 +1,143 @@
+name: ip-387-measure
+
+# Lot 0 of ReCasaOS/CasaOS#387 (a fixed IPv4 address set from the dashboard): which network manager each cloud
+# image runs, and what netplan and NetworkManager do when a card's address is changed, put back byte for byte,
+# and changed across a reboot, with Docker running. By hand only; throwaway VMs, nothing published. The logs and
+# a timeline of what answered on the old and the new address are the artifact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vm:
+    name: ${{ matrix.name }}, ${{ matrix.seq }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04
+            seq: netplan
+            base: https://cloud-images.ubuntu.com/releases/24.04/release
+            image: ubuntu-24.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
+          - name: Ubuntu 24.04
+            seq: nm-ubuntu-desktop
+            base: https://cloud-images.ubuntu.com/releases/24.04/release
+            image: ubuntu-24.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
+          - name: Debian 13
+            seq: netplan
+            base: https://cloud.debian.org/images/cloud/trixie/latest
+            image: debian-13-genericcloud-amd64.qcow2
+            sums: SHA512SUMS
+            algo: sha512sum
+          - name: Debian 13
+            seq: nm-debian
+            base: https://cloud.debian.org/images/cloud/trixie/latest
+            image: debian-13-genericcloud-amd64.qcow2
+            sums: SHA512SUMS
+            algo: sha512sum
+          - name: Debian 12
+            seq: detect
+            base: https://cloud.debian.org/images/cloud/bookworm/latest
+            image: debian-12-genericcloud-amd64.qcow2
+            sums: SHA512SUMS
+            algo: sha512sum
+          - name: Ubuntu 22.04
+            seq: detect
+            base: https://cloud-images.ubuntu.com/releases/22.04/release
+            image: ubuntu-22.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
+          - name: Ubuntu 26.04
+            seq: netplan
+            base: https://cloud-images.ubuntu.com/releases/26.04/release
+            image: ubuntu-26.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BASE: ${{ matrix.base }}
+      IMAGE: ${{ matrix.image }}
+      SUMS: ${{ matrix.sums }}
+      ALGO: ${{ matrix.algo }}
+      SEQ: ${{ matrix.seq }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The distribution's cloud image
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          curl -fsSL -o disk.img "${BASE}/${IMAGE}"
+          curl -fsSL "${BASE}/${SUMS}" | awk -v f="${IMAGE}" '$2 == f || $2 == "*" f {print $1 "  disk.img"}' | "${ALGO}" --check
+
+      - name: Boot it
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            sudo timeout 120 apt-get update -qq && sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 --download-only qemu-system-x86 qemu-utils cloud-image-utils && sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 qemu-system-x86 qemu-utils cloud-image-utils && break
+            [ "${attempt}" -lt 3 ] || exit 1
+            echo "apt stalled or failed (try ${attempt}), again"
+            sudo dpkg --configure -a || true
+          done
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ssh-keygen -q -t ed25519 -N '' -f vm_key
+          cat > user-data <<EOF
+          #cloud-config
+          users:
+            - name: casa
+              sudo: ALL=(ALL) NOPASSWD:ALL
+              shell: /bin/bash
+              ssh_authorized_keys:
+                - $(cat vm_key.pub)
+          EOF
+          cloud-localds seed.img user-data
+          qemu-img resize disk.img 20G
+          cat > ssh_config <<EOF
+          Host vm
+            HostName 127.0.0.1
+            User casa
+            IdentityFile ${PWD}/vm_key
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+            LogLevel ERROR
+            ServerAliveInterval 10
+          EOF
+          # the old address (QEMU's first lease, 10.0.2.15) and the new one (10.0.2.50), SSH and the web app on each
+          qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 2 -display none -daemonize \
+            -drive file=disk.img,if=virtio \
+            -drive file=seed.img,if=virtio,format=raw \
+            -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:2223-10.0.2.50:22,hostfwd=tcp:127.0.0.1:8081-:8081,hostfwd=tcp:127.0.0.1:8091-10.0.2.50:8081 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:serial.log
+          for _ in $(seq 1 90); do
+            ssh -F ssh_config -p 2222 -o ConnectTimeout=5 vm true 2>/dev/null && break
+            sleep 5
+          done
+          ssh -F ssh_config -p 2222 vm 'cat /etc/os-release; timeout 300 systemctl is-system-running --wait; true'
+
+      - name: Measure
+        timeout-minutes: 40
+        run: bash scripts/ip-387-measure-run.sh "${SEQ}"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ip-387-${{ matrix.name }}-${{ matrix.seq }}
+          path: |
+            out
+            serial.log
+          if-no-files-found: ignore
