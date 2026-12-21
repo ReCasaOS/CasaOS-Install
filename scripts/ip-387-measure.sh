@@ -606,6 +606,7 @@ p_wait_end() { # wait for the trial to end by itself (the backup timer), at most
 		sleep 3
 	done
 	echo "trial ended after about $((i * 3)) s of waiting"
+	sleep 5 # the resolver takes the DNS a moment after networkd
 	systemctl list-timers --all 'casaos-network-revert-*' 2>&1 | head -5
 	journalctl -u "casaos-network-revert-$(p_id).service" --no-pager 2>&1 | tail -20
 	casaos network list
@@ -670,7 +671,7 @@ nm-after-boot-revert) nm_after_boot_revert ;;
 nm-ckpt-reboot) nm_ckpt_reboot ;;
 nm-after-reboot) nm_after_reboot ;;
 p-install) p_install ;;
-p-apply-static) p_apply "${P_STATIC}" ;;
+p-apply-static | p-apply-static-b) p_apply "${P_STATIC}" ;;
 p-wait-a) p_wait_end; p_files after-a; p_compare before after-a ;;
 p-keep) p_keep; p_files kept ;;
 p-stay) p_stay; p_files stay; p_compare kept stay ;;

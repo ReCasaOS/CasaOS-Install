@@ -116,7 +116,7 @@ proof-netplan | proof-nm-debian | proof-nm-ubuntu-desktop)
 	step p-apply-static 120
 	step p-wait-a 360
 	# B: the new address, kept on the new address; nothing goes back afterwards
-	step p-apply-static 120
+	step p-apply-static-b 120
 	step p-keep
 	step p-stay 300
 	# C: a second change on top of the kept one (same address, other DNS), not kept: the kept files come back
