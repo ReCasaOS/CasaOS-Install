@@ -560,7 +560,7 @@ p_files() { # label: every file the managers keep, with its checksum
 }
 
 p_install() {
-	install -m 0755 /tmp/casaos /usr/bin/casaos
+	install -m 0755 /var/tmp/casaos /usr/bin/casaos
 	# the core reverts a trial left open when it starts; here, without the rest of the stack, a unit does the same at boot
 	cat >/etc/systemd/system/casaos-network-recover.service <<'UNIT'
 [Unit]

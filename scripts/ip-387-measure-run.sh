@@ -104,7 +104,7 @@ nm-debian | nm-ubuntu-desktop)
 	;;
 proof-netplan | proof-nm-debian | proof-nm-ubuntu-desktop)
 	# lot 2 of #387: the core's "casaos network", built from the branch, on a real card
-	scp -F ssh_config -P 2222 casaos vm:/tmp/casaos
+	scp -F ssh_config -P 2222 casaos vm:/var/tmp/casaos
 	step info
 	if [ "${SEQ}" != proof-netplan ]; then
 		step "nm-setup-${SEQ#proof-nm-}" 600 reboot

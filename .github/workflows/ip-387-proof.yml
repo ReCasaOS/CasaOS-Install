@@ -59,6 +59,7 @@ jobs:
       SUMS: ${{ matrix.sums }}
       ALGO: ${{ matrix.algo }}
       SEQ: ${{ matrix.seq }}
+    if: ${{ !contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'proof-nm-') }}
     steps:
       - uses: actions/checkout@v7
         with:
