@@ -2,6 +2,17 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.339] - 2026-12-21
+
+Components: CasaOS-UI `v0.4.350` (was `v0.4.349`). The others as in v0.5.338.
+
+Docs: none.
+
+### Fixed
+
+- **Desktop mode: an app that comes later gets its icon on the desktop** ([ReCasaOS/CasaOS#384](https://github.com/ReCasaOS/CasaOS/issues/384)). The desktop only placed the apps it found when it was first made: an app installed afterwards, a container started by hand or one imported was only in Start. Each new app or link now gets an icon, once; an icon you take off does not come back. A desktop saved before this version places nothing by itself: use **Add to the desktop** in the menu of the desktop's background for what is already missing. A container that ReCasaOS does not manage has **Import to CasaOS** in its menu. Thanks to @Akj511 for the report.
+- **Desktop mode: the scrollbars follow the look of the desktop** ([ReCasaOS/CasaOS#342](https://github.com/ReCasaOS/CasaOS/issues/342)). The Start menu, the update window and other windows showed the browser's own grey bars, and the menu of Settings had a sideways bar it should not have. A long entry of that menu now goes on two lines. Thanks to @Akj511.
+
 ## [0.5.338] - 2026-12-21
 
 Components: CasaOS-AppManagement `v0.4.179` (was `v0.4.178`), CasaOS-UI `v0.4.349` (was `v0.4.348`). The others as in v0.5.337.
