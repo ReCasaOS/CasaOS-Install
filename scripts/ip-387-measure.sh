@@ -346,6 +346,7 @@ nm_info() {
 	echo "uuid $(nm_uuid) file $(cat "${O}/nmfile")"
 	nmcli -f connection.id,connection.interface-name,connection.autoconnect,ipv4.method connection show "$(nm_uuid)"
 	tar -C / -cpf "${O}/nmbase.tar" $(nm_snapshot_dirs)
+	[ -s "${O}/nmfile" ] && cp -p "$(cat "${O}/nmfile")" "${O}/runprofile.bak" && sha256sum "${O}/runprofile.bak"
 	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort >"${O}/nmbase.list"
 	echo "--- files on disk before the first modify"
 	cat "${O}/nmbase.list"
@@ -360,6 +361,8 @@ nm_modify() {
 	find /etc/NetworkManager /etc/netplan /run/NetworkManager -newer "${O}/nm.marker" -type f 2>/dev/null
 	nmcli -f NAME,UUID,FILENAME connection show
 	find /etc/NetworkManager/system-connections /etc/netplan -newer "${O}/nm.marker" -type f 2>/dev/null | while IFS= read -r f; do echo "--- ${f}"; cat "${f}"; done
+	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort >"${O}/now.list"
+	comm -13 "${O}/nmbase.list" "${O}/now.list" | tee "${O}/nm-created.list"
 	state after-modify
 	dstate
 }
@@ -462,6 +465,58 @@ nm_persist() {
 	sha256sum "${f}"
 }
 
+# the true byte copy of a profile that lived in memory: its /run file back, the file the modify made dropped
+nm_revert_run() {
+	local run created
+	run="$(cat "${O}/nmfile")"
+	echo "uuid before $(nm_uuid)"
+	while IFS= read -r created; do
+		[ -n "${created}" ] || continue
+		rm -v -- "${created}"
+		nmcli connection load "${created}"; echo "load of the removed ${created} rc=$?"
+	done <"${O}/nm-created.list"
+	install -m 0600 "${O}/runprofile.bak" "${run}"
+	nmcli connection load "${run}"; echo "load ${run} rc=$?"
+	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
+	nmcli -f ipv4.method,ipv4.addresses connection show "$(nm_uuid)" 2>&1
+	nmcli connection up "$(nm_uuid)" 2>&1; echo "up rc=$?"
+	sleep 6
+	state "run file back + load + up"
+	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort
+	cmp "${O}/runprofile.bak" "${run}" && echo "run file identical"
+	nmcli -t -f UUID,DEVICE connection show --active | grep ":${IF}$"
+	dstate
+}
+
+# reboot in the middle of a trial on NetworkManager, the core's restore played by a unit at boot
+nm_reboot_mid() {
+	printf '%s\n' '[Unit]' 'Description=ip-387 measure: the NM restore a core would do at its start' 'After=network.target NetworkManager.service' \
+		'[Service]' 'Type=oneshot' "ExecStart=/bin/bash ${O}/m.sh nm-boot-revert" '[Install]' 'WantedBy=multi-user.target' >/etc/systemd/system/m-revert.service
+	systemctl daemon-reload
+	systemctl enable m-revert.service
+	state "changed profile on disk, the revert unit enabled, reboot next"
+	reboot_after
+}
+
+nm_boot_revert() {
+	state "nm-boot-revert start"
+	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
+	while IFS= read -r created; do [ -n "${created}" ] && rm -v -- "${created}"; done <"${O}/nm-created.list"
+	nmcli connection reload; echo "reload rc=$?"
+	sleep 10
+	state "after delete + reload, nothing else"
+	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
+	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort
+}
+
+nm_after_boot_revert() {
+	systemctl disable m-revert.service
+	grep -v '^+' "${O}/nm-boot-revert.log"
+	state "after the boot revert"
+	nmcli -f NAME,UUID,DEVICE,FILENAME connection show
+	find /etc/NetworkManager/system-connections /etc/netplan -type f 2>/dev/null | sort
+}
+
 nm_ckpt_reboot() {
 	busctl call org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager CheckpointCreate aouu 1 "$(nm_dev)" 90 0
 	nm_modify_up
@@ -502,6 +557,10 @@ nm-restore-up) nm_restore_up ;;
 nm-restore-load) nm_restore_load ;;
 nm-ckpt) nm_ckpt ;;
 nm-persist) nm_persist ;;
+nm-revert-run) nm_revert_run ;;
+nm-reboot-mid) nm_reboot_mid ;;
+nm-boot-revert) nm_boot_revert ;;
+nm-after-boot-revert) nm_after_boot_revert ;;
 nm-ckpt-reboot) nm_ckpt_reboot ;;
 nm-after-reboot) nm_after_reboot ;;
 *) echo "unknown step ${STEP}"; false ;;

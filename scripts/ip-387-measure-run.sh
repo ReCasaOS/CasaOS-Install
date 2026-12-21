@@ -77,13 +77,22 @@ nm-debian | nm-ubuntu-desktop)
 	else
 		step docker 600
 		step nm-info
-		step nm-modify
-		step nm-restore-up
-		step nm-restore-load
-		step nm-ckpt 400
-		step nm-persist 240
-		step nm-ckpt-reboot 120 reboot
-		step nm-after-reboot 300
+		if [ "${NM_ROUND:-1}" = 2 ]; then
+			# the second round: a true byte revert of an in-memory profile, then a reboot in the middle
+			step nm-modify
+			step nm-revert-run
+			step nm-modify
+			step nm-reboot-mid 120 reboot
+			step nm-after-boot-revert
+			NM_DONE=1
+		fi
+		[ -n "${NM_DONE:-}" ] || step nm-modify
+		[ -n "${NM_DONE:-}" ] || step nm-restore-up
+		[ -n "${NM_DONE:-}" ] || step nm-restore-load
+		[ -n "${NM_DONE:-}" ] || step nm-ckpt 400
+		[ -n "${NM_DONE:-}" ] || step nm-persist 240
+		[ -n "${NM_DONE:-}" ] || step nm-ckpt-reboot 120 reboot
+		[ -n "${NM_DONE:-}" ] || step nm-after-reboot 300
 	fi
 	;;
 *)

@@ -138,6 +138,8 @@ jobs:
       - name: Measure
         if: ${{ !contains(github.event.head_commit.message, '[nm-only]') || startsWith(matrix.seq, 'nm-') }}
         timeout-minutes: 40
+        env:
+          NM_ROUND: ${{ contains(github.event.head_commit.message, '[nm-round-2]') && '2' || '1' }}
         run: bash scripts/ip-387-measure-run.sh "${SEQ}"
 
       - uses: actions/upload-artifact@v7
