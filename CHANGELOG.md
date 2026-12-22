@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.342] - 2026-12-22
+
+Components: CasaOS `v0.4.179` (was `v0.4.178`), CasaOS-LocalStorage `v0.4.87` (was `v0.4.86`), CasaOS-UI `v0.4.352` (was `v0.4.351`). The others as in v0.5.341.
+
+Docs: none.
+
+### Fixed
+
+- **Fixed IP address: the confirm page says what happened when nobody keeps the new address** ([ReCasaOS/CasaOS#387](https://github.com/ReCasaOS/CasaOS/issues/387)). When the two minutes ran out, the page ended on "Nothing is waiting for confirmation here", or stayed on "Keep this setting?" with one second left. It now says that the time is up and that the box goes back to its old address; **Keep** clicked too late is answered the same way. Only the message was wrong: the box did go back. Seen while trying v0.5.341 in a real browser, in virtual machines.
+- **Fixed IP address: the address field is named "IPv4 address"**. It read "Link URL", the words of another window, in every language; in French the card's line "En cours" now reads "Réglage actuel".
+- **The folder of a drive that is gone no longer stays in `/DATA`** ([ReCasaOS/CasaOS#389](https://github.com/ReCasaOS/CasaOS/issues/389)). A USB drive or SD card unmounted by anything else than the dashboard (a shutdown, `umount` by hand) left its empty folder behind for good, on boxes whose drives mount in `/DATA` or `/media`. Such a folder is now removed within a minute or two, and the ones already left go the same way. Only an empty folder that holds nothing but the mount tool's own mark is removed, never one with files in it. Thanks to @Akj511.
+
 ## [0.5.341] - 2026-12-21
 
 Components: CasaOS `v0.4.178` (was `v0.4.177`), CasaOS-Gateway `v0.4.53` (was `v0.4.52`), CasaOS-UI `v0.4.351` (was `v0.4.350`). The others as in v0.5.340.
@@ -11,6 +23,8 @@ Docs: none.
 ### Added
 
 - **A fixed IP address from the dashboard** ([ReCasaOS/CasaOS#387](https://github.com/ReCasaOS/CasaOS/issues/387)). **Settings → System → Access → IP address** sets a wired card to a fixed IPv4 address (address, mask, gateway, DNS) or back to DHCP. The change is a trial of two minutes: the dashboard opens a confirm page at the new address, and unless **Keep** is clicked there the old setting comes back by itself, also after a restart in the middle. The address is refused when it sits inside a Docker or Tailscale range, or when another machine already answers for it; that last check is only possible for an address inside the network the card is on now, and the dashboard says so when it could not be made. It works on systems whose network is managed by netplan or NetworkManager (Ubuntu Server, Ubuntu Desktop, the Debian cloud images, Armbian, Raspberry Pi OS); on the others the card is shown with the reason it cannot be changed. `sudo casaos network` does the same from a shell. Wi-Fi, IPv6, VLANs and bonds are not covered. Thanks to @opentux-project for the request.
+
+install check: passed (run 50898064270), all 21 install legs
 
 ## [0.5.340] - 2026-12-21
 
