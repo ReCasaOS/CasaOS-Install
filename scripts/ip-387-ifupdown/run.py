@@ -685,7 +685,7 @@ def proof(vm):
     ok = code == 202 and ping(NEW)
     time.sleep(3)
     kept = web(vm, "POST", "/v1/sys/network/ipv4/trial/keep", {"id": d["id"], "code": d["code"]}, auth=False)
-    vm.sh("systemctl restart casaos; sleep 150")
+    vm.sh("systemctl restart casaos; sleep 150", timeout=400)
     check("PB", "a fixed address by the dashboard's routes, kept: it stays past every timer", ok and kept[0] == 200 and lease(vm) == NEW and cards(vm)[0]["method"] == "static" and idle(vm).get("state") == "kept", f"{code} {kept}\n{vm.state()}")
     fixed, s1, v61 = vm.cat(f), both(vm, f), six(vm)
     # C: to DHCP, the core restarted in the middle
@@ -736,8 +736,9 @@ def proof(vm):
 
 def refusals(vm):
     """the binary alone: what it says of the cards it leaves"""
-    vm.q(f"curl -fsS http://{GW}:8001/casaos -o /usr/bin/casaos && chmod 755 /usr/bin/casaos")
     lease(vm)
+    rc, o = vm.sh(f"command -v curl >/dev/null || apt-get install -y -qq curl; curl -fsS http://{GW}:8001/casaos -o /usr/bin/casaos && chmod 755 /usr/bin/casaos", timeout=300)
+    assert rc == 0, o
 
     def says(what, reason, manager="ifupdown"):
         it, _ = cards(vm)
