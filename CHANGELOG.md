@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.344] - 2026-12-22
+
+Components: CasaOS `v0.4.180` (was `v0.4.179`), CasaOS-UI `v0.4.354` (was `v0.4.353`). The others as in v0.5.343.
+
+Docs: ReCasaOS/docs#55 and ReCasaOS/docs#56 (a fixed IP address, ifupdown included), not merged yet.
+
+### Added
+
+- **Fixed IP address: a card that ifupdown manages can be changed too** ([ReCasaOS/CasaOS#387](https://github.com/ReCasaOS/CasaOS/issues/387)). Until now **Settings → System → Access → IP address** only changed a card held by netplan or NetworkManager. It now also changes a card set in `/etc/network/interfaces`, as on a Debian server installed from the ISO. The change is the same trial of two minutes, and the old setting comes back by itself if nobody keeps the new one, a restart of the box included. Only the card's own lines are rewritten in the file; the rest stays as it is. If the old setting comes back, the file is put back as it was before the trial; what someone wrote in it during those two minutes is kept aside in a copy. The card is off for a few seconds during the change.
+- A card is left alone, with the reason on screen, when its setting is more than the form can keep: ifupdown2 or ifupdown-ng, a bridge, a bond or a VLAN on the card, commands in its stanza, a file that cloud-init writes, or DNS servers held by another tool such as systemd-resolved.
+
+### Fixed
+
+- **`casaos network apply` says what it waits for** when a change fails and the old setting is not back at the first try; it used to stay silent while it tried again.
+
 ## [0.5.343] - 2026-12-22
 
 Components: CasaOS-AppManagement `v0.4.180` (was `v0.4.179`), CasaOS-UserService `v0.4.49` (was `v0.4.48`), CasaOS-UI `v0.4.353` (was `v0.4.352`). The others as in v0.5.342.
@@ -20,6 +35,8 @@ Docs: none.
 
 - **The accounts service moves to echo v4.16.3** ([ReCasaOS/CasaOS#363](https://github.com/ReCasaOS/CasaOS/issues/363)), which fixes GO-2026-6872. The caller's address is now read by an explicit rule: a forwarded address counts only when the request comes from the box itself, as the gateway's do. Thanks to @Rafael-Dagostim.
 - **The banner in the browser console spells ReCasaOS.**
+
+install check: passed (run 51044048956)
 
 ## [0.5.342] - 2026-12-22
 
