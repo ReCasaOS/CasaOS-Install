@@ -1,0 +1,151 @@
+name: ip-387-ifupdown
+
+# ReCasaOS/CasaOS#387, lot 0 for the cards ifupdown manages: how Debian sets them up, and whether a change can be
+# taken back, also after a restart. Throwaway VMs on a bridge of the runner with its own DHCP. No ReCasaOS code runs
+# here, nothing is published.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [measure/ip-387-ifupdown]
+
+permissions:
+  contents: read
+
+jobs:
+  legs:
+    runs-on: ubuntu-24.04
+    outputs:
+      legs: ${{ steps.pick.outputs.legs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: pick
+        run: echo "legs=$(tr -s ' \n' '\n' < scripts/ip-387-ifupdown/legs | grep . | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: legs
+    name: ${{ matrix.leg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.legs.outputs.legs) }}
+    env:
+      LEG: ${{ matrix.leg }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Tools and a home network
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            sudo timeout 120 apt-get update -qq && sudo timeout 600 apt-get install -y -qq -o DPkg::Lock::Timeout=120 qemu-system-x86 qemu-utils cloud-image-utils dnsmasq-base busybox-static && break
+            [ "${attempt}" -lt 3 ] || exit 1
+            sudo dpkg --configure -a || true
+          done
+          sudo ip link add br387 type bridge
+          sudo ip addr add 192.168.77.1/24 dev br387
+          sudo ip addr add fd77::1/64 dev br387
+          sudo ip link set br387 up
+          sudo ip tuntap add tap387 mode tap user "$(id -un)"
+          sudo ip link set tap387 master br387 up
+          sudo sysctl -qw net.ipv4.ip_forward=1
+          sudo iptables -I FORWARD -i br387 -j ACCEPT
+          sudo iptables -I FORWARD -o br387 -j ACCEPT
+          sudo iptables -t nat -A POSTROUTING -s 192.168.77.0/24 ! -o br387 -j MASQUERADE
+          sudo chmod 666 /dev/kvm
+
+      - name: A cloud image
+        if: ${{ matrix.leg != 'iso13' }}
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          case "${LEG}" in
+            deb11) d=bullseye n=11 ;;
+            deb12) d=bookworm n=12 ;;
+            *) d=trixie n=13 ;;
+          esac
+          base="https://cloud.debian.org/images/cloud/${d}/latest"; f="debian-${n}-genericcloud-amd64.qcow2"
+          curl -fsSL --retry 3 -o disk.img "${base}/${f}"
+          curl -fsSL --retry 3 "${base}/SHA512SUMS" | awk -v f="${f}" '$2 == f {print $1 "  disk.img"}' | sha512sum --check
+          qemu-img resize disk.img 15G
+          printf 'instance-id: one\nlocal-hostname: box\n' > meta-data
+          printf 'version: 2\nethernets:\n  ens3:\n    dhcp4: true\n' > network-config
+          printf '#cloud-config\npackage_update: true\npackages: [qemu-guest-agent]\nruncmd:\n  - systemctl start qemu-guest-agent\n' > user-data
+          cloud-localds -N network-config seed.img user-data meta-data
+
+      - name: Debian 13 by its own installer
+        if: ${{ matrix.leg == 'iso13' }}
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          mkdir -p out iso www
+          base=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
+          curl -fsSL --retry 3 -o SUMS "${base}/SHA512SUMS"
+          f="$(awk '$2 ~ /^debian-13[0-9.]*-amd64-netinst\.iso$/ {print $2}' SUMS)"
+          test -n "${f}"
+          curl -fsSL --retry 3 -o debian.iso "${base}/${f}"
+          awk -v f="${f}" '$2 == f {print $1 "  debian.iso"}' SUMS | sha512sum --check
+          echo "${f}" | tee out/iso.txt
+          sudo mount -o loop,ro debian.iso iso
+          cp iso/install.amd/vmlinuz iso/install.amd/initrd.gz .
+          pass="$(openssl rand -hex 12)"
+          cat > www/preseed.cfg <<EOF
+          d-i mirror/country string manual
+          d-i mirror/http/hostname string deb.debian.org
+          d-i mirror/http/directory string /debian
+          d-i mirror/http/proxy string
+          d-i passwd/root-login boolean false
+          d-i passwd/user-fullname string casa
+          d-i passwd/username string casa
+          d-i passwd/user-password password ${pass}
+          d-i passwd/user-password-again password ${pass}
+          d-i clock-setup/utc boolean true
+          d-i time/zone string UTC
+          d-i clock-setup/ntp boolean false
+          d-i partman-auto/disk string /dev/vda
+          d-i partman-auto/method string regular
+          d-i partman-auto/choose_recipe select atomic
+          d-i partman-partitioning/confirm_write_new_label boolean true
+          d-i partman/choose_partition select finish
+          d-i partman/confirm boolean true
+          d-i partman/confirm_nooverwrite boolean true
+          d-i apt-setup/cdrom/set-first boolean false
+          tasksel tasksel/first multiselect standard, ssh-server
+          d-i pkgsel/include string qemu-guest-agent
+          d-i pkgsel/upgrade select none
+          popularity-contest popularity-contest/participate boolean false
+          d-i grub-installer/only_debian boolean true
+          d-i grub-installer/with_other_os boolean true
+          d-i grub-installer/bootdev string /dev/vda
+          d-i finish-install/reboot_in_progress note
+          d-i debian-installer/exit/poweroff boolean true
+          EOF
+          python3 -m http.server -d www --bind 192.168.77.1 8000 >/dev/null 2>&1 &
+          sudo dnsmasq --interface=br387 --bind-interfaces --except-interface=lo --dhcp-range=192.168.77.100,192.168.77.150,1h --dhcp-authoritative \
+            --dhcp-leasefile=/tmp/leases-iso --log-facility=/tmp/dnsmasq-iso.log --pid-file=/tmp/dnsmasq387.pid
+          qemu-img create -q -f qcow2 disk.img 15G
+          timeout 2400 qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -smp 2 -display none -no-reboot \
+            -drive file=disk.img,if=none,id=d0,format=qcow2 -device virtio-blk-pci,drive=d0,addr=0x4 -cdrom debian.iso \
+            -netdev tap,id=n0,ifname=tap387,script=no,downscript=no -device virtio-net-pci,netdev=n0,mac=52:54:00:12:34:56,addr=0x3 \
+            -device virtio-serial-pci,addr=0x6 -serial file:out/serial-install.log \
+            -kernel vmlinuz -initrd initrd.gz -append "auto=true priority=critical locale=en_US.UTF-8 keymap=us hostname=box domain=lan netcfg/choose_interface=auto url=http://192.168.77.1:8000/preseed.cfg DEBIAN_FRONTEND=text --- console=ttyS0" \
+            || { tail -c 3000 out/serial-install.log; exit 1; }
+          tail -c 600 out/serial-install.log
+
+      - name: Measure
+        timeout-minutes: 120
+        run: python3 scripts/ip-387-ifupdown/run.py "${LEG}"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: ip-387-ifupdown-${{ matrix.leg }}
+          path: out
+          if-no-files-found: ignore
