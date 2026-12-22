@@ -5,3 +5,4 @@ v0.5.338 also carries the linked apps of CasaOS#365, never tried with a real Doc
 v0.5.339 adds two Desktop mode fixes (CasaOS#384, CasaOS#342), not seen in a real browser yet.
 v0.5.340 adds Podman on Ubuntu 24.04 (CasaOS#328), proven in a virtual machine, never on a real box.
 v0.5.341 adds a fixed IP address from the dashboard (CasaOS#387), proven in virtual machines, never in a real browser or on a real box.
+v0.5.342 fixes the confirm page and two labels of the fixed IP address (CasaOS#387) and removes the folders of drives that are gone (CasaOS#389), neither seen on a real box.
