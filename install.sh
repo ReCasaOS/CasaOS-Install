@@ -625,6 +625,7 @@ Show() {
 # changes anything. An install typed by hand installs it as before.
 Refuse_Docker_Install_On_Update() {
     if [[ "${CASAOS_INSTALLER_DETACHED:-0}" == "1" && ! -x "$(command -v docker)" ]]; then
+        INSTALL_CAUSE=docker_missing
         Show 1 "Docker is missing on this box: install Docker, then update ReCasaOS from a terminal."
     fi
 }
@@ -648,17 +649,33 @@ Detach_From_CasaOS_Service() {
     # fetch an installer again. A file sourced by `bash -c 'source …'` has $0 bash
     # and is taken as a pipe too.
     if [[ "${BASH_SOURCE[0]}" != "$0" || ! -f "$0" ]]; then
+        INSTALL_CAUSE=core_too_old
         Show 1 "This box's ReCasaOS is too old to update itself from the dashboard: update it from a terminal with the install command."
     fi
 
-    command -v systemd-run >/dev/null 2>&1 || Show 1 "systemd-run is required for in-app updates"
-    ${sudo_cmd} install -d -m 0755 "$(dirname "${CASAOS_UPDATE_LOG}")" || Show 1 "Failed to prepare CasaOS update log directory"
-    ${sudo_cmd} touch "${CASAOS_UPDATE_LOG}" || Show 1 "Failed to prepare CasaOS update log"
+    command -v systemd-run >/dev/null 2>&1 || {
+        INSTALL_CAUSE=detach_failed
+        Show 1 "systemd-run is required for in-app updates"
+    }
+    ${sudo_cmd} install -d -m 0755 "$(dirname "${CASAOS_UPDATE_LOG}")" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare CasaOS update log directory"
+    }
+    ${sudo_cmd} touch "${CASAOS_UPDATE_LOG}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare CasaOS update log"
+    }
 
     # Whoever started this file may remove it once it is handed over: the unit
     # runs a copy that only root can read or change.
-    ${sudo_cmd} install -d -m 0700 "$(dirname "${CASAOS_DETACHED_INSTALLER}")" || Show 1 "Failed to prepare the directory of the detached update"
-    ${sudo_cmd} install -m 0700 "$0" "${CASAOS_DETACHED_INSTALLER}" || Show 1 "Failed to copy the installer for the detached update"
+    ${sudo_cmd} install -d -m 0700 "$(dirname "${CASAOS_DETACHED_INSTALLER}")" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare the directory of the detached update"
+    }
+    ${sudo_cmd} install -m 0700 "$0" "${CASAOS_DETACHED_INSTALLER}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to copy the installer for the detached update"
+    }
 
     release_unit=${CASAOS_INSTALL_RELEASE_TAG//./-}
     update_unit="casaos-update-${release_unit}-$(date +%s)-$$"
@@ -690,6 +707,7 @@ Detach_From_CasaOS_Service() {
         --property="ExecStopPost=-/bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh --now" \
         "${opt_out_env[@]}" \
         /bin/bash -c "${detached_command}"; then
+        INSTALL_CAUSE=detach_failed
         Show 1 "Failed to detach the in-app update from casaos.service"
     fi
 
@@ -1215,7 +1233,10 @@ Install_Mergerfs_Rpm() {
 
     file="mergerfs-${MERGERFS_TAG}-1.el${el}.${arch}.rpm"
     url="${CASA_DOWNLOAD_DOMAIN}trapexit/mergerfs/releases/download/${MERGERFS_TAG}/${file}"
-    unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for mergerfs"
+    unpack="$(mktemp -d)" || {
+        INSTALL_CAUSE="$(Disk_Full_Or temp_dir_failed /tmp)"
+        Show 1 "Failed to create a temporary directory for mergerfs"
+    }
 
     Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
     GreyStart
@@ -1265,7 +1286,8 @@ Install_Depends() {
                 ${sudo_cmd} apk add --no-cache "$packagesNeeded" || true
             elif [ -x "$(command -v apt-get)" ]; then
                 # apt's errors are kept for Package_Install_Failed's cause; one log for the run
-                [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)"
+                # no temporary file (a full /tmp): Apt_Logged keeps nothing, and the cause is other
+                [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)" || DOCKER_STEP_LOG=""
                 Apt_Logged -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
                 ${sudo_cmd} dnf install -y "$packagesNeeded" || {
@@ -1687,7 +1709,8 @@ Install_Docker() {
 Run_Get_Docker() {
     (
         set -o pipefail
-        { ${sudo_cmd} curl -fsSL https://get.docker.com | bash; } 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
+        # in English: the apt it runs says what Docker_Failure_Cause reads
+        { ${sudo_cmd} curl -fsSL https://get.docker.com | LC_ALL=C bash; } 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
     )
 }
 
@@ -1708,7 +1731,10 @@ Install_rclone_from_source() {
   local archive="rclone-${RCLONE_TAG}-linux-${RCLONE_ARCH}.zip"
   local url="${CASA_DOWNLOAD_DOMAIN}rclone/rclone/releases/download/${RCLONE_TAG}/${archive}"
   local unpack
-  unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for rclone"
+  unpack="$(mktemp -d)" || {
+    INSTALL_CAUSE="$(Disk_Full_Or temp_dir_failed /tmp)"
+    Show 1 "Failed to create a temporary directory for rclone"
+  }
 
   Show 2 "Downloading rclone ${RCLONE_TAG}..."
   GreyStart
@@ -2014,14 +2040,26 @@ Write_Telemetry_Markers() {
     Show 2 "Previous release: ${previous}"
     PREVIOUS_RELEASE="${previous}"
 
-    ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" || Show 1 "Failed to create ${CASA_STATE_DIR}"
-    ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/upgraded-from" || Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
-    printf '%s\n' "${previous}" | ${sudo_cmd} tee "${CASA_STATE_DIR}/upgraded-from" >/dev/null || Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to create ${CASA_STATE_DIR}"
+    }
+    ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/upgraded-from" || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    }
+    printf '%s\n' "${previous}" | ${sudo_cmd} tee "${CASA_STATE_DIR}/upgraded-from" >/dev/null || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    }
 
     # telemetry-off only when asked; the core folds it into telemetry.json at
     # its next start. Without the flag nothing here touches the owner's choice.
     if ((NO_TELEMETRY)); then
-        ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/telemetry-off" || Show 1 "Failed to turn anonymous statistics off"
+        ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/telemetry-off" || {
+            INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+            Show 1 "Failed to turn anonymous statistics off"
+        }
         Show 0 "Anonymous statistics turned off."
     fi
 }
