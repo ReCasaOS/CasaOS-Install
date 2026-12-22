@@ -753,7 +753,7 @@ def refusals(vm):
     says("a command in the stanza", "interfaces_complex")
     vm.sh("cp -p /root/i /etc/network/interfaces; printf 'auto br9\\niface br9 inet manual\\n  bridge-ports ens3\\n' >>/etc/network/interfaces")
     says("a bridge declared on the card", "interfaces_complex")
-    vm.sh("cp -p /root/i /etc/network/interfaces; apt-get install -y -qq systemd-resolved", timeout=300)
+    vm.sh("cp -p /root/i /etc/network/interfaces; apt-get install -y -qq systemd-resolved; systemctl enable --now systemd-resolved; sleep 3; systemctl is-active systemd-resolved", timeout=300)
     says("systemd-resolved", "dns_tool")
     vm.sh("systemctl disable --now systemd-resolved; apt-get purge -y -qq systemd-resolved; rm -f /etc/resolv.conf; echo nameserver 192.168.77.1 >/etc/resolv.conf; apt-get install -y -qq network-manager; sed -i 's/^plugins=.*/plugins=keyfile/' /etc/NetworkManager/NetworkManager.conf", timeout=600)
     vm.reboot(False)
