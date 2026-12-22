@@ -28,7 +28,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Answer_Is_Yes Debian_Archive_Agreed Use_Debian_Archive Package_Install_Failed Warn_Docker_On_Overlay Check_Docker_Install Check_Docker_Install_Final Update_Package_Resource; do
+for f in Answer_Is_Yes Debian_Archive_Agreed Use_Debian_Archive Package_Install_Failed Docker_Failure_Cause Warn_Docker_On_Overlay Check_Docker_Install Check_Docker_Install_Final Update_Package_Resource; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
@@ -221,8 +221,29 @@ grep -q -- '--use-debian-archive  ' "${INSTALL_SH}" || fail "--use-debian-archiv
 # The one place install.sh asks apt for a dependency calls it.
 [[ "$(grep -c 'apt-get -y -qq install "\$packagesNeeded"' "${INSTALL_SH}")" -eq 1 ]] ||
     fail "install.sh does not have exactly one apt-get install of \$packagesNeeded"
-grep -q 'apt-get -y -qq install "\$packagesNeeded" --no-upgrade || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
-    fail "the apt-get install of \$packagesNeeded does not call Package_Install_Failed on failure"
+grep -q 'apt-get -y -qq install "\$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
+    fail "the apt-get install of \$packagesNeeded does not keep its errors and call Package_Install_Failed on failure"
+
+# The cause of a dependency apt could not install: a word from what apt said, in the log
+# Install_Depends kept, never its text.
+cause_said() {
+    printf '%s\n' "$1" >"${WORK}/step.log"
+    (
+        exec 2>&1
+        set -e
+        ID=ubuntu VERSION_ID=26.04 DOCKER_STEP_LOG="${WORK}/step.log"
+        Show() { if (($1 == 1)); then echo "cause=${INSTALL_CAUSE:-}"; exit 1; fi; }
+        false || Package_Install_Failed udevil
+    ) | tail -n 1
+}
+fresh
+[[ "$(cause_said 'E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 812 (unattended-upgr)')" == cause=dpkg_locked ]] ||
+    fail "a dependency stopped by dpkg's lock is not dpkg_locked"
+[[ "$(cause_said 'E: Unable to locate package udevil')" == cause=package_not_found ]] ||
+    fail "a dependency apt does not know is not package_not_found"
+[[ "$(cause_said 'E: Sub-process /usr/bin/dpkg returned an error code (1)')" == cause=other ]] ||
+    fail "a dependency that failed for no known reason is not other"
+echo "ok: a dependency apt could not install names its cause"
 
 # Docker already on the box: said plainly when it is too old or does not answer, left
 # alone when it is fine, installed only when there is none. A docker is a script on a

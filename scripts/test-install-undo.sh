@@ -239,7 +239,7 @@ if grep -q "^systemctl stop" "${BOX}/calls"; then
     fail "the start stopped services, whose start then never comes: $(cat "${BOX}/calls")"
 fi
 grep -q "power cut" "${BOX}/upgrade.log" || fail "the update log does not say what the start did: $(cat "${BOX}/upgrade.log" 2>/dev/null)"
-is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=put_back' "after the start that followed a power cut"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=put_back\ncause=machine_restarted' "after the start that followed a power cut"
 pass "after a power cut, the next start puts the release back before the services"
 
 # the start cannot put the copy back: the mark goes, so the next start does not try again, and the copy stays
@@ -250,7 +250,7 @@ env -i PATH="${PATH}" bash -c "tar() { case \" \$* \" in *\" -xpf \"*) return 2 
 [[ ! -e "${UNDO}/running" ]] || fail "a start that could not put the copy back leaves its mark: it would try at every start"
 [[ -f "${UNDO}/complete" ]] || fail "a copy the start could not put back is gone"
 grep -q "Nothing could be put back" "${BOX}/upgrade.log" || fail "the log does not say nothing was put back: $(cat "${BOX}/upgrade.log")"
-is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=nothing_back' "after a start that could not put the copy back"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=nothing_back\ncause=machine_restarted' "after a start that could not put the copy back"
 pass "a start that cannot put the copy back tries once, and keeps the copy"
 
 # A box that came from upstream CasaOS had no fork-release: put back, it has none again
@@ -280,6 +280,7 @@ first_start="$(grep -n "^systemctl start" "${BOX}/calls" | head -n 1 | cut -d: -
 [[ -n "${last_stop}" && -n "${first_start}" ]] && ((last_stop < first_start)) ||
     fail "after a kill the services are not stopped, then started again: $(cat "${BOX}/calls")"
 [[ "$(grep -c "^systemctl start" "${BOX}/calls")" == 2 ]] || fail "not every service starts again after a kill: $(cat "${BOX}/calls")"
+is "${BOX}/root/var/lib/casaos/update-failed" $'target=v0.5.2\nprevious=v0.5.1\nstage=interrupted\nundo=put_back\ncause=update_killed' "after a kill"
 pass "an update killed while the box runs is put back at once, and its services start again"
 
 # the same, after an update that ended by itself: no mark, nothing to do
@@ -373,13 +374,14 @@ pass "a list of files that cannot be made is reported"
 body="$(take DownloadAndInstallCasaOS)"
 line_of() { grep -n -m1 -- "$1" <<<"${body}" | cut -d: -f1; }
 stop_line="$(line_of 'systemctl stop "\${SERVICE}"')"
-save_line="$(line_of 'Save_For_Undo .* || Show 1 ')"
+save_line="$(line_of 'Save_For_Undo .* || {$')"
+save_end="$(awk -v from="${save_line:-0}" 'NR > from && /^    }$/ { print NR; exit }' <<<"${body}")"
 flag_line="$(line_of '^    UNDO_SAVED=1$')"
 migrate_line="$(line_of 'bash "\${MIGRATION_SCRIPT}"')"
 copy_line="$(line_of 'cp -rf "\${SYSROOT_DIR}"/\* /')"
 [[ -n "${stop_line}" && -n "${save_line}" && -n "${migrate_line}" && -n "${copy_line}" ]] ||
     fail "the installer does not stop, save, migrate and copy (${stop_line:-?} ${save_line:-?} ${migrate_line:-?} ${copy_line:-?})"
-((stop_line < save_line && flag_line == save_line + 1 && save_line < migrate_line && migrate_line < copy_line)) ||
+((stop_line < save_line && flag_line == save_end + 1 && save_line < migrate_line && migrate_line < copy_line)) ||
     fail "the copy for the way back is not made between the stop and the migrations"
 pass "the installer saves after the stop and before it changes anything"
 
