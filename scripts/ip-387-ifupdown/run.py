@@ -188,6 +188,9 @@ class Watch:
             time.sleep(max(0, 0.5 - (time.time() - t)))
 
     def gap(self):
+        end = time.time() + 40
+        while time.time() < end and not any(n == "new" and ok for t, n, ok in self.rows):
+            time.sleep(0.5)
         self.on = False
         for t in self.t:
             t.join()
@@ -210,17 +213,17 @@ def dhcp(on=True):
     if on:
         r = sh("sudo dnsmasq --interface=br387 --bind-interfaces --except-interface=lo "
                "--dhcp-range=192.168.77.100,192.168.77.150,2m --enable-ra --dhcp-range=fd77::,ra-only --dhcp-authoritative "
-               "--dhcp-leasefile=/tmp/leases387 --log-dhcp --log-facility=/tmp/dnsmasq387.log --pid-file=/tmp/dnsmasq387.pid")
+               "--dhcp-leasefile=/opt/dm387/leases --log-dhcp --log-facility=/opt/dm387/dnsmasq.log --pid-file=/tmp/dnsmasq387.pid")
         assert r.returncode == 0, r.stderr
     log("DHCP server", "on" if on else "off")
 
 
 def dpos():
-    return int(sh("sudo stat -c %s /tmp/dnsmasq387.log").stdout or 0)
+    return int(sh("sudo stat -c %s /opt/dm387/dnsmasq.log").stdout or 0)
 
 
 def dlog(since):
-    return sh(f"sudo tail -c +{since + 1} /tmp/dnsmasq387.log | grep -oE 'DHCP(DISCOVER|OFFER|REQUEST|ACK|NAK|RELEASE|DECLINE)\\(.*'").stdout
+    return sh(f"sudo tail -c +{since + 1} /opt/dm387/dnsmasq.log | grep -oE 'DHCP(DISCOVER|OFFER|REQUEST|ACK|NAK|RELEASE|DECLINE)\\(.*'").stdout
 
 
 # ---- the text of a stanza
@@ -253,10 +256,11 @@ def stanza_file(vm):
 
 
 def begin(vm, f, text, resolv=None):
+    """resolv.conf is always in the trial: a DHCP client that stops empties it"""
     vm.put("/root/n0", text)
     args = f"{f} /root/n0"
-    if resolv:
-        vm.put("/root/n1", resolv)
+    if vm.sh("test -f /etc/resolv.conf -a ! -L /etc/resolv.conf", quiet=True)[0] == 0:
+        vm.put("/root/n1", resolv or vm.cat("/etc/resolv.conf"))
         args += " /etc/resolv.conf /root/n1"
     rc, o = vm.net(f"begin {args}")
     assert rc == 0, o
@@ -267,7 +271,13 @@ def sums(vm, f):
 
 
 def lease(vm):
-    return vm.q("ip -4 -o addr show dev ens3 scope global | awk '{print $4}' | cut -d/ -f1 | head -1").strip()
+    """the card's address, waiting up to 30 s for one"""
+    return vm.q("for i in $(seq 1 150); do a=$(ip -4 -o addr show dev ens3 scope global | awk '$4 !~ /^169/ {print $4}' | cut -d/ -f1 | head -1); "
+                "[ -n \"$a\" ] && break; sleep 0.2; done; echo $a").strip()
+
+
+def resolved(vm):
+    return "9.9.9.9" in vm.cat("/etc/resolv.conf")
 
 
 def setup(vm):
@@ -363,8 +373,7 @@ def m3_m5(vm, f):
     note("M3", "the DNS file once DHCP is back", vm.cat("/etc/resolv.conf"))
     vm.net("revert")
     check("M5", "revert of fixed to DHCP: file identical, the fixed address back, no client",
-          sums(vm, f) == fixedsum and lease(vm) == NEW and vm.no_client(), vm.state())
-    note("M5", "resolv.conf after that revert (it was not in the trial)", vm.cat("/etc/resolv.conf"))
+          sums(vm, f) == fixedsum and lease(vm) == NEW and vm.no_client() and resolved(vm), vm.state())
     begin(vm, f, text)
     vm.net("apply")
     vm.net("keep")
@@ -386,6 +395,7 @@ def m4(vm):
     c1, a, d, text = turn(f"ifdown ens3; {UP} ens3; echo rc=$?")
     check("M4", "ifup in a scope: the client outlives a restart of the service and renews", c1.strip() and a and "DHCPACK" in d, text)
     vm.sh(f"systemd-run --unit=fct --collect --wait bash -c 'ifdown ens3; {UP} ens3'", timeout=200)
+    lease(vm)
     c = vm.q("sleep 3; /root/net.sh clients")
     check("M4", "same from a timer's unit that ends", c.strip() and lease(vm), c)
     _, o = vm.sh(f"ifdown ens3; s=$(date +%s); timeout 60 bash -c '{UP} ens3 | cat'; echo \"rc=$? after $(( $(date +%s) - s )) s\"", timeout=200)
@@ -428,7 +438,7 @@ def m7(vm, f):
     vm.net("apply")
     t = vm.reboot()
     check("M7", "restart in a trial to DHCP: the fixed address is back, file identical, no client",
-          lease(vm) == NEW and ping(NEW) and sums(vm, f) == b2 and vm.no_client(), f"{time.time() - t:.0f} s after the restart\n{vm.state()}")
+          lease(vm) == NEW and ping(NEW) and sums(vm, f) == b2 and vm.no_client() and resolved(vm), f"{time.time() - t:.0f} s after the restart\n{vm.state()}")
     return fixed
 
 
@@ -472,7 +482,7 @@ def m8(vm, f, fixed):
         vm.cut()
         vm.start()
         vm.booted()
-        check("M8", f"power cut {what}: the fixed address is back, file identical", lease(vm) == NEW and ping(NEW) and sums(vm, f) == before, vm.state())
+        check("M8", f"power cut {what}: the fixed address is back, file identical", lease(vm) == NEW and ping(NEW) and sums(vm, f) == before and resolved(vm), vm.state())
 
 
 def to(vm, f, text):
@@ -559,10 +569,18 @@ def mixed(vm):
     note("M15", "managed=true, the card held by NetworkManager and not in ifstate", detect(vm))
     vm.reboot(False)
     note("M15", "the same after a restart", detect(vm))
+    # NetworkManager that does not read /etc/network/interfaces at all
+    vm.sh("sed -i 's/^plugins=.*/plugins=keyfile/' /etc/NetworkManager/NetworkManager.conf")
+    vm.reboot(False)
+    note("M15", "plugins=keyfile: NetworkManager ignores interfaces", detect(vm) + vm.q("ip -4 addr show ens3; /root/net.sh clients"))
+    vm.sh("systemctl stop NetworkManager; ifdown ens3; ip -4 addr flush dev ens3; systemctl start NetworkManager; sleep 20", timeout=120)
+    note("M15", "plugins=keyfile, not in ifstate", detect(vm))
 
 
 def variants(vm):
     for pkg in ("ifupdown2", "ifupdown-ng ifupdown-ng-compat"):
+        lease(vm)
+        vm.sh("sleep 5; getent hosts deb.debian.org")
         rc, o = vm.sh(f"apt-get install -y -qq {pkg}", timeout=400)
         note("M15", f"install {pkg}", f"rc={rc}\n{o[-600:]}")
         vm.reboot(False)
@@ -626,7 +644,7 @@ try:
 except Exception:
     check("harness", "the leg went to its end", False, traceback.format_exc()[-2500:])
 finally:
-    sh("sudo cp /tmp/dnsmasq387.log out/; sudo chmod -R a+r out")
+    sh("sudo cp /opt/dm387/dnsmasq.log out/; sudo chmod -R a+r out")
 with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as s:
     s.write(f"## {LEG}\n\n" + "\n".join(
         f"- {'PASS' if r['ok'] else 'FAIL' if r['ok'] is False else 'note'} [{r['m']}] {r['what']}" for r in results) + "\n")

@@ -60,6 +60,7 @@ jobs:
           sudo iptables -I FORWARD -o br387 -j ACCEPT
           sudo iptables -t nat -A POSTROUTING -s 192.168.77.0/24 ! -o br387 -j MASQUERADE
           sudo chmod 666 /dev/kvm
+          sudo mkdir -p /opt/dm387
 
       - name: A cloud image
         if: ${{ matrix.leg != 'iso13' }}
@@ -77,7 +78,7 @@ jobs:
           qemu-img resize disk.img 15G
           printf 'instance-id: one\nlocal-hostname: box\n' > meta-data
           printf 'version: 2\nethernets:\n  ens3:\n    dhcp4: true\n' > network-config
-          printf '#cloud-config\npackage_update: true\npackages: [qemu-guest-agent]\nruncmd:\n  - systemctl start qemu-guest-agent\n' > user-data
+          printf '#cloud-config\npackage_update: true\nruncmd:\n  - for v in $(apt-cache madison qemu-guest-agent | cut -d"|" -f2); do apt-get install -y qemu-guest-agent=$v && break; done\n  - systemctl start qemu-guest-agent\n' > user-data
           cloud-localds -N network-config seed.img user-data meta-data
 
       - name: Debian 13 by its own installer

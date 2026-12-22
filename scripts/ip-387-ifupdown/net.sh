@@ -17,18 +17,21 @@ clients() {
 		case "$c" in *bash* | "") ;; *) echo "pid $p cgroup $(cut -d: -f3 "/proc/$p/cgroup" 2>/dev/null | tail -1) :: $c" ;; esac
 	done
 }
-addr4() { ip -4 -o addr show dev "$IF" scope global | awk '{print $4}'; }
+addr4() { ip -4 -o addr show dev "$IF" scope global | awk '$4 !~ /^169\.254\./ {print $4}'; } # not the one dhcpcd gives itself
 up() {
 	local r
 	L "ifup $* $IF"
 	timeout "${UPT:-90}" systemd-run --scope --quiet ifup "$@" "$IF"
 	r=$?
 	L "ifup rc=$r addr=$(addr4 | tr '\n' ' ')"
+	# dhcpcd is done as soon as IPv6 is: the IPv4 address may come later, or never
+	[ $r = 0 ] && for _ in $(seq 1 $((${WAITA:-45} * 5))); do [ -n "$(addr4)" ] && break; sleep 0.2; done
+	L "address: $(addr4 | tr '\n' ' ')"
 	return $r
 }
 down() {
 	L "ifdown $IF"
-	timeout 60 ifdown "$IF"
+	timeout 120 ifdown "$IF"
 	L "ifdown rc=$? clients=$(clients | wc -l) addr=$(addr4 | tr '\n' ' ')"
 }
 settle() { # networking.service and ifup@ may still be waiting for a lease at boot
@@ -111,7 +114,7 @@ recover)
 	[ -d "$J" ] || exit 0
 	L "boot: a trial is open, uptime $(cut -d' ' -f1 /proc/uptime)"
 	settle
-	L "settled, $(/root/net.sh state | head -4 | tr '\n' '|')"
+	L "settled, address $(addr4 | tr '\n' ' ')"
 	for _ in $(seq 1 10); do
 		revert && break
 		sleep 10
@@ -121,6 +124,7 @@ recover)
 clients) clients ;;
 state)
 	echo "addr4: $(addr4 | tr '\n' ' ')"
+	echo "link-local: $(ip -4 -o addr show dev $IF | grep -o '169\.254[0-9./]*' | head -1)"
 	echo "addr6: $(ip -6 -o addr show dev $IF scope global | awk '{print $4}' | tr '\n' ' ')"
 	echo "route: $(ip -4 route show default | tr '\n' ';')"
 	echo "ifstate: $(tr '\n' ' ' 2>/dev/null </run/network/ifstate)"
