@@ -422,13 +422,15 @@ def m6(vm, f):
 
 def m7(vm, f):
     text, old, before = vm.cat(f), lease(vm), sums(vm, f)
-    begin(vm, f, edit(text, "static"), RESOLV)
+    link = vm.sh("test -L /etc/resolv.conf", quiet=True)[0] == 0
+    dns = "192.168.77.1 9.9.9.9" if link else None
+    begin(vm, f, edit(text, "static", dns=dns), RESOLV)
     vm.net("apply")
     t = vm.reboot()
     back = lease(vm)
     ok = back and back != NEW and ping(back)
     check("M7", "restart in a trial to fixed: DHCP is back, file identical", ok and sums(vm, f) == before, f"{old} then {back}, {time.time() - t:.0f} s after the restart\n{vm.state()}")
-    begin(vm, f, edit(text, "static"), RESOLV)
+    begin(vm, f, edit(text, "static", dns=dns), RESOLV)
     vm.net("apply")
     vm.net("keep")
     vm.reboot(False)
@@ -557,6 +559,52 @@ def detect(vm):
         "dpkg-query -W -f '${Package} ${Status}\\n' ifupdown ifupdown2 ifupdown-ng ifupdown-ng-compat 2>/dev/null; ip -4 -br addr show ens3")
 
 
+def ipv6(vm):
+    """what dhcpcd leaves behind, and what gives IPv6 back"""
+    f = stanza_file(vm)
+    text = vm.cat(f)
+
+    def st():
+        return vm.q("sleep 15; /root/net.sh v6; ip -6 -br addr show ens3; ip -6 route show default; /root/net.sh state | head -4")
+    lease(vm)
+    note("M12", "DHCP by dhcpcd", st())
+    begin(vm, f, edit(text, "static"), RESOLV)
+    vm.net("apply")
+    note("M12", "fixed after it, nothing done", st())
+    vm.net("keep")
+    vm.reboot(False)
+    base = st()
+    note("M12", "that fixed address after a restart: what it should be", base)
+    fixed = vm.cat(f)
+    begin(vm, f, edit(fixed, "dhcp"))
+    vm.net("apply")
+    vm.net("revert")
+    s = st()
+    check("M12", "witness, fixed to DHCP and back, nothing done: IPv6 is as before", "fd77" in s, s)
+    vm.reboot(False)
+    begin(vm, f, edit(fixed, "dhcp"))
+    vm.net("apply", "FIX6=1")
+    s = st()
+    check("M12", "with the fix, the DHCP step still has IPv4 and IPv6", "fd77" in s and lease(vm).startswith("192.168.77.1"), s)
+    vm.net("revert", "FIX6=1")
+    s = st()
+    check("M12", "with the fix, back to fixed: IPv4 and IPv6 as before the trial", "fd77" in s and lease(vm) == NEW, s + "\n--- before\n" + base)
+    to(vm, f, text)
+    begin(vm, f, edit(text, "static"), RESOLV)
+    vm.net("apply", "FIX6=1")
+    s = st()
+    check("M12", "with the fix, DHCP to fixed: IPv6 stays", "fd77" in s and lease(vm) == NEW, s)
+    vm.net("revert", "FIX6=1")
+    s = st()
+    check("M12", "with the fix, the revert to DHCP: IPv4 and IPv6", "fd77" in s and lease(vm).startswith("192.168.77.1"), s)
+    t6 = text.rstrip("\n") + "\niface ens3 inet6 auto\n"
+    to(vm, f, t6)
+    begin(vm, f, edit(t6, "static"), RESOLV)
+    vm.net("apply", "FIX6=1")
+    s = st()
+    check("M12", "with the fix and an inet6 auto stanza: IPv6 stays", "fd77" in s and lease(vm) == NEW, s)
+
+
 def mixed(vm):
     note("M15", "ifupdown alone", detect(vm))
     vm.sh("apt-get install -y -qq network-manager", timeout=600)
@@ -611,14 +659,14 @@ def main():
     vm = VM([] if LEG == "iso13" else ["-drive", "file=seed.img,if=none,id=s0,format=raw", "-device", "virtio-blk-pci,drive=s0,addr=0x5"])
     vm.start()
     vm.booted(False)
-    if LEG in ("deb12", "mixed", "variants"):
+    if LEG in ("deb12", "mixed", "variants", "ipv6"):
         to_ifupdown(vm, "ifupdown " + ("isc-dhcp-client" if LEG == "deb12" else "dhcpcd-base"))
         setup(vm)
         vm.reboot(False)
     else:
         setup(vm)
-    if LEG in ("mixed", "variants"):
-        return {"mixed": mixed, "variants": variants}[LEG](vm)
+    if LEG in ("mixed", "variants", "ipv6"):
+        return {"mixed": mixed, "variants": variants, "ipv6": ipv6}[LEG](vm)
     f = m1(vm)
     if LEG == "deb11":
         return deb11(vm, f)

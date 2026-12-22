@@ -5,6 +5,14 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 IF=ens3
 J=/var/lib/fj
 L() { echo "$(date +%s.%N | cut -c1-14) $*"; }
+v6() { for k in accept_ra autoconf addr_gen_mode disable_ipv6 use_tempaddr; do printf '%s=%s ' $k "$(cat /proc/sys/net/ipv6/conf/${1:-$IF}/$k)"; done; echo; }
+# dhcpcd turns the kernel's own IPv6 off for the card and leaves it so: back to what a new card gets
+fix6() {
+	[ -n "${FIX6:-}" ] || return 0
+	L "before: $(v6)"
+	for k in addr_gen_mode accept_ra autoconf; do cat /proc/sys/net/ipv6/conf/default/$k >/proc/sys/net/ipv6/conf/$IF/$k; done
+	L "after: $(v6)"
+}
 hold() { [ "${STOP:-}" = "$1" ] && { L "hold at $1"; touch "/run/hold-$1"; sleep infinity; }; true; }
 put() { # source, destination: atomic, synced, with the owner and mode of the destination
 	local t
@@ -64,6 +72,7 @@ revert() {
 		force=--force
 	fi
 	hold r1
+	fix6
 	each old
 	hold r2
 	up $force
@@ -97,6 +106,7 @@ begin) # path new-content-file ...
 apply)
 	down
 	hold a1
+	fix6
 	each new
 	hold a2
 	up
@@ -122,6 +132,10 @@ recover)
 	L "done, uptime $(cut -d' ' -f1 /proc/uptime)"
 	;;
 clients) clients ;;
+v6)
+	echo "$IF: $(v6)"
+	echo "default: $(v6 default)"
+	;;
 state)
 	echo "addr4: $(addr4 | tr '\n' ' ')"
 	echo "link-local: $(ip -4 -o addr show dev $IF | grep -o '169\.254[0-9./]*' | head -1)"
