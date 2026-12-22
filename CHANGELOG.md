@@ -2,6 +2,25 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.343] - 2026-12-22
+
+Components: CasaOS-AppManagement `v0.4.180` (was `v0.4.179`), CasaOS-UserService `v0.4.49` (was `v0.4.48`), CasaOS-UI `v0.4.353` (was `v0.4.352`). The others as in v0.5.342.
+
+Docs: none.
+
+### Fixed
+
+- **Update every app: only the services whose image moved are listed** ([ReCasaOS/CasaOS-AppManagement#170](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/170)). For an app with several services, the window listed every service as having "a newer image" as soon as one of them had, the ones built on the box included, which have no registry to compare with. It now names the services the last check found moved, and never a service built on the box. The list is right after the first image check made by this version; until then it shows every service the update pulls.
+
+### Added
+
+- **Devices of the box: `/dev/aipu` is in the list** ([ReCasaOS/CasaOS#315](https://github.com/ReCasaOS/CasaOS/issues/315)). **Add from the box**, in an app's Devices, now shows the NPU of boards such as the CIX P1. Thanks to @Akj511.
+
+### Changed
+
+- **The accounts service moves to echo v4.16.3** ([ReCasaOS/CasaOS#363](https://github.com/ReCasaOS/CasaOS/issues/363)), which fixes GO-2026-6872. The caller's address is now read by an explicit rule, from the gateway only. Thanks to @Rafael-Dagostim.
+- **The banner in the browser console spells ReCasaOS.**
+
 ## [0.5.342] - 2026-12-22
 
 Components: CasaOS `v0.4.179` (was `v0.4.178`), CasaOS-LocalStorage `v0.4.87` (was `v0.4.86`), CasaOS-UI `v0.4.352` (was `v0.4.351`). The others as in v0.5.341.
@@ -13,6 +32,8 @@ Docs: none.
 - **Fixed IP address: the confirm page says what happened when nobody keeps the new address** ([ReCasaOS/CasaOS#387](https://github.com/ReCasaOS/CasaOS/issues/387)). When the two minutes ran out, the page ended on "Nothing is waiting for confirmation here", or stayed on "Keep this setting?" with one second left. It now says that the time is up and that the box goes back to its old address; **Keep** clicked too late is answered the same way. Only the message was wrong: the box did go back. Seen while trying v0.5.341 in a real browser, in virtual machines.
 - **Fixed IP address: the address field is named "IPv4 address"**. It read "Link URL", the words of another window, in every language; in French the card's line "En cours" now reads "Réglage actuel".
 - **The folder of a drive that is gone no longer stays in `/DATA`** ([ReCasaOS/CasaOS#389](https://github.com/ReCasaOS/CasaOS/issues/389)). A USB drive or SD card unmounted by anything else than the dashboard (a shutdown, `umount` by hand) left its empty folder behind for good, on boxes whose drives mount in `/DATA` or `/media`. Such a folder is now removed within a minute or two, and the ones already left go the same way. Only an empty folder that holds nothing but the mount tool's own mark is removed, never one with files in it. Thanks to @Akj511.
+
+install check: passed (run 50995001368)
 
 ## [0.5.341] - 2026-12-21
 
