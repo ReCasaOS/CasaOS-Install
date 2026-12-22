@@ -196,6 +196,8 @@ TARGET_ARCH=""
 CASAOS_APP_MANAGEMENT_SHA256=""
 CASAOS_CORE_SHA256=""
 TMP_ROOT=/tmp/casaos-installer
+# made by this run only (DownloadAndInstallCasaOS): one inherited from the caller is never removed
+TMP_DIR=""
 # Where the App Store catalogue is fetched from. Set it on the install line to use a
 # mirror -- curl <install.sh> | sudo CASA_DOWNLOAD_DOMAIN=https://mirror/ bash -- rather
 # than being geo-located: this script used to curl a geo-IP service to guess it.
@@ -1122,12 +1124,13 @@ Package_Install_Failed() {
     if [[ "${ID:-}" == debian && "${VERSION_ID:-}" == 11 ]]; then
         # look at what apt says for this package, not at the system's age: a lock,
         # a full disk or a network failure is not this and must not move the sources
-        why="$(${sudo_cmd} apt-get -y -qq --download-only install "$package" --no-upgrade 2>&1)" || true
+        why="$(LC_ALL=C ${sudo_cmd} apt-get -y -qq --download-only install "$package" --no-upgrade 2>&1)" || true
         if grep -Eq '404 +Not Found' <<<"${why}"; then cause_is_404=1; fi
     fi
     if ((cause_is_404)); then
         if Debian_Archive_Agreed "$package" && Use_Debian_Archive; then
-            if ${sudo_cmd} apt-get -y -qq install "$package" --no-upgrade; then
+            # its errors replace the first try's: the cause is the one of the last try
+            if LC_ALL=C ${sudo_cmd} apt-get -y -qq install "$package" --no-upgrade 2> >(tee "${DOCKER_STEP_LOG:-/dev/null}" >&2); then
                 return 0
             fi
             tried=1
@@ -1253,8 +1256,9 @@ Install_Depends() {
             elif [ -x "$(command -v apt-get)" ]; then
                 # apt's errors (its stderr) are kept for Package_Install_Failed's cause, one log
                 # for the run; its stdout stays the terminal, where a package may ask a question
-                [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)"
-                ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "$packagesNeeded"
+                # in English, the words Docker_Failure_Cause knows; emptied for each package
+                if [[ -n "${DOCKER_STEP_LOG:-}" ]]; then : >"${DOCKER_STEP_LOG}"; else DOCKER_STEP_LOG="$(mktemp)"; fi
+                LC_ALL=C ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
                 ${sudo_cmd} dnf install -y "$packagesNeeded" || {
                     INSTALL_CAUSE=package_install_failed
@@ -1623,10 +1627,10 @@ EOT
     fi
     # as at the refresh of the package lists: one source of the box's own that answers an
     # error does not stop the install, only Docker's packages missing does
-    if ! Run_Logged ${sudo_cmd} apt-get update; then
+    if ! LC_ALL=C Run_Logged ${sudo_cmd} apt-get update; then
         Show 3 "apt could not refresh every package list (see above): installing Docker with the lists it has."
     fi
-    Run_Logged ${sudo_cmd} apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    LC_ALL=C Run_Logged ${sudo_cmd} apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 }
 
 #Install Docker

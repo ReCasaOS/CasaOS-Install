@@ -221,7 +221,7 @@ grep -q -- '--use-debian-archive  ' "${INSTALL_SH}" || fail "--use-debian-archiv
 # The one place install.sh asks apt for a dependency calls it.
 [[ "$(grep -c 'apt-get -y -qq install "\$packagesNeeded"' "${INSTALL_SH}")" -eq 1 ]] ||
     fail "install.sh does not have exactly one apt-get install of \$packagesNeeded"
-grep -q 'apt-get -y -qq install "\$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
+grep -q 'LC_ALL=C ${sudo_cmd} apt-get -y -qq install "\$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
     fail "the apt-get install of \$packagesNeeded does not keep its errors and call Package_Install_Failed on failure"
 
 # The cause of a dependency apt could not install: a word from what apt said, in the log
