@@ -21,6 +21,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: Ubuntu 24.04, netplan
+            id: ubuntu-netplan
+            base: https://cloud-images.ubuntu.com/releases/24.04/release
+            image: ubuntu-24.04-server-cloudimg-amd64.img
+            sums: SHA256SUMS
+            algo: sha256sum
           - name: Debian 13, NetworkManager
             id: debian-nm
             setup: nm-setup-debian
@@ -29,7 +35,7 @@ jobs:
             sums: SHA512SUMS
             algo: sha512sum
     env:
-      RELEASE: v0.5.341
+      RELEASE: v0.5.342
       BASE: ${{ matrix.base }}
       IMAGE: ${{ matrix.image }}
       SUMS: ${{ matrix.sums }}

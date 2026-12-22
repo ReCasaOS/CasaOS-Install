@@ -78,6 +78,8 @@ async function change(name) {
 	await shot(`${name}-1-window`)
 	const gateway = `${OLD.split('.').slice(0, 3).join('.')}.1`
 	await page.locator('[data-na-static-radio]').check({ force: true })
+	const label = await page.locator('label[for=na-address]').innerText()
+	check(`${name}: the address field has its own name`, label === 'IPv4 address', label)
 	await page.locator('[data-na-address]').fill(NEW)
 	await page.locator('[data-na-prefix]').fill('24')
 	await page.locator('[data-na-gateway]').fill(gateway)
@@ -128,6 +130,9 @@ async function main() {
 	await sleep(8000)
 	check('drop: the new address is gone', !answers(NEW))
 	await shot('drop-6-confirm-page-after')
+	const end = await page.locator('[data-nc-panel]').innerText().catch(() => '')
+	check('drop: the confirm page tells that the box goes back', /went back to its old address|goes back to .* by itself/.test(end), JSON.stringify(end))
+	check('drop: the confirm page no longer offers to keep', !await page.locator('[data-nc-keep]').isVisible())
 	await page.close()
 	await open(OLD)
 	await signIn(OLD)
