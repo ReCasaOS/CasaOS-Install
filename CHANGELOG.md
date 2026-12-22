@@ -18,7 +18,7 @@ Docs: none.
 
 ### Changed
 
-- **The accounts service moves to echo v4.16.3** ([ReCasaOS/CasaOS#363](https://github.com/ReCasaOS/CasaOS/issues/363)), which fixes GO-2026-6872. The caller's address is now read by an explicit rule, from the gateway only. Thanks to @Rafael-Dagostim.
+- **The accounts service moves to echo v4.16.3** ([ReCasaOS/CasaOS#363](https://github.com/ReCasaOS/CasaOS/issues/363)), which fixes GO-2026-6872. The caller's address is now read by an explicit rule: a forwarded address counts only when the request comes from the box itself, as the gateway's do. Thanks to @Rafael-Dagostim.
 - **The banner in the browser console spells ReCasaOS.**
 
 ## [0.5.342] - 2026-12-22
