@@ -1,6 +1,6 @@
 name: ip-387-proof
 
-# Lot 2 of ReCasaOS/CasaOS#387: the core's "casaos network", built from the branch feat/static-ipv4-387, on a
+# Lot 2 of ReCasaOS/CasaOS#387: the core's "casaos network", built from the branch feat/static-ipv4-ifupdown, on a
 # real card of a throwaway VM: a new address nobody keeps (the backup timer goes back), a kept one, a second
 # change on top of it that goes back to the kept files byte for byte, and a restart in the middle of a trial.
 # Nothing published; the logs and a timeline of what answered on the old and the new address are the artifact.
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: ReCasaOS/CasaOS
-          ref: feat/static-ipv4-387
+          ref: feat/static-ipv4-ifupdown
           path: core
           persist-credentials: false
 
