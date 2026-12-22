@@ -198,7 +198,7 @@ async function main() {
 	const fragment = (await page.locator('[data-na-fragment]').innerText()).trim()
 	await page.locator('[data-na-fragment]').evaluate(e => (e.textContent = e.textContent.replace(/id=[^&]*&code=.*/, 'id=…&code=…')))
 	await docShot('dhcp', '.network-address')
-	const lease = () => execSync("sudo sed -nE 's/.*DHCPACK\\(br387\\) ([0-9.]+) 52:54:00:12:34:56.*/\\1/p' /tmp/dnsmasq387.log | tail -1").toString().trim()
+	const lease = () => execSync("sudo sed -nE 's/.*DHCPACK\\(br387\\) ([0-9.]+) 52:54:00:12:34:56.*/\\1/p' /opt/dm387/dnsmasq.log | tail -1").toString().trim()
 	check('dhcp: the box answers at an address of the router', await until('the leased address answers', () => lease() && lease() !== NEW && answers(lease()), 60), lease())
 	const back = lease()
 	await page.goto(`http://${back}/${fragment}`)

@@ -605,6 +605,169 @@ def ipv6(vm):
     check("M12", "with the fix and an inet6 auto stanza: IPv6 stays", "fd77" in s and lease(vm) == NEW, s)
 
 
+# ---- the proof: the core and the dashboard built from the branches, on a box the published installer made
+USER, PASS = "smoke", "Smoke-test-1"
+SMOKE = '{"username":"smoke","password":"Smoke-test-1"}'
+
+
+def web(vm, method, path, body=None, auth=True):
+    """the dashboard's own way, from inside the box so that a change of address does not cut it"""
+    vm.put("/root/body", json.dumps(body or {}))
+    token = vm.q(f"curl -s -m 20 -X POST http://127.0.0.1/v1/users/login -H 'content-type: application/json' -d '{SMOKE}'") if auth else ""
+    head = f"-H 'Authorization: {json.loads(token)['data']['token']['access_token']}'" if auth else ""
+    out = vm.q(f"curl -s -m 60 -X {method} http://127.0.0.1{path} {head} -H 'content-type: application/json' " + ("-d @/root/body " if method == "POST" else "") + "-w '\\n%{http_code}'")
+    text, code = out.rsplit("\n", 1)
+    try:
+        return int(code), json.loads(text).get("data")
+    except ValueError:
+        return int(code or 0), text
+
+
+def cards(vm):
+    d = json.loads(vm.q("casaos network list"))
+    return next((i for i in d["interfaces"] or [] if i["name"] == "ens3"), None), d
+
+
+def idle(vm, seconds=300):
+    """until no trial is open; how the last one ended"""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            _, d = cards(vm)
+            if d["trial"] is None:
+                return d["last"] or {}
+        except ValueError:
+            pass
+        time.sleep(2)
+    return {}
+
+
+def six(vm):
+    return vm.q("for i in $(seq 1 40); do ip -6 -o addr show dev ens3 scope global | grep -q fd77 && break; sleep 0.5; done; ip -6 -o addr show dev ens3 scope global | awk '{print $4}'").strip()
+
+
+STATIC = {"method": "static", "address": NEW, "prefix": 24, "gateway": GW, "dns": [GW, "9.9.9.9"]}
+
+
+def both(vm, f):
+    return vm.q(f"sha256sum {f} /etc/resolv.conf; stat -c '%a %U:%G' {f} /etc/resolv.conf")
+
+
+def install(vm):
+    lease(vm)
+    rc, o = vm.sh("command -v curl >/dev/null || apt-get install -y -qq curl; curl -fsSL https://github.com/ReCasaOS/CasaOS-Install/releases/download/v0.5.342/install.sh -o /root/install.sh && bash /root/install.sh --no-telemetry", timeout=1500)
+    assert rc == 0, o[-1500:]
+    before, _ = cards(vm)
+    check("P0", "v0.5.342 as published refuses the card", before["manager"] == "ifupdown" and not before["editable"], before)
+    rc, o = vm.sh(f"curl -fsS http://{GW}:8001/casaos -o /root/casaos && curl -fsS http://{GW}:8001/www.tgz -o /root/www.tgz && systemctl stop casaos && install -m 755 /root/casaos /usr/bin/casaos && "
+                  "rm -rf /var/lib/casaos/www && mkdir -p /var/lib/casaos/www && tar -C /var/lib/casaos/www -xzf /root/www.tgz && systemctl start casaos && systemctl restart casaos-gateway && sleep 5 && systemctl is-active casaos", timeout=200)
+    assert rc == 0, o
+    key = json.loads(vm.q("curl -s http://127.0.0.1/v1/users/status"))["data"]["key"]
+    vm.q(f"curl -s -X POST http://127.0.0.1/v1/users/register -H 'content-type: application/json' -d '{{\"username\":\"{USER}\",\"password\":\"{PASS}\",\"key\":\"{key}\"}}'")
+
+
+def proof(vm):
+    f = stanza_file(vm)
+    install(vm)
+    it, _ = cards(vm)
+    check("P0", "the card can be changed now", it["editable"] and it["method"] == "dhcp" and it["can_dhcp"], it)
+    text, old, v6 = vm.cat(f), lease(vm), six(vm)
+    # A: from the shell, kept by nobody
+    s0 = both(vm, f)
+    rc, o = vm.sh(f"casaos network apply ens3 '{json.dumps(STATIC)}'", timeout=200)
+    ok = ping(NEW)
+    check("PA", "a fixed address from the shell: applied", rc == 0 and ok and vm.no_client() and "9.9.9.9" in vm.cat("/etc/resolv.conf") and six(vm), f"{o[-300:]}\n{vm.state()}")
+    last = idle(vm)
+    back = lease(vm)
+    check("PA", "nobody keeps it: DHCP is back, file identical, IPv6 too", last.get("state") == "reverted" and last.get("reason") == "timeout" and back == old and ping(back) and vm.cat(f) == text and six(vm) == v6 and both(vm, f).split()[0] == s0.split()[0], f"{last}\n{vm.state()}")
+    # B: by the dashboard's routes, kept, then the core restarted
+    code, d = web(vm, "POST", "/v1/sys/network/ipv4/ens3/apply", STATIC)
+    ok = code == 202 and ping(NEW)
+    time.sleep(3)
+    kept = web(vm, "POST", "/v1/sys/network/ipv4/trial/keep", {"id": d["id"], "code": d["code"]}, auth=False)
+    vm.sh("systemctl restart casaos; sleep 150")
+    check("PB", "a fixed address by the dashboard's routes, kept: it stays past every timer", ok and kept[0] == 200 and lease(vm) == NEW and cards(vm)[0]["method"] == "static" and idle(vm).get("state") == "kept", f"{code} {kept}\n{vm.state()}")
+    fixed, s1, v61 = vm.cat(f), both(vm, f), six(vm)
+    # C: to DHCP, the core restarted in the middle
+    code, d = web(vm, "POST", "/v1/sys/network/ipv4/ens3/apply", {"method": "dhcp"})
+    time.sleep(20)
+    during = vm.state()
+    vm.sh("systemctl restart casaos")
+    last = idle(vm)
+    check("PC", "DHCP, the core restarted in the trial: the fixed address is back, both files identical, IPv6 too", code == 202 and "dhc" in during and last.get("reason") == "restart" and lease(vm) == NEW and ping(NEW) and both(vm, f) == s1 and six(vm) == v61 and vm.no_client(), f"{last}\n{during}\n---\n{vm.state()}")
+    # D: the machine restarted in the middle; E: power cut while ifup runs
+    for m, what in (("PD", "the machine restarted in the trial"), ("PE", "power cut two seconds after the change was asked"), ("PE", "power cut fifteen seconds after")):
+        code, d = web(vm, "POST", "/v1/sys/network/ipv4/ens3/apply", {"method": "dhcp"})
+        t = time.time()
+        if m == "PD":
+            time.sleep(15)
+            vm.reboot(False)
+        else:
+            time.sleep(2 if "two" in what else 15)
+            vm.cut()
+            vm.start()
+            vm.booted(False)
+        last = idle(vm)
+        check(m, f"DHCP, {what}: the fixed address is back, both files identical, IPv6 too", code == 202 and last.get("state") == "reverted" and lease(vm) == NEW and ping(NEW) and both(vm, f) == s1 and six(vm) == v61, f"{time.time() - t:.0f} s\n{last}\n{vm.state()}")
+    # F: a DHCP server that does not answer
+    dhcp(False)
+    code, d = web(vm, "POST", "/v1/sys/network/ipv4/ens3/apply", {"method": "dhcp"})
+    t = time.time()
+    time.sleep(3)
+    last = idle(vm)
+    check("PF", "DHCP without an answer: back by itself before the two minutes", last.get("reason") == "apply_failed" and time.time() - t < 100 and lease(vm) == NEW and ping(NEW) and both(vm, f) == s1, f"{time.time() - t:.0f} s\n{last}\n{vm.state()}")
+    dhcp(True)
+    # G: DHCP kept by the dashboard's routes, then the core restarted: the client must outlive it
+    code, d = web(vm, "POST", "/v1/sys/network/ipv4/ens3/apply", {"method": "dhcp"})
+    time.sleep(20)
+    kept = web(vm, "POST", "/v1/sys/network/ipv4/trial/keep", {"id": d["id"], "code": d["code"]}, auth=False)
+    pos = dpos()
+    vm.sh("systemctl restart casaos")
+    time.sleep(240)
+    check("PG", "DHCP kept: the file is the first one again, the lease is renewed after a restart of the core", kept[0] == 200 and vm.cat(f) == text and not vm.no_client() and lease(vm).startswith("192.168.77.1") and "DHCPACK" in dlog(pos), f"{kept}\n{vm.state()}\n{dlog(pos)[-600:]}")
+    # H: a person in Chrome
+    here = lease(vm)
+    p = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1400x1000x24", "node", "walk.mjs", here, NEW], capture_output=True, text=True)
+    log(p.stdout[-9000:], p.stderr[-1500:])
+    check("PH", "the whole walk in Chrome", p.returncode == 0, p.stdout[-300:])
+    sh("mkdir -p out/walk; mv out/*.png out/result.json out/walk/ 2>/dev/null")
+    note("PH", "the core's log of the network", vm.q("journalctl -u casaos --no-pager | grep -i 'panic\\|ipv4conf' | tail; ls /etc/network /etc/network/interfaces.d -A"))
+
+
+def refusals(vm):
+    """the binary alone: what it says of the cards it leaves"""
+    vm.q(f"curl -fsS http://{GW}:8001/casaos -o /usr/bin/casaos && chmod 755 /usr/bin/casaos")
+    lease(vm)
+
+    def says(what, reason, manager="ifupdown"):
+        it, _ = cards(vm)
+        rc, o = vm.sh(f"casaos network apply ens3 '{json.dumps(STATIC)}'", quiet=True)
+        check("PR", what, not it["editable"] and it["reason"] == reason and it["manager"] == manager and rc == 1 and "not_editable" in o, f"{it}\n{o}")
+    if LEG == "refuse11":
+        says("Debian 11 cloud image, a file of cloud-init", "interfaces_cloud_init")
+        return
+    it, _ = cards(vm)
+    check("PR", "the plain card can be changed", it["editable"], it)
+    vm.sh("cp -p /etc/network/interfaces /root/i; echo '    post-up true' >>/etc/network/interfaces")
+    says("a command in the stanza", "interfaces_complex")
+    vm.sh("cp -p /root/i /etc/network/interfaces; printf 'auto br9\\niface br9 inet manual\\n  bridge-ports ens3\\n' >>/etc/network/interfaces")
+    says("a bridge declared on the card", "interfaces_complex")
+    vm.sh("cp -p /root/i /etc/network/interfaces; apt-get install -y -qq systemd-resolved", timeout=300)
+    says("systemd-resolved", "dns_tool")
+    vm.sh("systemctl disable --now systemd-resolved; apt-get purge -y -qq systemd-resolved; rm -f /etc/resolv.conf; echo nameserver 192.168.77.1 >/etc/resolv.conf; apt-get install -y -qq network-manager; sed -i 's/^plugins=.*/plugins=keyfile/' /etc/NetworkManager/NetworkManager.conf", timeout=600)
+    vm.reboot(False)
+    says("NetworkManager takes a card declared for ifupdown", "several_managers", "several")
+    vm.sh("apt-get purge -y -qq network-manager", timeout=300)
+    vm.reboot(False)
+    it, _ = cards(vm)
+    check("PR", "the plain card again", it["editable"], it)
+    for pkg in ("ifupdown2", "ifupdown-ng ifupdown-ng-compat"):
+        lease(vm)
+        vm.sh("ping -c1 -W5 192.168.77.1; echo nameserver 192.168.77.1 >/etc/resolv.conf; apt-get install -y -qq " + pkg, timeout=400)
+        vm.reboot(False)
+        says(pkg.split()[0], "ifupdown_variant")
+
+
 def mixed(vm):
     note("M15", "ifupdown alone", detect(vm))
     vm.sh("apt-get install -y -qq network-manager", timeout=600)
@@ -656,17 +819,21 @@ def deb11(vm, f):
 
 def main():
     dhcp(True)
-    vm = VM([] if LEG == "iso13" else ["-drive", "file=seed.img,if=none,id=s0,format=raw", "-device", "virtio-blk-pci,drive=s0,addr=0x5"])
+    vm = VM([] if LEG in ("iso13", "proof13") else ["-drive", "file=seed.img,if=none,id=s0,format=raw", "-device", "virtio-blk-pci,drive=s0,addr=0x5"])
     vm.start()
     vm.booted(False)
-    if LEG in ("deb12", "mixed", "variants", "ipv6"):
-        to_ifupdown(vm, "ifupdown " + ("isc-dhcp-client" if LEG == "deb12" else "dhcpcd-base"))
+    if LEG in ("deb12", "mixed", "variants", "ipv6", "proof12", "refuse13"):
+        to_ifupdown(vm, "ifupdown " + ("isc-dhcp-client" if LEG in ("deb12", "proof12") else "dhcpcd-base"))
         setup(vm)
         vm.reboot(False)
     else:
         setup(vm)
     if LEG in ("mixed", "variants", "ipv6"):
         return {"mixed": mixed, "variants": variants, "ipv6": ipv6}[LEG](vm)
+    if LEG.startswith("refuse"):
+        return refusals(vm)
+    if LEG.startswith("proof"):
+        return proof(vm)
     f = m1(vm)
     if LEG == "deb11":
         return deb11(vm, f)
@@ -696,4 +863,4 @@ finally:
 with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as s:
     s.write(f"## {LEG}\n\n" + "\n".join(
         f"- {'PASS' if r['ok'] else 'FAIL' if r['ok'] is False else 'note'} [{r['m']}] {r['what']}" for r in results) + "\n")
-os._exit(0 if results[-1]["ok"] else 1)
+os._exit(0 if all(r["ok"] is not False for r in results) else 1)

@@ -24,8 +24,47 @@ jobs:
       - id: pick
         run: echo "legs=$(tr -s ' \n' '\n' < scripts/ip-387-ifupdown/legs | grep . | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
+  # the core and the dashboard of the branches, not merged: https://github.com/ReCasaOS/CasaOS and CasaOS-UI
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ReCasaOS/CasaOS
+          ref: feat/static-ipv4-ifupdown
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ReCasaOS/CasaOS-UI
+          ref: feat/network-ifupdown
+          path: ui
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache: false
+      - run: |
+          set -euo pipefail
+          mkdir -p www
+          cd core
+          git log --oneline -1
+          go generate .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -tags "musl netgo osusergo" -o ../www/casaos .
+          cd ../ui
+          git log --oneline -1
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build
+          tar -C build/sysroot/var/lib/casaos/www -czf ../www/www.tgz .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ip-387-ifupdown-build
+          path: www
+
   measure:
-    needs: legs
+    needs: [legs, build]
     name: ${{ matrix.leg }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -63,13 +102,13 @@ jobs:
           sudo mkdir -p /opt/dm387
 
       - name: A cloud image
-        if: ${{ matrix.leg != 'iso13' }}
+        if: ${{ !contains(matrix.leg, 'iso13') && matrix.leg != 'proof13' }}
         timeout-minutes: 15
         run: |
           set -euo pipefail
           case "${LEG}" in
-            deb11) d=bullseye n=11 ;;
-            deb12) d=bookworm n=12 ;;
+            deb11 | refuse11) d=bullseye n=11 ;;
+            deb12 | proof12) d=bookworm n=12 ;;
             *) d=trixie n=13 ;;
           esac
           base="https://cloud.debian.org/images/cloud/${d}/latest"; f="debian-${n}-genericcloud-amd64.qcow2"
@@ -82,7 +121,7 @@ jobs:
           cloud-localds -N network-config seed.img user-data meta-data
 
       - name: Debian 13 by its own installer
-        if: ${{ matrix.leg == 'iso13' }}
+        if: ${{ matrix.leg == 'iso13' || matrix.leg == 'proof13' }}
         timeout-minutes: 45
         run: |
           set -euo pipefail
@@ -140,9 +179,19 @@ jobs:
             || { tail -c 3000 out/serial-install.log; exit 1; }
           tail -c 600 out/serial-install.log
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: ip-387-ifupdown-build
+          path: built
+
       - name: Measure
         timeout-minutes: 120
-        run: python3 scripts/ip-387-ifupdown/run.py "${LEG}"
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1 >/dev/null
+          cp scripts/ip-387-browser/walk.mjs walk.mjs
+          python3 -m http.server -d built --bind 192.168.77.1 8001 >/dev/null 2>&1 &
+          python3 scripts/ip-387-ifupdown/run.py "${LEG}"
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
