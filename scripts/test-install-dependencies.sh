@@ -28,7 +28,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Answer_Is_Yes Debian_Archive_Agreed Use_Debian_Archive Package_Install_Failed Docker_Failure_Cause Warn_Docker_On_Overlay Check_Docker_Install Check_Docker_Install_Final Update_Package_Resource; do
+for f in Answer_Is_Yes Debian_Archive_Agreed Use_Debian_Archive Package_Install_Failed Apt_Logged Docker_Failure_Cause Warn_Docker_On_Overlay Check_Docker_Install Check_Docker_Install_Final Update_Package_Resource; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
@@ -219,10 +219,10 @@ grep -q 'RECASAOS_DEBIAN_ARCHIVE' "${INSTALL_SH}" || fail "install.sh does not r
 grep -q -- '--use-debian-archive  ' "${INSTALL_SH}" || fail "--use-debian-archive is not in the usage text"
 
 # The one place install.sh asks apt for a dependency calls it.
-[[ "$(grep -c 'apt-get -y -qq install "\$packagesNeeded"' "${INSTALL_SH}")" -eq 1 ]] ||
-    fail "install.sh does not have exactly one apt-get install of \$packagesNeeded"
-grep -q 'LC_ALL=C ${sudo_cmd} apt-get -y -qq install "\$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
-    fail "the apt-get install of \$packagesNeeded does not keep its errors and call Package_Install_Failed on failure"
+[[ "$(grep -c 'install "\$packagesNeeded" --no-upgrade' "${INSTALL_SH}")" -eq 1 ]] ||
+    fail "install.sh does not have exactly one apt install of \$packagesNeeded"
+grep -q 'Apt_Logged -y -qq install "\$packagesNeeded" --no-upgrade || Package_Install_Failed "\$packagesNeeded"' "${INSTALL_SH}" ||
+    fail "the apt install of \$packagesNeeded does not keep its errors and call Package_Install_Failed on failure"
 
 # The cause of a dependency apt could not install: a word from what apt said, in the log
 # Install_Depends kept, never its text.
@@ -243,6 +243,18 @@ fresh
     fail "a dependency apt does not know is not package_not_found"
 [[ "$(cause_said 'E: Sub-process /usr/bin/dpkg returned an error code (1)')" == cause=other ]] ||
     fail "a dependency that failed for no known reason is not other"
+# Apt_Logged: apt's errors are all in the log when it returns, a slow tee too, and only
+# those of this try: the log is emptied first
+DOCKER_STEP_LOG="${WORK}/apt-errors.log"
+echo "E: an older try" >"${DOCKER_STEP_LOG}"
+(
+    apt-get() { echo "E: Could not get lock /var/lib/dpkg/lock-frontend" >&2; return 100; }
+    tee() { sleep 0.5; command tee "$@"; }
+    Apt_Logged -y install udevil 2>/dev/null
+) && fail "Apt_Logged did not return apt's failure"
+[[ "$(cat "${DOCKER_STEP_LOG}")" == "E: Could not get lock /var/lib/dpkg/lock-frontend" ]] ||
+    fail "Apt_Logged returned before its tee wrote, or kept an older try: $(cat "${DOCKER_STEP_LOG}")"
+unset DOCKER_STEP_LOG
 echo "ok: a dependency apt could not install names its cause"
 
 # Docker already on the box: said plainly when it is too old or does not answer, left

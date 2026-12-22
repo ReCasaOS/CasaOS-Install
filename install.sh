@@ -1118,6 +1118,17 @@ Use_Debian_Archive() {
     return 0
 }
 
+# apt-get "$@", its stdout on the terminal (a package may ask a question there), its
+# errors shown and kept in DOCKER_STEP_LOG, emptied first, in English: the words
+# Docker_Failure_Cause knows. Returns once its tee has written all of them.
+Apt_Logged() {
+    local status=0
+    : >"${DOCKER_STEP_LOG:-/dev/null}"
+    LC_ALL=C ${sudo_cmd} apt-get "$@" 2> >(tee "${DOCKER_STEP_LOG:-/dev/null}" >&2) || status=$?
+    wait "$!" 2>/dev/null || true
+    return "${status}"
+}
+
 Package_Install_Failed() {
     local package="$1" why="" cause_is_404=0 tried=0
     ColorReset
@@ -1130,7 +1141,7 @@ Package_Install_Failed() {
     if ((cause_is_404)); then
         if Debian_Archive_Agreed "$package" && Use_Debian_Archive; then
             # its errors replace the first try's: the cause is the one of the last try
-            if LC_ALL=C ${sudo_cmd} apt-get -y -qq install "$package" --no-upgrade 2> >(tee "${DOCKER_STEP_LOG:-/dev/null}" >&2); then
+            if Apt_Logged -y -qq install "$package" --no-upgrade; then
                 return 0
             fi
             tried=1
@@ -1147,8 +1158,7 @@ Package_Install_Failed() {
     else
         Show 3 "apt could not install \e[33m$package \e[0m: its message is above. If it says 404 Not Found, a repository of this system lists packages it no longer serves, which is what a release out of support looks like. Move to a supported release, or point apt at the distribution's archive, then run this installer again."
     fi
-    # the words of apt's first try, kept by Install_Depends: its tee is waited for first
-    [[ -z "${!:-}" ]] || wait "$!" 2>/dev/null || true
+    # the words of apt's last try, kept by Apt_Logged
     INSTALL_CAUSE="$(Docker_Failure_Cause "${DOCKER_STEP_LOG:-}")"
     Show 1 "Dependency \e[33m$package \e[0mcould not be installed."
 }
@@ -1254,11 +1264,9 @@ Install_Depends() {
             if [ -x "$(command -v apk)" ]; then
                 ${sudo_cmd} apk add --no-cache "$packagesNeeded" || true
             elif [ -x "$(command -v apt-get)" ]; then
-                # apt's errors (its stderr) are kept for Package_Install_Failed's cause, one log
-                # for the run; its stdout stays the terminal, where a package may ask a question
-                # in English, the words Docker_Failure_Cause knows; emptied for each package
-                if [[ -n "${DOCKER_STEP_LOG:-}" ]]; then : >"${DOCKER_STEP_LOG}"; else DOCKER_STEP_LOG="$(mktemp)"; fi
-                LC_ALL=C ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade 2> >(tee -a "${DOCKER_STEP_LOG}" >&2) || Package_Install_Failed "$packagesNeeded"
+                # apt's errors are kept for Package_Install_Failed's cause; one log for the run
+                [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)"
+                Apt_Logged -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
                 ${sudo_cmd} dnf install -y "$packagesNeeded" || {
                     INSTALL_CAUSE=package_install_failed
