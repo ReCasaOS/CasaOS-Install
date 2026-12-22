@@ -41,9 +41,15 @@ await api(OLD, 'POST', '/v1/users/register', { username: USER, password: PASS, k
 
 // as a person's Chrome: without Playwright's automation switch, which also turns off the reload of error pages
 const browser = await chromium.launch({ channel: 'chrome', headless: false, ignoreDefaultArgs: ['--enable-automation'] })
-const context = await browser.newContext({ viewport: { width: 1360, height: 860 }, locale: 'en-US', colorScheme: 'dark' })
+const context = await browser.newContext({ viewport: { width: 1360, height: 960 }, deviceScaleFactor: 2, locale: 'en-US', colorScheme: 'dark' })
 let page
 const shot = async name => page.screenshot({ path: `out/${name}.png`, timeout: 10000 }).catch(e => log(`no picture ${name}: ${e.message.split('\n')[0]}`))
+// a picture for the documentation: the window alone, once it stopped moving
+async function docShot(name, css) {
+	await sleep(1200)
+	await page.evaluate(() => document.activeElement?.blur())
+	await page.locator(css).first().screenshot({ path: `out/doc-${name}.png`, timeout: 10000 }).catch(e => log(`no picture ${name}: ${e.message.split('\n')[0]}`))
+}
 async function open(ip) {
 	page = await context.newPage()
 	page.on('framenavigated', f => f === page.mainFrame() && log(`the page is ${f.url()}`))
@@ -84,10 +90,12 @@ async function change(name) {
 	await page.locator('[data-na-prefix]').fill('24')
 	await page.locator('[data-na-gateway]').fill(gateway)
 	await page.locator('[data-na-dns="0"]').fill(gateway)
+	if (name === 'keep') await docShot('form', '.network-address')
 	await page.locator('[data-na-apply]').click()
 	await page.locator('[data-na-confirm]').waitFor()
 	await page.locator('[data-na-understood]').click()
 	await shot(`${name}-2-confirm`)
+	if (name === 'keep') await docShot('warnings', '.network-address')
 	await page.locator('[data-na-go]').click()
 	await page.locator('[data-na-trial]').waitFor({ timeout: 30000 })
 	log('the change is accepted, the countdown runs')
@@ -139,6 +147,7 @@ async function main() {
 	await openWindow()
 	check('drop: the window tells it went back', await page.locator('[data-na-banner]').isVisible())
 	await shot('drop-7-banner')
+	await docShot('went-back', '.network-address')
 	await page.close()
 
 	// 2. kept from the confirm page
@@ -146,6 +155,7 @@ async function main() {
 	await signIn(OLD)
 	await change('keep')
 	if (!await arrive('keep')) return
+	await docShot('confirm-page', '[data-nc-panel]')
 	await page.locator('[data-nc-keep]').click()
 	check('keep: the page says it is kept', await page.locator('[data-nc-kept]').waitFor({ timeout: 20000 }).then(() => true, () => false))
 	await shot('keep-6-kept')
@@ -163,6 +173,44 @@ async function main() {
 	const list = (await api(NEW, 'GET', '/v1/sys/network/ipv4', null, token)).body.data
 	const card = list.interfaces.find(i => i.address === NEW)
 	check('keep: the box lists the fixed address, no trial left', card?.method === 'static' && list.trial === null, `${card?.manager}`)
+
+	// 3. Go back now, then DHCP again: the address is the router's to give, so the link's end is copied by hand
+	await page.close()
+	await open(NEW)
+	await signIn(NEW)
+	const dhcp = async () => {
+		await openWindow()
+		await page.locator('[data-na-dhcp-radio]').check({ force: true })
+		await page.locator('[data-na-apply]').click()
+		await page.locator('[data-na-understood]').click()
+		await page.locator('[data-na-go]').click()
+		await page.locator('[data-na-dhcp]').waitFor({ timeout: 30000 })
+	}
+	await dhcp()
+	await page.locator('[data-na-revert]').click()
+	await sleep(15000)
+	log(`after Go back now the window says: ${(await page.locator('.network-address .modal-card-body').innerText()).replace(/\s+/g, ' ')}`)
+	check('go back now: the box is at the fixed address', await until('the fixed address answers', () => answers(NEW), 60))
+	await page.close()
+	await open(NEW)
+	await signIn(NEW)
+	await dhcp()
+	const fragment = (await page.locator('[data-na-fragment]').innerText()).trim()
+	await page.locator('[data-na-fragment]').evaluate(e => (e.textContent = e.textContent.replace(/id=[^&]*&code=.*/, 'id=…&code=…')))
+	await docShot('dhcp', '.network-address')
+	const lease = () => execSync("sudo sed -nE 's/.*DHCPACK\\(br387\\) ([0-9.]+) 52:54:00:12:34:56.*/\\1/p' /tmp/dnsmasq387.log | tail -1").toString().trim()
+	check('dhcp: the box answers at an address of the router', await until('the leased address answers', () => lease() && lease() !== NEW && answers(lease()), 60), lease())
+	const back = lease()
+	await page.goto(`http://${back}/${fragment}`)
+	check('dhcp: the copied end of the link opens the confirm page', await page.locator('[data-nc-ask]').waitFor({ timeout: 20000 }).then(() => true, () => false))
+	await page.locator('[data-nc-keep]').click()
+	check('dhcp: kept', await page.locator('[data-nc-kept]').waitFor({ timeout: 20000 }).then(() => true, () => false))
+	log('four minutes, past every timer')
+	await sleep(240000)
+	const t2 = (await api(back, 'POST', '/v1/users/login', { username: USER, password: PASS })).body.data.token.access_token
+	const l2 = (await api(back, 'GET', '/v1/sys/network/ipv4', null, t2)).body.data
+	check('dhcp: the box lists DHCP, no trial left', l2.interfaces.find(i => i.address === back)?.method === 'dhcp' && l2.trial === null)
+	check('dhcp: the fixed address is gone', !answers(NEW))
 	result.finished = true
 }
 
