@@ -473,6 +473,10 @@ Undo_Machine_Settings() {
 Uninstall_Casaos() {
 
     for SERVICE in "${CASA_SERVICES[@]}"; do
+        # an rclone service of dinit that ReCasaOS did not write is left alone
+        if [[ ${SERVICE} == rclone.service && -f /etc/dinit.d/rclone ]] && ! grep -q '^# ReCasaOS' /etc/dinit.d/rclone; then
+            continue
+        fi
         Show 2 "Stopping ${SERVICE}..."
         systemctl stop "${SERVICE}" || Show 3 "Service ${SERVICE} does not exist."
         systemctl disable "${SERVICE}" || Show 3 "Service ${SERVICE} does not exist."
@@ -505,6 +509,16 @@ Uninstall_Casaos() {
 
     if [[ -f ${CASA_ADDON2} ]]; then
         ${sudo_cmd} rm -rf ${CASA_ADDON2}
+    fi
+
+    # Artix with dinit: what the installer wrote in the place of systemd
+    if grep -q 'over dinitctl' /usr/bin/systemctl 2>/dev/null; then
+        for SERVICE in casaos-wsdd casaos-local-storage-first casaos-update-undo casaos-gateway casaos-message-bus casaos-user-service casaos-local-storage casaos-app-management casaos rclone; do
+            grep -q '^# ReCasaOS' "/etc/dinit.d/${SERVICE}" 2>/dev/null || continue
+            systemctl disable --now "${SERVICE}" >/dev/null 2>&1 || true
+            ${sudo_cmd} rm -f "/etc/dinit.d/${SERVICE}" "/etc/dinit.d/boot.d/${SERVICE}"
+        done
+        ${sudo_cmd} rm -f /usr/bin/systemctl /usr/bin/systemd-run
     fi
 
     # written by an update, outside the release's files: the way back at start

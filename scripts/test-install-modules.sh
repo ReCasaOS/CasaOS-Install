@@ -85,7 +85,8 @@ n_starting="$(line_of 'Show 2 "Starting ${SERVICE}..."')"
 [ "$(grep -c '^Update_Installed_Modules$' "${INSTALL_SH}")" -eq 1 ] && [ "$(line_of '^Update_Installed_Modules$')" = "$(($(line_of '^Install_Modules$') + 1))" ] ||
     fail "Update_Installed_Modules is not called once, on the line after Install_Modules"
 [ "$(grep -c '^Validate_Module_Request$' "${INSTALL_SH}")" -eq 1 ] || fail "Validate_Module_Request is not called exactly once"
-n_done="$(grep -n '^done$' "${INSTALL_SH}" | head -n 1 | cut -d: -f1)"
+# the end of the option loop: a script written by install.sh has 'done' lines of its own
+n_done="$(awk '/^while getopts/ { loop = 1 } loop && /^done$/ { print NR; exit }' "${INSTALL_SH}")"
 n_validate="$(line_of '^Validate_Module_Request$')"
 n_detach="$(line_of '^Detach_From_CasaOS_Service$')"
 [ -n "${n_done}" ] && [ "${n_validate}" = "$((n_done + 1))" ] && [ "${n_validate}" -lt "${n_detach}" ] ||
