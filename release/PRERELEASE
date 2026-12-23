@@ -8,3 +8,4 @@ v0.5.341 adds a fixed IP address from the dashboard (CasaOS#387), proven in virt
 v0.5.342 fixes the confirm page and two labels of the fixed IP address (CasaOS#387) and removes the folders of drives that are gone (CasaOS#389), neither seen on a real box.
 v0.5.343 lists only the moved services in Update every app and moves the accounts service to echo v4.16.3 (CasaOS#363), neither seen on a real box.
 v0.5.344 lets the fixed IP address change a card that ifupdown manages (CasaOS#387), proven in virtual machines, never on a real box.
+v0.5.345 adds the choice to stay signed in and a box setting that ends sessions with the browser (CasaOS#394), and names the cause of failed installs; none of it seen in a real browser or on a real box.
