@@ -2,6 +2,27 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.345] - 2026-12-23
+
+Components: CasaOS-UserService `v0.4.50` (was `v0.4.49`), CasaOS-UI `v0.4.355` (was `v0.4.354`). The others as in v0.5.344.
+
+Docs: none yet.
+
+### Added
+
+- **Keep me signed in on this device** ([ReCasaOS/CasaOS#394](https://github.com/ReCasaOS/CasaOS/issues/394)). The login page has a new box, ticked as before. Untick it on a computer that is not yours: the session then lives in that tab only, closing the tab or the window ends it, and the box forgets it after 12 hours without use instead of seven days. A reload keeps the session. Password, passkey, 2FA and recovery code sign-ins all follow the box. Thanks to @trolles.
+- **End the session when the browser closes, for the whole box** ([ReCasaOS/CasaOS#394](https://github.com/ReCasaOS/CasaOS/issues/394)). An admin can turn it on in **Settings → System**: the login page no longer offers to stay signed in, and every new session ends with the browser and after 12 hours without use. Sessions already open when it is turned on are not affected; **Sign out everywhere else**, in the Account menu, ends those of an account.
+
+### Changed
+
+- **A failed install or update names its cause in the anonymous statistics** ([ReCasaOS/CasaOS-Install#693](https://github.com/ReCasaOS/CasaOS-Install/pull/693)). Nearly every step that can stop the installer now says why in one word (not enough memory, a full disk, a package that could not be found, a machine restarted during the update...), never a path, a host name or an error's text. Several steps said nothing until now.
+
+### Fixed
+
+- **The memory check no longer needs `free`.** On a minimal system without the procps package, the installer read no memory at all and stopped; it now reads `/proc/meminfo`.
+- **The downloaded packages are removed at the end of an install.** They stayed in the temporary folder until the next run, where they counted against that run's disk check.
+- **A late answer no longer brings a session back after a sign-out.** An account change (password, 2FA, passkey) answered after the person had signed out could write its session back in the browser.
+
 ## [0.5.344] - 2026-12-22
 
 Components: CasaOS `v0.4.180` (was `v0.4.179`), CasaOS-UI `v0.4.354` (was `v0.4.353`). The others as in v0.5.343.
@@ -16,6 +37,8 @@ Docs: ReCasaOS/docs#55 and ReCasaOS/docs#56 (a fixed IP address, ifupdown includ
 ### Fixed
 
 - **`casaos network apply` says what it waits for** when a change fails and the old setting is not back at the first try; it used to stay silent while it tried again.
+
+install check: passed (run 51084649564)
 
 ## [0.5.343] - 2026-12-22
 
