@@ -480,6 +480,9 @@ no_network=Err:1 http://deb.debian.org/debian trixie InRelease  Temporary failur
 apt_source_error=E: The repository 'https://ppa.example.org/x noble Release' does not have a Release file.
 apt_source_error=W: GPG error: https://repo.example.org stable InRelease: The following signatures couldn't be verified because the public key is not available: NO_PUBKEY 1234ABCD
 apt_dependencies=E: Unable to correct problems, you have held broken packages.
+disk_full=E: Write error - write (28: No space left on device)
+package_not_found=E: Unable to locate package udevil
+package_not_found=E: Package 'ntfs-3g' has no installation candidate
 other=E: Sub-process /usr/bin/dpkg returned an error code (1)
 EOF
 printf 'nothing\n' >"${WORK}/step.log"

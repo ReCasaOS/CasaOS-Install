@@ -65,8 +65,10 @@ pass "the placeholder, the catalogue directory and the assistant are where the i
 [ "$(grep -c '^CORE_INSTALLED_NOW=0$' "${INSTALL_SH}")" -eq 1 ] || fail "CORE_INSTALLED_NOW does not start at 0, once"
 [ "$(grep -c 'CORE_INSTALLED_NOW=1' "${INSTALL_SH}")" -eq 1 ] || fail "CORE_INSTALLED_NOW is not set to 1 in exactly one place"
 n_copy="$(grep -nF 'cp -rf "${SYSROOT_DIR}"/* / ||' "${INSTALL_SH}" | head -n 1 | cut -d: -f1)"
+# the copy's failure is a block of its own ({ ... }): the flag follows its closing brace
+n_end="$(awk -v from="${n_copy:-0}" 'NR > from && /^    }$/ { print NR; exit }' "${INSTALL_SH}")"
 n_flag="$(grep -n 'CORE_INSTALLED_NOW=1' "${INSTALL_SH}" | head -n 1 | cut -d: -f1)"
-[ -n "${n_copy}" ] && [ "${n_flag}" = "$((n_copy + 1))" ] ||
+[ -n "${n_copy}" ] && [ -n "${n_end}" ] && [ "${n_flag}" = "$((n_end + 1))" ] ||
     fail "CORE_INSTALLED_NOW is not set to 1 by the line that follows the copy of the release onto the machine"
 pass "the oldest core that has 'module' is one placeholder, and the flag of the core put in place is set where the core is"
 

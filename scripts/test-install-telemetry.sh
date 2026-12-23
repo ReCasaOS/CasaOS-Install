@@ -277,10 +277,12 @@ done
 echo "ok: INSTALL_STAGE is set before each step, in words the core takes and the README lists"
 
 # INSTALL_CAUSE: every word install.sh can leave in update-failed, set by hand or named by
-# Docker_Failure_Cause, is one the core takes and the README lists.
+# Docker_Failure_Cause or Disk_Full_Or, is one the core takes and the README lists.
 causes="$({
     grep -oE 'INSTALL_CAUSE=[a-z_]+' "${INSTALL_SH}" | sed 's/.*=//'
     sed -n '/^Docker_Failure_Cause() {$/,/^}$/p' "${INSTALL_SH}" | grep -oE 'echo [a-z_]+' | sed 's/echo //'
+    grep -oE 'Disk_Full_Or [a-z_]+' "${INSTALL_SH}" | sed 's/.* //'
+    sed -n '/^Disk_Full_Or() {$/,/^}$/p' "${INSTALL_SH}" | grep -oE 'echo [a-z_]+' | sed 's/echo //'
 } | sort -u)"
 [[ "$(wc -w <<<"${causes}")" -ge 10 ]] || fail "install.sh names too few causes: ${causes}"
 for cause in ${causes}; do
@@ -357,3 +359,41 @@ PREVIOUS_RELEASE=v0.5.299 INSTALL_CAUSE="$(Download_Failure_Cause 4)" Write_Upda
 # the run says nothing about the statistics at its end
 ! grep -q '^Telemetry_Notice' "${INSTALL_SH}" || fail "install.sh still has a closing notice about the statistics"
 echo "ok: a failed download names its cause by wget's status, and the run ends without a notice about the statistics"
+
+# The machine's checks name what stopped them. Show 1 ends the run as install.sh's does.
+for f in Check_Memory Check_Disk Disk_Full_Or; do
+    eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
+    declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
+done
+# cause_of <command...>: the cause a failing check leaves, or "passed"
+cause_of() {
+    (
+        Show() { if (($1 == 1)); then echo "${INSTALL_CAUSE:-none}" >&3; exit 1; fi; }
+        INSTALL_CAUSE=""
+        "$@" >/dev/null
+        echo passed
+    ) 3>&1 || true
+}
+MINIMUM_MEMORY=400
+[[ "$(PHYSICAL_MEMORY=300 cause_of Check_Memory)" == memory_low ]] || fail "300 MB of memory is not memory_low"
+[[ "$(PHYSICAL_MEMORY=1990 cause_of Check_Memory)" == passed ]] || fail "1990 MB of memory did not pass"
+# where /proc/meminfo is read, the memory is a number: an empty one read as 0 MB
+if [[ -r /proc/meminfo ]]; then
+    mem="$(eval "$(grep -E '^PHYSICAL_MEMORY=' "${INSTALL_SH}")"; echo "${PHYSICAL_MEMORY}")"
+    [[ "${mem}" =~ ^[0-9]+$ ]] && ((mem > 0)) || fail "install.sh reads the memory as '${mem}'"
+fi
+MINIMUM_DISK_SIZE_GB=5
+Can_Ask() { return 1; }
+[[ "$(FREE_DISK_GB=0 cause_of Check_Disk)" == disk_full ]] || fail "under 1 GB free with nobody to ask is not disk_full"
+[[ "$(FREE_DISK_GB=3 cause_of Check_Disk)" == passed ]] || fail "3 GB free with nobody to ask did not go on"
+grep -q 'INSTALL_CAUSE=disk_low_declined' <<<"$(declare -f Check_Disk)" || fail "a No to the disk warning names no cause"
+# Disk_Full_Or: disk_full under 100 MB left on the path's file system, else the word given
+mkdir -p "${WORK}/df-bin"
+df_says() { printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\necho "/dev/root 1000000 900000 %s 90%% /"\n' "$1" >"${WORK}/df-bin/df"; chmod +x "${WORK}/df-bin/df"; }
+df_says 50000
+[[ "$(PATH="${WORK}/df-bin:${PATH}" Disk_Full_Or copy_failed /)" == disk_full ]] || fail "50 MB left is not disk_full"
+df_says 500000
+[[ "$(PATH="${WORK}/df-bin:${PATH}" Disk_Full_Or copy_failed /)" == copy_failed ]] || fail "500 MB left is not the word given"
+printf '#!/bin/sh\nexit 1\n' >"${WORK}/df-bin/df"
+[[ "$(PATH="${WORK}/df-bin:${PATH}" Disk_Full_Or copy_failed /)" == copy_failed ]] || fail "a df that fails is not the word given"
+echo "ok: the machine's checks and a copy on a full disk name their cause"

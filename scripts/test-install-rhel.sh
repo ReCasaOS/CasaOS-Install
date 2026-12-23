@@ -27,7 +27,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Is_RHEL_Family Is_Rocky_Or_Alma Update_Package_Resource Install_Depends Check_Dependency_Installation Verify_Fork_Package Enable_EPEL Install_Mergerfs_Rpm; do
+for f in Is_RHEL_Family Is_Rocky_Or_Alma Update_Package_Resource Apt_Logged Install_Depends Check_Dependency_Installation Verify_Fork_Package Enable_EPEL Install_Mergerfs_Rpm; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done

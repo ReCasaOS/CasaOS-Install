@@ -53,7 +53,9 @@ readonly CASA_DEPANDS_PACKAGE=('wget' 'curl' 'smartmontools' 'parted' 'ntfs-3g' 
 readonly CASA_DEPANDS_COMMAND=('wget' 'curl' 'smartctl' 'parted' 'ntfs-3g' 'netstat' 'udevil' 'smbd' 'mount.cifs' 'mount.mergerfs' 'unzip' 'bzip2' 'git')
 
 # SYSTEM INFO
-PHYSICAL_MEMORY=$(LC_ALL=C free -m | awk '/Mem:/ { print $2 }')
+# from the kernel, as free's total: a system without procps (a minimal image) has no free,
+# and an empty value was read as 0 MB, which stopped the install at the memory check
+PHYSICAL_MEMORY=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null)
 readonly PHYSICAL_MEMORY
 
 FREE_DISK_BYTES=$(LC_ALL=C df -P / | tail -n 1 | awk '{print $4}')
@@ -194,6 +196,8 @@ TARGET_ARCH=""
 CASAOS_APP_MANAGEMENT_SHA256=""
 CASAOS_CORE_SHA256=""
 TMP_ROOT=/tmp/casaos-installer
+# made by this run only (DownloadAndInstallCasaOS): one inherited from the caller is never removed
+TMP_DIR=""
 # Where the App Store catalogue is fetched from. Set it on the install line to use a
 # mirror -- curl <install.sh> | sudo CASA_DOWNLOAD_DOMAIN=https://mirror/ bash -- rather
 # than being geo-located: this script used to curl a geo-IP service to guess it.
@@ -253,8 +257,8 @@ INSTALL_STAGE=""
 # why the step failed, when the installer can tell: a word of the README's list, never
 # the text of an error, which update-failed carries as cause
 INSTALL_CAUSE=""
-# what apt, curl and get.docker.com said during the Docker step (Run_Logged), for
-# Docker_Failure_Cause; removed by onExit
+# what apt, curl and get.docker.com said during the Docker step, and apt during the
+# dependencies' (Run_Logged), for Docker_Failure_Cause; removed by onExit
 DOCKER_STEP_LOG=""
 # What an update is about to change is kept here until the services' check has
 # passed (Save_For_Undo), and put back if the update fails (Undo_Update). Under
@@ -394,7 +398,9 @@ mkdir -p "$(dirname "${CASAOS_UPDATE_LOG}")"
         echo "Not all of it could be put back."
         undo=partly
     fi
-    # for the anonymous statistics, as onExit would have said it
+    # for the anonymous statistics, as onExit would have said it, with how the run was cut
+    INSTALL_CAUSE=update_killed
+    ((!UNDO_AT_BOOT)) || INSTALL_CAUSE=machine_restarted
     Write_Update_Failed_Marker interrupted "${undo}"
     if ((!UNDO_AT_BOOT)); then
         for service in "${CASA_SERVICES[@]}"; do
@@ -619,6 +625,7 @@ Show() {
 # changes anything. An install typed by hand installs it as before.
 Refuse_Docker_Install_On_Update() {
     if [[ "${CASAOS_INSTALLER_DETACHED:-0}" == "1" && ! -x "$(command -v docker)" ]]; then
+        INSTALL_CAUSE=docker_missing
         Show 1 "Docker is missing on this box: install Docker, then update ReCasaOS from a terminal."
     fi
 }
@@ -642,17 +649,33 @@ Detach_From_CasaOS_Service() {
     # fetch an installer again. A file sourced by `bash -c 'source …'` has $0 bash
     # and is taken as a pipe too.
     if [[ "${BASH_SOURCE[0]}" != "$0" || ! -f "$0" ]]; then
+        INSTALL_CAUSE=core_too_old
         Show 1 "This box's ReCasaOS is too old to update itself from the dashboard: update it from a terminal with the install command."
     fi
 
-    command -v systemd-run >/dev/null 2>&1 || Show 1 "systemd-run is required for in-app updates"
-    ${sudo_cmd} install -d -m 0755 "$(dirname "${CASAOS_UPDATE_LOG}")" || Show 1 "Failed to prepare CasaOS update log directory"
-    ${sudo_cmd} touch "${CASAOS_UPDATE_LOG}" || Show 1 "Failed to prepare CasaOS update log"
+    command -v systemd-run >/dev/null 2>&1 || {
+        INSTALL_CAUSE=detach_failed
+        Show 1 "systemd-run is required for in-app updates"
+    }
+    ${sudo_cmd} install -d -m 0755 "$(dirname "${CASAOS_UPDATE_LOG}")" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare CasaOS update log directory"
+    }
+    ${sudo_cmd} touch "${CASAOS_UPDATE_LOG}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare CasaOS update log"
+    }
 
     # Whoever started this file may remove it once it is handed over: the unit
     # runs a copy that only root can read or change.
-    ${sudo_cmd} install -d -m 0700 "$(dirname "${CASAOS_DETACHED_INSTALLER}")" || Show 1 "Failed to prepare the directory of the detached update"
-    ${sudo_cmd} install -m 0700 "$0" "${CASAOS_DETACHED_INSTALLER}" || Show 1 "Failed to copy the installer for the detached update"
+    ${sudo_cmd} install -d -m 0700 "$(dirname "${CASAOS_DETACHED_INSTALLER}")" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to prepare the directory of the detached update"
+    }
+    ${sudo_cmd} install -m 0700 "$0" "${CASAOS_DETACHED_INSTALLER}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or detach_failed /)"
+        Show 1 "Failed to copy the installer for the detached update"
+    }
 
     release_unit=${CASAOS_INSTALL_RELEASE_TAG//./-}
     update_unit="casaos-update-${release_unit}-$(date +%s)-$$"
@@ -684,6 +707,7 @@ Detach_From_CasaOS_Service() {
         --property="ExecStopPost=-/bin/bash ${CASA_UNDO_DIR}/undo-at-boot.sh --now" \
         "${opt_out_env[@]}" \
         /bin/bash -c "${detached_command}"; then
+        INSTALL_CAUSE=detach_failed
         Show 1 "Failed to detach the in-app update from casaos.service"
     fi
 
@@ -775,6 +799,7 @@ Check_Arch() {
         CASAOS_LOCAL_STORAGE_SHA256="${CASAOS_LOCAL_STORAGE_SHA256_ARM7}"
         ;;
     *)
+        INSTALL_CAUSE=arch_unsupported
         Show 1 "Aborted, unsupported or unknown architecture: $UNAME_M"
         exit 1
         ;;
@@ -865,6 +890,7 @@ Check_Distribution() {
     fi
     if [[ -n "${refusal}" ]]; then
         if [[ "$(Previous_Release)" == new ]]; then
+            INSTALL_CAUSE=distribution_unsupported
             Show 1 "${refusal}"
             exit 1
         fi
@@ -892,10 +918,12 @@ Check_Distribution() {
     *raspbian*) ;;
 
     *openwrt*)
+        INSTALL_CAUSE=distribution_unsupported
         Show 1 "Aborted, OpenWrt cannot be installed using this script."
         exit 1
         ;;
     *alpine*)
+        INSTALL_CAUSE=distribution_unsupported
         Show 1 "Aborted, Alpine installation is not yet supported."
         exit 1
         ;;
@@ -935,6 +963,7 @@ Check_OS() {
     if [[ $UNAME_U == *Linux* ]]; then
         Show 0 "Your System is : $UNAME_U"
     else
+        INSTALL_CAUSE=os_unsupported
         Show 1 "This script is only for Linux."
         exit 1
     fi
@@ -943,6 +972,7 @@ Check_OS() {
 # 4 Check Memory
 Check_Memory() {
     if [[ "${PHYSICAL_MEMORY}" -lt "${MINIMUM_MEMORY}" ]]; then
+        INSTALL_CAUSE=memory_low
         Show 1 "requires atleast 400MB physical memory."
         exit 1
     fi
@@ -961,6 +991,7 @@ Check_Disk() {
         if ! Can_Ask; then
             # nobody to ask, and nothing is changed yet: under 1GB an update would stop halfway, its services down
             if [[ "${FREE_DISK_GB}" -lt 1 ]]; then
+                INSTALL_CAUSE=disk_full
                 Show 1 "Less than 1GB of free disk space. Free some room, then run this again."
             fi
             Show 3 "Recommended free disk space is greater than ${MINIMUM_DISK_SIZE_GB}GB, current free disk space is ${FREE_DISK_GB}GB. There is no terminal to ask on: going on."
@@ -974,6 +1005,7 @@ Check_Disk() {
                 break
                 ;;
             [nN][oO] | [nN])
+                INSTALL_CAUSE=disk_low_declined
                 Show 1 "Already exited the installation."
                 exit 1
                 ;;
@@ -1104,18 +1136,30 @@ Use_Debian_Archive() {
     return 0
 }
 
+# apt-get "$@", its stdout on the terminal (a package may ask a question there), its
+# errors shown and kept in DOCKER_STEP_LOG, emptied first, in English: the words
+# Docker_Failure_Cause knows. Returns once its tee has written all of them.
+Apt_Logged() {
+    local status=0
+    : >"${DOCKER_STEP_LOG:-/dev/null}"
+    LC_ALL=C ${sudo_cmd} apt-get "$@" 2> >(tee "${DOCKER_STEP_LOG:-/dev/null}" >&2) || status=$?
+    wait "$!" 2>/dev/null || true
+    return "${status}"
+}
+
 Package_Install_Failed() {
     local package="$1" why="" cause_is_404=0 tried=0
     ColorReset
     if [[ "${ID:-}" == debian && "${VERSION_ID:-}" == 11 ]]; then
         # look at what apt says for this package, not at the system's age: a lock,
         # a full disk or a network failure is not this and must not move the sources
-        why="$(${sudo_cmd} apt-get -y -qq --download-only install "$package" --no-upgrade 2>&1)" || true
+        why="$(LC_ALL=C ${sudo_cmd} apt-get -y -qq --download-only install "$package" --no-upgrade 2>&1)" || true
         if grep -Eq '404 +Not Found' <<<"${why}"; then cause_is_404=1; fi
     fi
     if ((cause_is_404)); then
         if Debian_Archive_Agreed "$package" && Use_Debian_Archive; then
-            if ${sudo_cmd} apt-get -y -qq install "$package" --no-upgrade; then
+            # its errors replace the first try's: the cause is the one of the last try
+            if Apt_Logged -y -qq install "$package" --no-upgrade; then
                 return 0
             fi
             tried=1
@@ -1132,6 +1176,8 @@ Package_Install_Failed() {
     else
         Show 3 "apt could not install \e[33m$package \e[0m: its message is above. If it says 404 Not Found, a repository of this system lists packages it no longer serves, which is what a release out of support looks like. Move to a supported release, or point apt at the distribution's archive, then run this installer again."
     fi
+    # the words of apt's last try, kept by Apt_Logged
+    INSTALL_CAUSE="$(Docker_Failure_Cause "${DOCKER_STEP_LOG:-}")"
     Show 1 "Dependency \e[33m$package \e[0mcould not be installed."
 }
 
@@ -1141,7 +1187,10 @@ Enable_EPEL() {
         return 0
     fi
     GreyStart
-    ${sudo_cmd} dnf install -y epel-release || Show 1 "Could not enable EPEL, the extra repository of this family (ntfs-3g comes from it)."
+    ${sudo_cmd} dnf install -y epel-release || {
+        INSTALL_CAUSE=epel_unavailable
+        Show 1 "Could not enable EPEL, the extra repository of this family (ntfs-3g comes from it)."
+    }
     ColorReset
     Show 0 "EPEL, the extra repository of this family, is now enabled: ntfs-3g, snapraid and wsdd come from it."
 }
@@ -1160,37 +1209,57 @@ Install_Mergerfs_Rpm() {
     case "${machine}" in
     x86_64) arch="x86_64" ;;
     aarch64) arch="aarch64" ;;
-    *) Show 1 "mergerfs has no package for this architecture (${machine}) on this system." ;;
+    *)
+        INSTALL_CAUSE=mergerfs_not_packaged
+        Show 1 "mergerfs has no package for this architecture (${machine}) on this system."
+        ;;
     esac
     case "${el}-${arch}" in
     9-x86_64) sum="${MERGERFS_SHA256_EL9_X86_64}" ;;
     9-aarch64) sum="${MERGERFS_SHA256_EL9_AARCH64}" ;;
     10-x86_64) sum="${MERGERFS_SHA256_EL10_X86_64}" ;;
     10-aarch64) sum="${MERGERFS_SHA256_EL10_AARCH64}" ;;
-    *) Show 1 "mergerfs has no package for this system (version ${VERSION_ID:-unknown})." ;;
+    *)
+        INSTALL_CAUSE=mergerfs_not_packaged
+        Show 1 "mergerfs has no package for this system (version ${VERSION_ID:-unknown})."
+        ;;
     esac
 
     # this runs before the dependencies: wget, the first of them, may not be here yet
-    command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 ||
+    command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || {
+        INSTALL_CAUSE=no_downloader
         Show 1 "Neither curl nor wget is here to download mergerfs: install one of them and run this installer again."
+    }
 
     file="mergerfs-${MERGERFS_TAG}-1.el${el}.${arch}.rpm"
     url="${CASA_DOWNLOAD_DOMAIN}trapexit/mergerfs/releases/download/${MERGERFS_TAG}/${file}"
-    unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for mergerfs"
+    unpack="$(mktemp -d)" || {
+        INSTALL_CAUSE="$(Disk_Full_Or temp_dir_failed /tmp)"
+        Show 1 "Failed to create a temporary directory for mergerfs"
+    }
 
     Show 2 "Downloading mergerfs ${MERGERFS_TAG}..."
     GreyStart
     if command -v curl >/dev/null 2>&1; then
-        ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+        ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "${unpack}/${file}" "${url}" || {
+            INSTALL_CAUSE=mergerfs_download_failed
+            Show 1 "Failed to download mergerfs"
+        }
     else
-        ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || Show 1 "Failed to download mergerfs"
+        ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${file}" "${url}" || {
+            INSTALL_CAUSE="$(Download_Failure_Cause "$?")"
+            Show 1 "Failed to download mergerfs"
+        }
     fi
     ColorReset
 
     pushd "${unpack}" >/dev/null
     Verify_Fork_Package "${file}" "${sum}"
     GreyStart
-    ${sudo_cmd} dnf install -y "${unpack}/${file}" || Show 1 "Failed to install mergerfs"
+    ${sudo_cmd} dnf install -y "${unpack}/${file}" || {
+        INSTALL_CAUSE=package_install_failed
+        Show 1 "Failed to install mergerfs"
+    }
     ColorReset
     popd >/dev/null
     ${sudo_cmd} rm -rf "${unpack}"
@@ -1211,21 +1280,30 @@ Install_Depends() {
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
             Show 2 "Install the necessary dependencies: \e[33m$packagesNeeded \e[0m"
             GreyStart
+            # these package managers' failures are left to Check_Dependency_Installation,
+            # which names the package: under set -e they ended the install without a word
             if [ -x "$(command -v apk)" ]; then
-                ${sudo_cmd} apk add --no-cache "$packagesNeeded"
+                ${sudo_cmd} apk add --no-cache "$packagesNeeded" || true
             elif [ -x "$(command -v apt-get)" ]; then
-                ${sudo_cmd} apt-get -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
+                # apt's errors are kept for Package_Install_Failed's cause; one log for the run
+                # no temporary file (a full /tmp): Apt_Logged keeps nothing, and the cause is other
+                [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)" || DOCKER_STEP_LOG=""
+                Apt_Logged -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
-                ${sudo_cmd} dnf install -y "$packagesNeeded" || Show 1 "dnf could not install ${packagesNeeded}: its message is above. On Rocky Linux and AlmaLinux, ntfs-3g comes from EPEL (sudo dnf install epel-release)."
+                ${sudo_cmd} dnf install -y "$packagesNeeded" || {
+                    INSTALL_CAUSE=package_install_failed
+                    Show 1 "dnf could not install ${packagesNeeded}: its message is above. On Rocky Linux and AlmaLinux, ntfs-3g comes from EPEL (sudo dnf install epel-release)."
+                }
             elif [ -x "$(command -v zypper)" ]; then
-                ${sudo_cmd} zypper install "$packagesNeeded"
+                ${sudo_cmd} zypper install "$packagesNeeded" || true
             elif [ -x "$(command -v yum)" ]; then
-                ${sudo_cmd} yum install -y "$packagesNeeded"
+                ${sudo_cmd} yum install -y "$packagesNeeded" || true
             elif [ -x "$(command -v pacman)" ]; then
-                ${sudo_cmd} pacman -S "$packagesNeeded"
+                ${sudo_cmd} pacman -S "$packagesNeeded" || true
             elif [ -x "$(command -v paru)" ]; then
-                ${sudo_cmd} paru -S "$packagesNeeded"
+                ${sudo_cmd} paru -S "$packagesNeeded" || true
             else
+                INSTALL_CAUSE=no_package_manager
                 Show 1 "Package manager not found. You must manually install: \e[33m$packagesNeeded \e[0m"
             fi
             ColorReset
@@ -1239,6 +1317,7 @@ Check_Dependency_Installation() {
         if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
         if [[ ! -x $(${sudo_cmd} which "$cmd") ]]; then
             packagesNeeded=${CASA_DEPANDS_PACKAGE[i]}
+            INSTALL_CAUSE=dependency_missing
             Show 1 "Dependency \e[33m$packagesNeeded \e[0m installation failed, please try again manually!"
             exit 1
         fi
@@ -1367,8 +1446,21 @@ Download_Failure_Cause() {
     esac
 }
 
+# disk_full when the file system of $2 has less than 100 MB left, else $1: a copy or an
+# unpacking that fails on a full disk says so, whatever the command's own words were.
+Disk_Full_Or() {
+    local free
+    free="$(LC_ALL=C df -Pk "$2" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+    if [[ "${free}" =~ ^[0-9]+$ ]] && ((free < 102400)); then
+        echo disk_full
+    else
+        echo "$1"
+    fi
+}
+
 # The cause of a failed Docker install, a word, from what apt, curl or get.docker.com
-# said ($1, a log): the first that matches, in this order, else other.
+# said ($1, a log): the first that matches, in this order, else other. Also the cause
+# of a dependency apt could not install (Package_Install_Failed).
 Docker_Failure_Cause() {
     local log="$1"
     [[ -r "${log}" ]] || { echo other; return 0; }
@@ -1376,6 +1468,8 @@ Docker_Failure_Cause() {
         echo dpkg_locked
     elif grep -qiE 'dpkg was interrupted' "${log}"; then
         echo dpkg_interrupted
+    elif grep -qiE 'No space left on device' "${log}"; then
+        echo disk_full
     elif grep -qiE 'Unsupported distribution' "${log}"; then
         echo distribution_refused
     elif grep -qiE "Unable to locate package docker-ce|Package 'docker-ce' has no installation candidate" "${log}"; then
@@ -1388,6 +1482,8 @@ Docker_Failure_Cause() {
         echo apt_source_error
     elif grep -qiE 'held broken packages|Unmet dependencies' "${log}"; then
         echo apt_dependencies
+    elif grep -qiE 'Unable to locate package|has no installation candidate' "${log}"; then
+        echo package_not_found
     else
         echo other
     fi
@@ -1407,6 +1503,7 @@ Docker_Install_Failed() {
     no_network) why="names could not be resolved (no network, or no DNS). Check this machine's network" ;;
     apt_source_error) why="a package repository of this machine answered an error (above). Fix or remove it in /etc/apt/sources.list.d" ;;
     apt_dependencies) why="apt could not satisfy Docker's dependencies (above). Fix the packages it holds back" ;;
+    disk_full) why="the disk is full. Free some room" ;;
     *) why="the messages above say why. Fix that" ;;
     esac
     Show 1 "Docker could not be installed: ${why}, then run this installer again."
@@ -1469,6 +1566,7 @@ Fix_Kernel_Modules_Extra() {
         return 1
     fi
     if ! ${sudo_cmd} dnf install -y "kernel-modules-extra-${kernel}"; then
+        INSTALL_CAUSE=kernel_modules_mismatch
         Show 1 "Docker cannot start: the kernel modules it needs are installed for another kernel than the one running, and those of the running kernel could not be installed. Restart the machine, then run this installer again."
     fi
     ${sudo_cmd} systemctl restart docker
@@ -1559,10 +1657,10 @@ EOT
     fi
     # as at the refresh of the package lists: one source of the box's own that answers an
     # error does not stop the install, only Docker's packages missing does
-    if ! Run_Logged ${sudo_cmd} apt-get update; then
+    if ! LC_ALL=C Run_Logged ${sudo_cmd} apt-get update; then
         Show 3 "apt could not refresh every package list (see above): installing Docker with the lists it has."
     fi
-    Run_Logged ${sudo_cmd} apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    LC_ALL=C Run_Logged ${sudo_cmd} apt-get -y -qq -o DPkg::Lock::Timeout=300 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 }
 
 #Install Docker
@@ -1573,7 +1671,8 @@ Install_Docker() {
         ${sudo_cmd} mkdir -p "${PREFIX}/etc/apt/sources.list.d"
     fi
     local docker_status=0 base
-    DOCKER_STEP_LOG="$(mktemp)"
+    # the dependencies' step may have made it: emptied, so that only this step's words count
+    if [[ -n "${DOCKER_STEP_LOG:-}" ]]; then : >"${DOCKER_STEP_LOG}"; else DOCKER_STEP_LOG="$(mktemp)"; fi
     Is_RHEL_Family || Wait_For_Package_Manager
     GreyStart
     if [[ " ubuntu debian " == *" ${ID:-} "* && -n "${VERSION_CODENAME:-}" ]]; then
@@ -1610,7 +1709,8 @@ Install_Docker() {
 Run_Get_Docker() {
     (
         set -o pipefail
-        { ${sudo_cmd} curl -fsSL https://get.docker.com | bash; } 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
+        # in English: the apt it runs says what Docker_Failure_Cause reads
+        { ${sudo_cmd} curl -fsSL https://get.docker.com | LC_ALL=C bash; } 2>&1 | tee -a "${DOCKER_STEP_LOG:-/dev/null}"
     )
 }
 
@@ -1631,17 +1731,29 @@ Install_rclone_from_source() {
   local archive="rclone-${RCLONE_TAG}-linux-${RCLONE_ARCH}.zip"
   local url="${CASA_DOWNLOAD_DOMAIN}rclone/rclone/releases/download/${RCLONE_TAG}/${archive}"
   local unpack
-  unpack="$(mktemp -d)" || Show 1 "Failed to create a temporary directory for rclone"
+  unpack="$(mktemp -d)" || {
+    INSTALL_CAUSE="$(Disk_Full_Or temp_dir_failed /tmp)"
+    Show 1 "Failed to create a temporary directory for rclone"
+  }
 
   Show 2 "Downloading rclone ${RCLONE_TAG}..."
   GreyStart
-  ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}" || Show 1 "Failed to download rclone"
+  ${sudo_cmd} wget ${WGET_OPTS} ${WGET_PROGRESS} -O "${unpack}/${archive}" "${url}" || {
+    INSTALL_CAUSE="$(Download_Failure_Cause "$?")"
+    Show 1 "Failed to download rclone"
+  }
   ColorReset
 
   pushd "${unpack}" >/dev/null
   Verify_Fork_Package "${archive}" "${RCLONE_SHA256}"
-  ${sudo_cmd} unzip -q -o -j "${archive}" "rclone-${RCLONE_TAG}-linux-${RCLONE_ARCH}/rclone" -d . || Show 1 "Failed to extract rclone"
-  ${sudo_cmd} install -m 0755 -o root -g root rclone "${PREFIX}/usr/bin/rclone" || Show 1 "Failed to install rclone"
+  ${sudo_cmd} unzip -q -o -j "${archive}" "rclone-${RCLONE_TAG}-linux-${RCLONE_ARCH}/rclone" -d . || {
+    INSTALL_CAUSE="$(Disk_Full_Or extract_failed "${unpack}")"
+    Show 1 "Failed to extract rclone"
+  }
+  ${sudo_cmd} install -m 0755 -o root -g root rclone "${PREFIX}/usr/bin/rclone" || {
+    INSTALL_CAUSE="$(Disk_Full_Or copy_failed /)"
+    Show 1 "Failed to install rclone"
+  }
   popd >/dev/null
   ${sudo_cmd} rm -rf "${unpack}"
 
@@ -1850,19 +1962,29 @@ Configuration_Addons() {
         # GreyStart
         # Add a devmon user
         USERNAME=devmon
+        # each failure said and named: under set -e these ended the install without a word
         id ${USERNAME} &>/dev/null || {
-            ${sudo_cmd} useradd -M -u 300 ${USERNAME}
-            ${sudo_cmd} usermod -L ${USERNAME}
+            ${sudo_cmd} useradd -M -u 300 ${USERNAME} && ${sudo_cmd} usermod -L ${USERNAME}
+        } || {
+            INSTALL_CAUSE=devmon_user_failed
+            Show 1 "Could not add the devmon account that mounts USB drives (user id 300 may be taken): the lines above say why."
         }
 
-        ${sudo_cmd} sed -i '/exfat/s/, nonempty//g' "$PREFIX"${UDEVIL_CONF_PATH}
-        ${sudo_cmd} sed -i '/default_options/s/, noexec//g' "$PREFIX"${UDEVIL_CONF_PATH}
-        ${sudo_cmd} sed -i '/^ARGS/cARGS="--mount-options nosuid,nodev,noatime --ignore-label EFI"' "$PREFIX"${DEVMON_CONF_PATH}
+        {
+            ${sudo_cmd} sed -i '/exfat/s/, nonempty//g' "$PREFIX"${UDEVIL_CONF_PATH} &&
+                ${sudo_cmd} sed -i '/default_options/s/, noexec//g' "$PREFIX"${UDEVIL_CONF_PATH} &&
+                ${sudo_cmd} sed -i '/^ARGS/cARGS="--mount-options nosuid,nodev,noatime --ignore-label EFI"' "$PREFIX"${DEVMON_CONF_PATH}
+        } || {
+            INSTALL_CAUSE="$(Disk_Full_Or usb_mount_config_failed /)"
+            Show 1 "Could not set up the configuration of USB mounting (udevil, devmon): the lines above say why."
+        }
 
         # Add and start Devmon service
         GreyStart
-        ${sudo_cmd} systemctl enable devmon@devmon
-        ${sudo_cmd} systemctl start devmon@devmon
+        { ${sudo_cmd} systemctl enable devmon@devmon && ${sudo_cmd} systemctl start devmon@devmon; } || {
+            INSTALL_CAUSE=devmon_not_started
+            Show 1 "Could not start devmon, which mounts USB drives: see 'sudo systemctl status devmon@devmon', then run this installer again."
+        }
         ColorReset
         # ColorReset
     fi
@@ -1873,7 +1995,10 @@ Verify_Fork_Package() {
     local package_file="$1"
     local expected_sha256="$2"
 
-    command -v sha256sum >/dev/null 2>&1 || Show 1 "sha256sum is required to verify CasaOS fork packages"
+    command -v sha256sum >/dev/null 2>&1 || {
+        INSTALL_CAUSE=checksum_tool_missing
+        Show 1 "sha256sum is required to verify CasaOS fork packages"
+    }
 
     if ! printf '%s  %s\n' "${expected_sha256}" "${package_file}" | ${sudo_cmd} sha256sum --check --status -; then
         INSTALL_CAUSE=checksum_mismatch
@@ -1915,14 +2040,26 @@ Write_Telemetry_Markers() {
     Show 2 "Previous release: ${previous}"
     PREVIOUS_RELEASE="${previous}"
 
-    ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" || Show 1 "Failed to create ${CASA_STATE_DIR}"
-    ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/upgraded-from" || Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
-    printf '%s\n' "${previous}" | ${sudo_cmd} tee "${CASA_STATE_DIR}/upgraded-from" >/dev/null || Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    ${sudo_cmd} mkdir -p "${CASA_STATE_DIR}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to create ${CASA_STATE_DIR}"
+    }
+    ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/upgraded-from" || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    }
+    printf '%s\n' "${previous}" | ${sudo_cmd} tee "${CASA_STATE_DIR}/upgraded-from" >/dev/null || {
+        INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+        Show 1 "Failed to write ${CASA_STATE_DIR}/upgraded-from"
+    }
 
     # telemetry-off only when asked; the core folds it into telemetry.json at
     # its next start. Without the flag nothing here touches the owner's choice.
     if ((NO_TELEMETRY)); then
-        ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/telemetry-off" || Show 1 "Failed to turn anonymous statistics off"
+        ${sudo_cmd} install -m 0600 /dev/null "${CASA_STATE_DIR}/telemetry-off" || {
+            INSTALL_CAUSE="$(Disk_Full_Or state_dir_failed /)"
+            Show 1 "Failed to turn anonymous statistics off"
+        }
         Show 0 "Anonymous statistics turned off."
     fi
 }
@@ -2059,8 +2196,11 @@ DownloadAndInstallCasaOS() {
     # uninstall script below is still downloaded and verified.
     if [ -z "${BUILD_DIR}" ]; then
         ${sudo_cmd} rm -rf ${TMP_ROOT}
-        mkdir -p ${TMP_ROOT} || Show 1 "Failed to create temporary directory"
-        TMP_DIR=$(${sudo_cmd} mktemp -d -p ${TMP_ROOT} || Show 1 "Failed to create temporary directory")
+        # a cause set inside $( ) would be lost with its subshell: the failure is caught outside
+        { mkdir -p ${TMP_ROOT} && TMP_DIR=$(${sudo_cmd} mktemp -d -p ${TMP_ROOT}); } || {
+            INSTALL_CAUSE="$(Disk_Full_Or temp_dir_failed /tmp)"
+            Show 1 "Failed to create temporary directory"
+        }
 
         pushd "${TMP_DIR}"
 
@@ -2107,13 +2247,16 @@ DownloadAndInstallCasaOS() {
             Show 2 "Extracting ${PACKAGE_FILE}..."
             GreyStart
             ${sudo_cmd} tar zxf "${PACKAGE_FILE}" || {
-                INSTALL_CAUSE=extract_failed
+                INSTALL_CAUSE="$(Disk_Full_Or extract_failed "${TMP_DIR}")"
                 Show 1 "Failed to extract package"
             }
             ColorReset
         done
 
-        BUILD_DIR=$(${sudo_cmd} realpath -e "${TMP_DIR}"/build || Show 1 "Failed to find build directory")
+        BUILD_DIR=$(${sudo_cmd} realpath -e "${TMP_DIR}"/build) || {
+            INSTALL_CAUSE=bundle_incomplete
+            Show 1 "Failed to find build directory"
+        }
 
         popd
     fi
@@ -2139,45 +2282,73 @@ DownloadAndInstallCasaOS() {
     # failure puts this copy back (onExit). No copy, no update.
     INSTALL_STAGE=keep_copy
     Show 2 "Keeping a copy of the installed release..."
-    Save_For_Undo "${BUILD_DIR}/sysroot" || Show 1 "Failed to keep a copy of the installed release: the lines above say why (is the disk full?)"
+    Save_For_Undo "${BUILD_DIR}/sysroot" || {
+        INSTALL_CAUSE="$(Disk_Full_Or undo_copy_failed "${CASA_STATE_DIR}")"
+        Show 1 "Failed to keep a copy of the installed release: the lines above say why (is the disk full?)"
+    }
     UNDO_SAVED=1
 
     INSTALL_STAGE=migrations
-    MIGRATION_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/migration/script.d || Show 1 "Failed to find migration script directory")
+    MIGRATION_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/migration/script.d) || {
+        INSTALL_CAUSE=bundle_incomplete
+        Show 1 "Failed to find migration script directory"
+    }
 
     for MIGRATION_SCRIPT in "${MIGRATION_SCRIPT_DIR}"/*.sh; do
         Show 2 "Running ${MIGRATION_SCRIPT}..."
 
-        ${sudo_cmd} bash "${MIGRATION_SCRIPT}" || Show 1 "Failed to run migration script"
+        # the scripts come with the components' packages: one word for all of them
+        ${sudo_cmd} bash "${MIGRATION_SCRIPT}" || {
+            INSTALL_CAUSE="$(Disk_Full_Or migration_failed /)"
+            Show 1 "Failed to run migration script"
+        }
 
     done
 
 
     INSTALL_STAGE=install
     Show 2 "Installing CasaOS..."
-    SYSROOT_DIR=$(realpath -e "${BUILD_DIR}"/sysroot || Show 1 "Failed to find sysroot directory")
+    SYSROOT_DIR=$(realpath -e "${BUILD_DIR}"/sysroot) || {
+        INSTALL_CAUSE=bundle_incomplete
+        Show 1 "Failed to find sysroot directory"
+    }
 
     # Generate manifest for uninstallation
     MANIFEST_FILE=${BUILD_DIR}/sysroot/var/lib/casaos/manifest
-    ${sudo_cmd} touch "${MANIFEST_FILE}" || Show 1 "Failed to create manifest file"
+    ${sudo_cmd} touch "${MANIFEST_FILE}" || {
+        INSTALL_CAUSE="$(Disk_Full_Or manifest_failed "${BUILD_DIR}")"
+        Show 1 "Failed to create manifest file"
+    }
 
     GreyStart
-    find "${SYSROOT_DIR}" -type f | ${sudo_cmd} cut -c ${#SYSROOT_DIR}- | ${sudo_cmd} cut -c 2- | ${sudo_cmd} tee "${MANIFEST_FILE}" >/dev/null || Show 1 "Failed to create manifest file"
+    find "${SYSROOT_DIR}" -type f | ${sudo_cmd} cut -c ${#SYSROOT_DIR}- | ${sudo_cmd} cut -c 2- | ${sudo_cmd} tee "${MANIFEST_FILE}" >/dev/null || {
+        INSTALL_CAUSE="$(Disk_Full_Or manifest_failed "${BUILD_DIR}")"
+        Show 1 "Failed to create manifest file"
+    }
 
     # The copy carries the overlay's fork-release: from here on, a failure
     # puts the previous one back (onExit)
     PREVIOUS_FORK_RELEASE="$(cat "${CASA_STATE_DIR}/fork-release" 2>/dev/null || true)"
     FORK_RELEASE_REPLACED=1
-    ${sudo_cmd} cp -rf "${SYSROOT_DIR}"/* / || Show 1 "Failed to install CasaOS"
+    ${sudo_cmd} cp -rf "${SYSROOT_DIR}"/* / || {
+        INSTALL_CAUSE="$(Disk_Full_Or copy_failed /)"
+        Show 1 "Failed to install CasaOS"
+    }
     CORE_INSTALLED_NOW=1
     ColorReset
 
-    SETUP_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/setup/script.d || Show 1 "Failed to find setup script directory")
+    SETUP_SCRIPT_DIR=$(realpath -e "${BUILD_DIR}"/scripts/setup/script.d) || {
+        INSTALL_CAUSE=bundle_incomplete
+        Show 1 "Failed to find setup script directory"
+    }
 
     for SETUP_SCRIPT in "${SETUP_SCRIPT_DIR}"/*.sh; do
         Show 2 "Running ${SETUP_SCRIPT}..."
         GreyStart
-        ${sudo_cmd} bash "${SETUP_SCRIPT}" || Show 1 "Failed to run setup script"
+        ${sudo_cmd} bash "${SETUP_SCRIPT}" || {
+            INSTALL_CAUSE="$(Disk_Full_Or setup_failed /)"
+            Show 1 "Failed to run setup script"
+        }
         ColorReset
     done
 
@@ -2187,15 +2358,22 @@ DownloadAndInstallCasaOS() {
     fi
 
     # Modify app store configuration
-    sed -i "s#https://github.com/IceWhaleTech/_appstore/#${CASA_DOWNLOAD_DOMAIN}IceWhaleTech/_appstore/#g" "$PREFIX/etc/casaos/app-management.conf"
+    sed -i "s#https://github.com/IceWhaleTech/_appstore/#${CASA_DOWNLOAD_DOMAIN}IceWhaleTech/_appstore/#g" "$PREFIX/etc/casaos/app-management.conf" || {
+        INSTALL_CAUSE="$(Disk_Full_Or app_config_failed /)"
+        Show 1 "Failed to set the app store address in $PREFIX/etc/casaos/app-management.conf"
+    }
 
     #Download Uninstall Script
     if [[ -f $PREFIX/tmp/casaos-uninstall ]]; then
         ${sudo_cmd} rm -rf "$PREFIX/tmp/casaos-uninstall"
     fi
-    ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL" || Show 1 "Failed to download the uninstall script"
+    ${sudo_cmd} curl -fsSL ${CURL_OPTS} --retry 5 --retry-delay 10 -o "$PREFIX/tmp/casaos-uninstall" "$CASA_UNINSTALL_URL" || {
+        INSTALL_CAUSE=uninstall_download_failed
+        Show 1 "Failed to download the uninstall script"
+    }
     Verify_Fork_Package "$PREFIX/tmp/casaos-uninstall" "${CASAOS_UNINSTALL_SHA256}"
     ${sudo_cmd} cp -rf "$PREFIX/tmp/casaos-uninstall" $CASA_UNINSTALL_PATH || {
+        INSTALL_CAUSE="$(Disk_Full_Or copy_failed /)"
         Show 1 "Download uninstall script failed, Please check if your internet connection is working and retry."
         exit 1
     }
@@ -2250,8 +2428,9 @@ Refresh_CasaMOD_Backup() {
 }
 
 Clean_Temp_Files() {
+    [[ -n "${TMP_DIR:-}" ]] || return 0
     Show 2 "Clean temporary files..."
-    ${sudo_cmd} rm -rf "${TMP_DIR}" || Show 1 "Failed to clean temporary files"
+    ${sudo_cmd} rm -rf "${TMP_DIR}" || Show 3 "Failed to clean temporary files"
 }
 
 # A check that fails puts the installed release back (onExit), so a service
@@ -3175,6 +3354,9 @@ ${sudo_cmd} rm -f "${CASA_UNDO_DIR}/running"
 INSTALL_COMPLETED=1
 # a release that runs and passed its check: a copy kept aside is no longer needed
 ${sudo_cmd} rm -rf "${CASA_UNDO_DIR}" "${CASA_UNDO_DIR}.kept"
+# the downloaded packages stayed until the next run, where /tmp is on the disk: room the
+# next update's disk check counted as taken
+Clean_Temp_Files
 Refresh_CasaMOD_Backup
 
 # The dashboard's update dialog waits for this line in its log.
