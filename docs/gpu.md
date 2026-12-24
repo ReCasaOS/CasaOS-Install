@@ -26,7 +26,7 @@ A running app is never restarted by the box because a GPU appeared. Open the app
 
 On a box with several NVIDIA cards, a service that uses the GPU gets all of them. Since v0.5.346 you can give it one: under **Use the GPU**, open the **NVIDIA card** list, pick the card, then click **Save and apply**. Each service of an app has its own choice. To go back, choose **All NVIDIA cards**.
 
-The list shows when the box has more than one NVIDIA card and Docker can give each of them alone. It stays for a service that already has a card chosen, as long as the box has an NVIDIA card. A compose file that asks for NVIDIA itself (`gpus`, `runtime: nvidia`) is kept as written, and that request wins over the choice.
+The list shows when the box has more than one NVIDIA card and Docker can give each of them alone. It stays for a service that already has a card chosen, as long as the box has an NVIDIA card. A compose file that asks for NVIDIA itself (`gpus`, `runtime: nvidia`) is kept as written, and that request wins: the list does not show or, for a service with a card chosen before, shows but changes nothing. To choose a card, take that request out of the file first.
 
 The choice is stored next to the switch, by the card's own identifier (`nvidia-smi -L` prints it), so it follows the card if its number changes:
 
@@ -36,7 +36,7 @@ x-casaos:
   nvidia_card: GPU-7c8d9e0f-1a2b-4c3d-9e8f-6f5e4d3c2b1a
 ```
 
-If that card is not on the box when the app starts (taken out, or the app restored on another box), the app starts without an NVIDIA card. It does not take another one: choose again in the list.
+If that card is not on the box when the app starts (taken out, or the app restored on another box), the app starts without an NVIDIA card. It does not take another one: choose again in the list. A box with no NVIDIA card has no list: the old choice has no effect there, and you can leave it.
 
 ## Intel and AMD
 
