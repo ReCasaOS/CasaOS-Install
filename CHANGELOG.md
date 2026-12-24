@@ -2,6 +2,18 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.348] - 2026-12-24
+
+Components: CasaOS `v0.4.182` (was `v0.4.181`). The others as in v0.5.347.
+
+Docs: none yet.
+
+v0.5.347 stayed a pre-release: its install check failed on the automatic update. This release carries everything it added.
+
+### Fixed
+
+- **The check of the download servers follows the installer the box really downloads** ([ReCasaOS/CasaOS#397](https://github.com/ReCasaOS/CasaOS/pull/397)). With an installer address set in the box's configuration, the check still read the files of the release on GitHub, could judge the network out of reach and put the night's update off. It now checks that installer alone. With the release's own installer nothing changes.
+
 ## [0.5.347] - 2026-12-24
 
 Components: CasaOS `v0.4.181` (was `v0.4.180`), CasaOS-AppManagement `v0.4.182` (was `v0.4.181`), CasaOS-Gateway `v0.4.54` (was `v0.4.53`), CasaOS-UI `v0.4.357` (was `v0.4.356`). The others as in v0.5.346.
