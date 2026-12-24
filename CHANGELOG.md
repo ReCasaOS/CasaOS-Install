@@ -2,6 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.346] - 2026-12-24
+
+Components: CasaOS-AppManagement `v0.4.181` (was `v0.4.180`), CasaOS-UI `v0.4.356` (was `v0.4.355`). The others as in v0.5.345.
+
+Docs: ReCasaOS/docs#57 (the dashboard on a phone's home screen), not merged yet. None yet for the NVIDIA card.
+
+### Added
+
+- **Choose which NVIDIA card an app gets** ([ReCasaOS/CasaOS-AppManagement#173](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/173), [ReCasaOS/CasaOS-UI#513](https://github.com/ReCasaOS/CasaOS-UI/pull/513)). On a box with several NVIDIA cards, **Use the GPU** gave an app all of them. The app's settings, under **Resources**, now have an **NVIDIA card** list: all the cards, as before, or one. The list shows only when Docker on the box can give each card alone. If the chosen card is no longer on the box, or Docker cannot give it alone, the app starts without an NVIDIA card and the settings say so. An app whose file asks for NVIDIA itself keeps its own request. Asked on Discord.
+- **Back up the box from the update window** ([ReCasaOS/CasaOS#321](https://github.com/ReCasaOS/CasaOS/issues/321)). When a backup destination exists, the window that offers a ReCasaOS update has a **Back up this box now** button. It asks before it starts, because the services that hold the box's files stop for the copy, and it never starts or blocks the update. Thanks to @Akj511.
+- **Put an app on the desktop, or take it off, from Start and the taskbar** ([ReCasaOS/CasaOS#384](https://github.com/ReCasaOS/CasaOS/issues/384)). In Desktop mode, an app's menu there has **Add to the desktop** or **Remove from desktop**. Removing the icon does not uninstall the app or unpin it from Start.
+
+### Changed
+
+- **The dashboard can be added to a phone's home screen from any address** ([ReCasaOS/CasaOS-UI#516](https://github.com/ReCasaOS/CasaOS-UI/pull/516)): the box's IP address, a port, your own domain or the relay. It then opens without the browser's bars. It does not work offline.
+
 ## [0.5.345] - 2026-12-23
 
 Components: CasaOS-UserService `v0.4.50` (was `v0.4.49`), CasaOS-UI `v0.4.355` (was `v0.4.354`). The others as in v0.5.344.
@@ -22,6 +38,8 @@ Docs: none yet.
 - **The memory check no longer needs `free`.** On a minimal system without the procps package, the installer read no memory at all and stopped; it now reads `/proc/meminfo`.
 - **The downloaded packages are removed at the end of an install.** They stayed in the temporary folder until the next run, where they counted against that run's disk check.
 - **A late answer no longer brings a session back after a sign-out.** An account change (password, 2FA, passkey) answered after the person had signed out could write its session back in the browser.
+
+install check: passed (run 51449658478)
 
 ## [0.5.344] - 2026-12-22
 
