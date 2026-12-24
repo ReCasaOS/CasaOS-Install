@@ -9,3 +9,4 @@ v0.5.342 fixes the confirm page and two labels of the fixed IP address (CasaOS#3
 v0.5.343 lists only the moved services in Update every app and moves the accounts service to echo v4.16.3 (CasaOS#363), neither seen on a real box.
 v0.5.344 lets the fixed IP address change a card that ifupdown manages (CasaOS#387), proven in virtual machines, never on a real box.
 v0.5.345 adds the choice to stay signed in and a box setting that ends sessions with the browser (CasaOS#394), and names the cause of failed installs; none of it seen in a real browser or on a real box.
+v0.5.346 lets an app get one chosen NVIDIA card, proven with fake cards on a test Docker, never on a box with two real ones; the backup button of the update window (CasaOS#321) and the home screen icon were not seen in a real browser or on a phone.
