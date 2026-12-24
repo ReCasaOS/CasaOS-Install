@@ -2,6 +2,24 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.347] - 2026-12-24
+
+Components: CasaOS `v0.4.181` (was `v0.4.180`), CasaOS-AppManagement `v0.4.182` (was `v0.4.181`), CasaOS-Gateway `v0.4.54` (was `v0.4.53`), CasaOS-UI `v0.4.357` (was `v0.4.356`). The others as in v0.5.346.
+
+Docs: none yet.
+
+### Added
+
+- **Back up files and folders of the box, outside the apps** ([ReCasaOS/CasaOS#309](https://github.com/ReCasaOS/CasaOS/issues/309)). **Backups** has a new **System files** tab: the owner lists full paths, such as `/etc/fstab` or a folder of systemd units, and backs them up now or on a schedule, to any destination. They are filed apart from the box's own backup, up to 1 GiB together. The apps' data, the accounts' password files, the box's own data folder, the containers' storage and anything reached through a symbolic link are refused; choose the files or folders you need, not `/etc` whole.
+- **Put those files back, aside or in place** ([ReCasaOS/CasaOS#309](https://github.com/ReCasaOS/CasaOS/issues/309)). From a backup of the system files, tick what to put back. By default it goes into a new folder under `/var/lib/casaos/restored`, readable by root only, and nothing on the box is written over. **Put back in place** writes over the live file, only where the list still names it; a folder goes back in place only where there is none now. A button empties what was put aside. Thanks to @NJ-MICHAEL.
+- **The update window checks the download servers first** ([ReCasaOS/CasaOS#317](https://github.com/ReCasaOS/CasaOS/issues/317)). When it opens, it says whether the servers the update downloads from answer, and how fast: fine, slow or out of reach, with **Check again**. The update can always be started anyway. Thanks to @Akj511.
+- **The SHA-256 of a file, from its menu in Files** ([ReCasaOS/CasaOS#325](https://github.com/ReCasaOS/CasaOS/issues/325)). **Checksum** computes it on the box and shows it with a copy button, to compare with the one a download page gives. Thanks to @Akj511.
+- **Choose which drives the dashboard shows** ([ReCasaOS/CasaOS#354](https://github.com/ReCasaOS/CasaOS/issues/354)). The home layout window and, in Desktop mode, the **This box** panel have a **Drives shown** list: an unticked drive leaves the health strip, the cards, the widgets and the performance page. Nothing changes on the drive itself. In Desktop mode the network card can be chosen from the same panel and from the performance page. Thanks to @Akj511.
+
+### Changed
+
+- **A night update waits when the download servers are slow or out of reach** ([ReCasaOS/CasaOS#317](https://github.com/ReCasaOS/CasaOS/issues/317)). The automatic update checks them before it starts and leaves the box as it is that night when they answer too slowly or not at all. The third night in a row, an alert says so. The **Update** button is not held back.
+
 ## [0.5.346] - 2026-12-24
 
 Components: CasaOS-AppManagement `v0.4.181` (was `v0.4.180`), CasaOS-UI `v0.4.356` (was `v0.4.355`). The others as in v0.5.345.
@@ -17,6 +35,8 @@ Docs: ReCasaOS/docs#57 (the dashboard on a phone's home screen), not merged yet.
 ### Changed
 
 - **The dashboard can be added to a phone's home screen from any address** ([ReCasaOS/CasaOS-UI#516](https://github.com/ReCasaOS/CasaOS-UI/pull/516)): the box's IP address, a port, your own domain or the relay. It then opens without the browser's bars. It does not work offline.
+
+install check: passed (run 51582702047)
 
 ## [0.5.345] - 2026-12-23
 
