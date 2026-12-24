@@ -22,13 +22,29 @@ If no GPU can be used when the app starts (no card, a broken driver, the app res
 
 A running app is never restarted by the box because a GPU appeared. Open the app's menu and choose **Restart**.
 
+## Choose the NVIDIA card
+
+On a box with several NVIDIA cards, a service that uses the GPU gets all of them. Since v0.5.346 you can give it one: under **Use the GPU**, open the **NVIDIA card** list, pick the card, then click **Save and apply**. Each service of an app has its own choice. To go back, choose **All NVIDIA cards**.
+
+The list shows when the box has more than one NVIDIA card and Docker can give each of them alone. It stays for a service that already has a card chosen, as long as the box has an NVIDIA card. A compose file that asks for NVIDIA itself (`gpus`, `runtime: nvidia`) is kept as written, and that request wins: the list does not show or, for a service with a card chosen before, shows but changes nothing. To choose a card, take that request out of the file first.
+
+The choice is stored next to the switch, by the card's own identifier (`nvidia-smi -L` prints it), so it follows the card if its number changes:
+
+```yaml
+x-casaos:
+  gpu: true
+  nvidia_card: GPU-7c8d9e0f-1a2b-4c3d-9e8f-6f5e4d3c2b1a
+```
+
+If that card is not on the box when the app starts (taken out, or the app restored on another box), the app starts without an NVIDIA card. It does not take another one: choose again in the list. A box with no NVIDIA card has no list: the old choice has no effect there, and you can leave it.
+
 ## Intel and AMD
 
 Nothing to install. The service gets `/dev/dri` and the group that owns the render node. A Raspberry Pi and similar boards work the same way, through their render node.
 
 ## NVIDIA
 
-The box needs the NVIDIA driver, so that `nvidia-smi` answers on the box, and the NVIDIA Container Toolkit. With both in place, the service gets the card the way `gpus: all` gives it.
+The box needs the NVIDIA driver, so that `nvidia-smi` answers on the box, and the NVIDIA Container Toolkit. With both in place, the service gets every NVIDIA card, the way `gpus: all` gives them, unless you [chose one](#choose-the-nvidia-card).
 
 If Secure Boot is on, the kernel may refuse the driver until you enroll a key. Each distribution explains it: [Debian SecureBoot](https://wiki.debian.org/SecureBoot), [Ubuntu: installing NVIDIA drivers](https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/).
 
@@ -114,6 +130,8 @@ It must print the same table as `nvidia-smi` on the box. Then turn on **Use the 
 | `<card> — restart the app to use it` | The GPU is there, but the container was created before. Restart the app from its menu. It also applies when the container has an Intel or AMD GPU and a restart would add the NVIDIA card. |
 | `No GPU on this box` | Only on a service that already has the switch on: on a box without a card the switch is otherwise not shown. The box sees no Intel, AMD or NVIDIA card. The app runs without it. The small display chip of a server board's remote management (its BMC, often a Matrox or an ASPEED) does not count: it cannot do an app's work. |
 | `<card> — its driver is not loaded. The app runs without the GPU.` | The card is seen, its driver is not running. |
+| `The chosen NVIDIA card is not on this box. The app runs without it.` | The card picked in **NVIDIA card** was taken out, or the app comes from another box. Choose another card, or **All NVIDIA cards**. |
+| `<card> — Docker on this box cannot give this card alone. The app runs without it.` | Docker only offers the NVIDIA cards all together. Choose **All NVIDIA cards**. |
 | `NVIDIA — its driver does not answer.` | `nvidia-smi` fails on the box. Fix the driver. An app started from now on runs without the card. One that was already running keeps it until it is restarted. |
 | `NVIDIA — the container toolkit is missing.` | Press **Install** next to the line (step 2). |
 | `NVIDIA — Docker is not set up for it yet.` | The toolkit is installed, but Docker does not offer the card to containers yet. Press **Install** next to the line. Or, by hand, follow the Docker configuration step of [NVIDIA's installation page](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for your Docker version, restart Docker, then run the check of step 3. |
@@ -151,7 +169,7 @@ An app is listed when one of its running containers was given the card, that is,
 ## What the switch does not do
 
 - It does not set up the app itself. Hardware transcoding must still be turned on inside Jellyfin, Plex, Immich and the like.
-- It does not choose one card among several. A service that asks gets every usable GPU.
+- It does not choose among Intel and AMD cards: a service that asks gets all of them. Only an NVIDIA card [can be chosen](#choose-the-nvidia-card).
 - It does not install or repair a driver. The button installs the toolkit only.
 
 ## After an operating system upgrade
