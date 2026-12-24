@@ -1,5 +1,0 @@
-This release is held as a pre-release: v0.5.347 adds the backup of files and folders chosen outside
-the apps and their restore (CasaOS#309), the check of the download servers before an update
-(CasaOS#317), the SHA-256 of a file (CasaOS#325) and the choice of the drives shown (CasaOS#354).
-None of it has been seen on a real box, and the backup has not run against a real Restic or rclone
-destination. It is promoted once the owner has tried it on one.
