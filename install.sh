@@ -3295,6 +3295,15 @@ done
 Validate_Module_Request
 INSTALL_STAGE=start
 
+# The current release pins do not declare a verified managed AppData
+# capability. Do not enter the install/undo workflow on a managed machine.
+for appdata_evidence in /etc/casaos/data-directories.ini /var/lib/recasaos-data-directories /etc/systemd/system/docker.service.d/90-recasaos-appdata-managed.conf; do
+    if [[ -e "$appdata_evidence" || -L "$appdata_evidence" ]]; then
+        Show 1 "This release does not provide a verified managed AppData upgrade. Existing storage and the Docker gate are kept."
+        exit 1
+    fi
+done
+
 # Existing CasaOS releases start this installer inside casaos.service. Move the
 # real update into its own systemd unit before the installer stops CasaOS.
 Detach_From_CasaOS_Service
