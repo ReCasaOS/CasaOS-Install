@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.350] - 2026-12-25
+
+Components: CasaOS-UI `v0.4.359` (was `v0.4.358`). The others as in v0.5.349.
+
+Docs: none yet.
+
+### Fixed
+
+- **The update window keeps saying what the download servers answered** ([ReCasaOS/CasaOS#317](https://github.com/ReCasaOS/CasaOS/issues/317)). The line about the download servers disappeared as soon as the update started, and showed nothing when the check itself could not be done. It now stays above the log while the update runs, and a check that could not be done says so, with **Check again**. Thanks to @Akj511.
+
 ## [0.5.349] - 2026-12-25
 
 Components: CasaOS `v0.4.183` (was `v0.4.182`), CasaOS-AppManagement `v0.4.183` (was `v0.4.182`), CasaOS-Gateway `v0.4.55` (was `v0.4.54`), CasaOS-LocalStorage `v0.4.88` (was `v0.4.87`), CasaOS-UI `v0.4.358` (was `v0.4.357`). The others as in v0.5.348.
@@ -15,6 +25,8 @@ Docs: none yet.
 - **Health check, limits, logs and rebalance for a service** ([ReCasaOS/CasaOS-AppManagement#178](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/178), [ReCasaOS/CasaOS-UI#526](https://github.com/ReCasaOS/CasaOS-UI/pull/526)). A service can have a health check, a memory limit and a CPU limit. A new service starts the new task before it stops the old one and goes back by itself when the update fails; with a port published on its box only, the old task stops first. **Logs** shows the last lines of every task with the box they come from, and **Rebalance** places the tasks again on the boxes the cluster has now.
 - **Recreate an app from its files** ([ReCasaOS/CasaOS#398](https://github.com/ReCasaOS/CasaOS/issues/398)). The menu of a Compose app has **Recreate** under Restart, with **Recreate all** for a group and the same action in Desktop mode. It asks first, then makes the app's containers again from its Compose file and `.env` as they are on disk, so a change made outside the dashboard is applied. Volumes, folders and images are kept and no image is pulled. Thanks to @Akj511.
 - **Name a drive** ([ReCasaOS/CasaOS#354](https://github.com/ReCasaOS/CasaOS/issues/354)). A drive now shows the name you type, else its volume label, else its model. A pencil beside each drive in the **Drives shown** lists sets the name, up to 32 characters. It is kept per account and is display only: nothing is written on the disk, and where a drive is formatted the real device stays visible. Thanks to @Akj511.
+
+install check: passed (run 51816755694)
 
 ## [0.5.348] - 2026-12-24
 
