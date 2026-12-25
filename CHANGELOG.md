@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.349] - 2026-12-25
+
+Components: CasaOS `v0.4.183` (was `v0.4.182`), CasaOS-AppManagement `v0.4.183` (was `v0.4.182`), CasaOS-Gateway `v0.4.55` (was `v0.4.54`), CasaOS-LocalStorage `v0.4.88` (was `v0.4.87`), CasaOS-UI `v0.4.358` (was `v0.4.357`). The others as in v0.5.348.
+
+Docs: none yet.
+
+### Added
+
+- **A cluster of the fleet's boxes (Docker Swarm), optional** ([ReCasaOS/CasaOS#400](https://github.com/ReCasaOS/CasaOS/pull/400), [ReCasaOS/CasaOS-UI#524](https://github.com/ReCasaOS/CasaOS-UI/pull/524)). On the master, the **Fleet** page has a new **Cluster** card. Off by default. Turned on, it uses the fleet's own address, or a local address of the box for boxes on one network. A box joins only after its owner accepted it on the box itself. The card shows each node with its state, role and Docker version, and lets the owner add or remove a box, edit labels and choose the managers. It has run against a test engine only, not yet on a real cluster.
+- **Services and stacks on the cluster** ([ReCasaOS/CasaOS-AppManagement#177](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/177), [ReCasaOS/CasaOS-UI#525](https://github.com/ReCasaOS/CasaOS-UI/pull/525)). While the cluster is on, a **Services** section under the card creates a service from an image (replicas, ports, variables, the boxes it may run on), changes it, rolls it back and removes it, and deploys a stack from a Compose file. Each service shows its tasks, box by box. The owner only.
+- **Health check, limits, logs and rebalance for a service** ([ReCasaOS/CasaOS-AppManagement#178](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/178), [ReCasaOS/CasaOS-UI#526](https://github.com/ReCasaOS/CasaOS-UI/pull/526)). A service can have a health check, a memory limit and a CPU limit. A new service starts the new task before it stops the old one and goes back by itself when the update fails; with a port published on its box only, the old task stops first. **Logs** shows the last lines of every task with the box they come from, and **Rebalance** places the tasks again on the boxes the cluster has now.
+- **Recreate an app from its files** ([ReCasaOS/CasaOS#398](https://github.com/ReCasaOS/CasaOS/issues/398)). The menu of a Compose app has **Recreate** under Restart, with **Recreate all** for a group and the same action in Desktop mode. It asks first, then makes the app's containers again from its Compose file and `.env` as they are on disk, so a change made outside the dashboard is applied. Volumes, folders and images are kept and no image is pulled. Thanks to @Akj511.
+- **Name a drive** ([ReCasaOS/CasaOS#354](https://github.com/ReCasaOS/CasaOS/issues/354)). A drive now shows the name you type, else its volume label, else its model. A pencil beside each drive in the **Drives shown** lists sets the name, up to 32 characters. It is kept per account and is display only: nothing is written on the disk, and where a drive is formatted the real device stays visible. Thanks to @Akj511.
+
 ## [0.5.348] - 2026-12-24
 
 Components: CasaOS `v0.4.182` (was `v0.4.181`). The others as in v0.5.347.
@@ -13,6 +27,8 @@ v0.5.347 stayed a pre-release: its install check failed on the automatic update.
 ### Fixed
 
 - **The check of the download servers follows the installer the box really downloads** ([ReCasaOS/CasaOS#397](https://github.com/ReCasaOS/CasaOS/pull/397)). With an installer address set in the box's configuration, the check still read the files of the release on GitHub, could judge the network out of reach and put the night's update off. It now checks that installer alone. With the release's own installer nothing changes.
+
+install check: passed (run 51636832383)
 
 ## [0.5.347] - 2026-12-24
 
