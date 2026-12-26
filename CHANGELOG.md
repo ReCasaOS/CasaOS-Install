@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.351] - 2026-12-26
+
+Components: CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`). The others as in v0.5.350.
+
+Docs: none yet.
+
+### Fixed
+
+- **A drive formatted whole takes its volume label as its name** ([ReCasaOS/CasaOS#354](https://github.com/ReCasaOS/CasaOS/issues/354)). A drive whose filesystem is written on the whole drive, with no partition table, had no label in the list of drives, so the dashboard showed its model. Thanks to @Akj511.
+
 ## [0.5.350] - 2026-12-25
 
 Components: CasaOS-UI `v0.4.359` (was `v0.4.358`). The others as in v0.5.349.
@@ -11,6 +21,8 @@ Docs: none yet.
 ### Fixed
 
 - **The update window keeps saying what the download servers answered** ([ReCasaOS/CasaOS#317](https://github.com/ReCasaOS/CasaOS/issues/317)). The line about the download servers disappeared as soon as the update started, and showed nothing when the check itself could not be done. It now stays above the log while the update runs, and a check that could not be done says so, with **Check again**. Thanks to @Akj511.
+
+install check: passed (run 51833966648)
 
 ## [0.5.349] - 2026-12-25
 
