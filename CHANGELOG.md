@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.352] - 2026-12-26
+
+Components: CasaOS `v0.4.184` (was `v0.4.183`), CasaOS-UI `v0.4.360` (was `v0.4.359`). The others as in v0.5.351.
+
+Docs: none yet.
+
+### Changed
+
+- **The Fleet page as cards** ([ReCasaOS/CasaOS#403](https://github.com/ReCasaOS/CasaOS/pull/403), [ReCasaOS/CasaOS-UI#528](https://github.com/ReCasaOS/CasaOS-UI/pull/528)). Every tab of the **Fleet** page shows cards with tiles in place of tables. In **Overview**, a box card has four tiles (processor with its curve, memory, disk, network), the count of its apps and virtual machines, and buttons for its statistics, restart and shut down; past six boxes each card folds to one line. In **Containers**, opening the card of an app shows its processor load, memory, published ports and age, read from its box. Virtual machines, updates, backups, the services of the cluster and the journal follow the same cards, and the page reads in the light theme too. The tiles of an app need this version on the master and on the box: until then the card says **Update ReCasaOS on this box first**.
+
 ## [0.5.351] - 2026-12-26
 
 Components: CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`). The others as in v0.5.350.
