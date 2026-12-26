@@ -2,7 +2,22 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [0.5.351] - 2026-12-26
+## [0.5.352] - 2026-12-26
+
+Components: CasaOS `v0.4.185` (was `v0.4.184`), CasaOS-UserService `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.361` (was `v0.4.360`). The others as in v0.5.351.
+
+Docs: none yet.
+
+### Added
+
+- **Choose the owner of the files that Files writes** ([ReCasaOS/CasaOS#407](https://github.com/ReCasaOS/CasaOS/pull/407), [ReCasaOS/CasaOS-UI#529](https://github.com/ReCasaOS/CasaOS-UI/pull/529)). Files wrote everything as root, so an app running as another user (PUID 1000, for example) could not change what was uploaded or copied. **Settings > System** has a new row, **Owner of files written by Files**, for the owner account: root (the default, nothing changes), an account of the box, or a user and group ID. From then on, the files and folders that Files uploads, creates and copies get that owner. Files already there keep theirs, and a drive that keeps no owners (FAT, exFAT, NTFS, a network share) is left as it is.
+
+### Fixed
+
+- **The memory figure counts shared memory** ([ReCasaOS/CasaOS#404](https://github.com/ReCasaOS/CasaOS/issues/404)). The dashboard, the memory chart and the high-memory alert left out shared memory (the RAM of virtual machines, tmpfs), so a box could look almost idle while it was nearly full. Used memory is now the total minus what is available, as `free` shows it. Thanks to @txustas.
+- **A sign-in from an IPv6 link-local address keeps its own address** ([ReCasaOS/CasaOS-UserService#35](https://github.com/ReCasaOS/CasaOS-UserService/pull/35)). Thanks to @Rafael-Dagostim.
+
+
 
 Components: CasaOS `v0.4.184` (was `v0.4.183`), CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`), CasaOS-UI `v0.4.360` (was `v0.4.359`). The others as in v0.5.350.
 
@@ -15,6 +30,8 @@ Docs: none yet.
 ### Fixed
 
 - **A drive formatted whole takes its volume label as its name** ([ReCasaOS/CasaOS#354](https://github.com/ReCasaOS/CasaOS/issues/354)). A drive whose filesystem is written on the whole drive, with no partition table, had no label in the list of drives, so the dashboard showed its model. Thanks to @Akj511.
+
+install check: passed (run 51911458554)
 
 ## [0.5.350] - 2026-12-25
 
