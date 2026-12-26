@@ -4,9 +4,13 @@ All notable changes to the CasaOS fork installer are documented here.
 
 ## [0.5.351] - 2026-12-26
 
-Components: CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`). The others as in v0.5.350.
+Components: CasaOS `v0.4.184` (was `v0.4.183`), CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`), CasaOS-UI `v0.4.360` (was `v0.4.359`). The others as in v0.5.350.
 
 Docs: none yet.
+
+### Changed
+
+- **The Fleet page as cards with tiles** ([ReCasaOS/CasaOS-UI#528](https://github.com/ReCasaOS/CasaOS-UI/pull/528), [ReCasaOS/CasaOS#403](https://github.com/ReCasaOS/CasaOS/pull/403)). On the master, each box is a card with its CPU and a curve over 15 minutes, memory, disk and network. In **Containers**, an app opens on its CPU, memory, published ports and how long it has run, read from its box at that moment; a box not yet updated says to update it first. Virtual machines, updates, backups, the cluster, its services and the journal take the same cards, and a box with a failed backup or a service with a failed task arrives open, in a red frame.
 
 ### Fixed
 
