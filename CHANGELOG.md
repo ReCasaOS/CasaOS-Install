@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.354] - 2026-12-26
+
+Components: CasaOS `v0.4.186` (was `v0.4.185`), CasaOS-UI `v0.4.363` (was `v0.4.362`). The others as in v0.5.353.
+
+Docs: ReCasaOS/docs#59 (the owner of the files Files writes, and the other pages of the recent features).
+
+### Fixed
+
+- **The owner chosen for Files also goes to replaced files and to archives** ([ReCasaOS/CasaOS#410](https://github.com/ReCasaOS/CasaOS/pull/410)). With an owner chosen in **Settings > System**, a file replaced by an upload or by a copy went back to root, and what Extract and Compress wrote took the owner of the folder. They now get the chosen owner, like any new file, and a copied file keeps its special mode bits. With no owner chosen, nothing changes.
+- **A PDF in Chinese, Japanese or Korean opens on a box without internet** ([ReCasaOS/CasaOS-UI#535](https://github.com/ReCasaOS/CasaOS-UI/pull/535)). The preview fetched its character tables from a public server; they now come with the dashboard.
+
+### Changed
+
+- A development dependency of the dashboard is updated ([ReCasaOS/CasaOS-UI#534](https://github.com/ReCasaOS/CasaOS-UI/pull/534)), and two tests of the fleet no longer fail at random ([ReCasaOS/CasaOS#409](https://github.com/ReCasaOS/CasaOS/pull/409)).
+
 ## [0.5.353] - 2026-12-26
 
 Components: CasaOS-UI `v0.4.362` (was `v0.4.361`). The others as in v0.5.352.
@@ -14,6 +29,8 @@ Docs: none yet.
 - **A PDF that cannot be read says so** ([ReCasaOS/CasaOS-UI#532](https://github.com/ReCasaOS/CasaOS-UI/pull/532)). The preview kept spinning; it now stops and shows that the preview could not be loaded.
 - **The CPU limit of a cluster service reads "1 core"** ([ReCasaOS/CasaOS-UI#533](https://github.com/ReCasaOS/CasaOS-UI/pull/533)). It read "1 cores", and French kept the decimal point.
 - **The online demo knows the owner-of-files setting** ([ReCasaOS/CasaOS-UI#531](https://github.com/ReCasaOS/CasaOS-UI/pull/531)).
+
+install check: passed (run 51983281978)
 
 ## [0.5.352] - 2026-12-26
 
