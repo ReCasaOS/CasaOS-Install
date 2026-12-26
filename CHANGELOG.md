@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.353] - 2026-12-26
+
+Components: CasaOS-UI `v0.4.362` (was `v0.4.361`). The others as in v0.5.352.
+
+Docs: none yet.
+
+### Fixed
+
+- **A PDF opens in the Files preview** ([ReCasaOS/CasaOS#408](https://github.com/ReCasaOS/CasaOS/issues/408), [ReCasaOS/CasaOS-UI#530](https://github.com/ReCasaOS/CasaOS-UI/pull/530)). The preview showed the file name and the Download button over a blank area, with no error: the viewer was drawn 0 px wide. Thanks to @Kiainigenk.
+- **A PDF that cannot be read says so** ([ReCasaOS/CasaOS-UI#532](https://github.com/ReCasaOS/CasaOS-UI/pull/532)). The preview kept spinning; it now stops and shows that the preview could not be loaded.
+- **The CPU limit of a cluster service reads "1 core"** ([ReCasaOS/CasaOS-UI#533](https://github.com/ReCasaOS/CasaOS-UI/pull/533)). It read "1 cores", and French kept the decimal point.
+- **The online demo knows the owner-of-files setting** ([ReCasaOS/CasaOS-UI#531](https://github.com/ReCasaOS/CasaOS-UI/pull/531)).
+
 ## [0.5.352] - 2026-12-26
 
 Components: CasaOS `v0.4.185` (was `v0.4.184`), CasaOS-UserService `v0.4.51` (was `v0.4.50`), CasaOS-UI `v0.4.361` (was `v0.4.360`). The others as in v0.5.351.
@@ -17,7 +30,9 @@ Docs: none yet.
 - **The memory figure counts shared memory** ([ReCasaOS/CasaOS#404](https://github.com/ReCasaOS/CasaOS/issues/404)). The dashboard, the memory chart and the high-memory alert left out shared memory (the RAM of virtual machines, tmpfs), so a box could look almost idle while it was nearly full. Used memory is now the total minus what is available, as `free` shows it. Thanks to @txustas.
 - **A sign-in from an IPv6 link-local address keeps its own address** ([ReCasaOS/CasaOS-UserService#35](https://github.com/ReCasaOS/CasaOS-UserService/pull/35)). Thanks to @Rafael-Dagostim.
 
+install check: passed (run 51943184229)
 
+## [0.5.351] - 2026-12-26
 
 Components: CasaOS `v0.4.184` (was `v0.4.183`), CasaOS-LocalStorage `v0.4.89` (was `v0.4.88`), CasaOS-UI `v0.4.360` (was `v0.4.359`). The others as in v0.5.350.
 
