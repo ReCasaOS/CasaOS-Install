@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.355] - 2026-12-27
+
+Components: CasaOS `v0.4.187` (was `v0.4.186`), CasaOS-UI `v0.4.364` (was `v0.4.363`). The others as in v0.5.354.
+
+Docs: none, the page on links in Files follows.
+
+### Changed
+
+- **Files: the owner's operations go through the same pinned-folder path as the accounts'** ([ReCasaOS/CasaOS#414](https://github.com/ReCasaOS/CasaOS/pull/414), [#415](https://github.com/ReCasaOS/CasaOS/pull/415), [#417](https://github.com/ReCasaOS/CasaOS/pull/417), [ReCasaOS/CasaOS-UI#537](https://github.com/ReCasaOS/CasaOS-UI/pull/537)). A new folder, a new file, a rename, the editor's save, uploads, delete, extract, compress, copy and move open the folder they change and work inside it. A path that goes through a symbolic link is refused, and Files says so: "This path goes through a link that Files does not follow. Open the real folder instead." The links a box needs are declared in `casaos.conf`, under `[file] TrustedLinks` (comma-separated): each sits directly in `/` or `/DATA` and belongs to root. At the first start after the update the list is filled once with the root-owned links found at `/DATA`; a list emptied by hand stays empty.
+- **Copies write each file under a temporary name first** ([ReCasaOS/CasaOS#416](https://github.com/ReCasaOS/CasaOS/pull/416), [#417](https://github.com/ReCasaOS/CasaOS/pull/417)). A file is renamed over its final name once whole, so a cancelled copy leaves the file that was there as it was, and what is copied is written to the disk once per copied item, before a move to another disk removes its source. A single file's progress shows once it is whole.
+- **What a copy keeps and skips.** Files and folders keep their permission bits only, without setuid, setgid or sticky. Inside a copied folder, a link is copied as the file it points to only when that file stays in the folder holding the copied item and the link is not written from `/`; other links, and links to folders, are skipped and listed at the end of the copy. With "skip", a folder already at the destination is left as it is.
+- **The editor saves a file that is a link only when it points to a file of the same folder**, and a delete does not go into a folder that sits on another disk than the folder it is in.
+- The logs window of a fleet service follows the light theme ([ReCasaOS/CasaOS-UI#536](https://github.com/ReCasaOS/CasaOS-UI/pull/536)).
+
 ## [0.5.354] - 2026-12-26
 
 Components: CasaOS `v0.4.186` (was `v0.4.185`), CasaOS-UI `v0.4.363` (was `v0.4.362`). The others as in v0.5.353.
@@ -16,6 +30,8 @@ Docs: ReCasaOS/docs#59 (the owner of the files Files writes, and the other pages
 ### Changed
 
 - A development dependency of the dashboard is updated ([ReCasaOS/CasaOS-UI#534](https://github.com/ReCasaOS/CasaOS-UI/pull/534)), and two tests of the fleet no longer fail at random ([ReCasaOS/CasaOS#409](https://github.com/ReCasaOS/CasaOS/pull/409)).
+
+install check: passed (run 52017050941)
 
 ## [0.5.353] - 2026-12-26
 
