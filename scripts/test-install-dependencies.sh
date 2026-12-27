@@ -241,7 +241,9 @@ fresh
     fail "a dependency stopped by dpkg's lock is not dpkg_locked"
 [[ "$(cause_said 'E: Unable to locate package udevil')" == cause=package_not_found ]] ||
     fail "a dependency apt does not know is not package_not_found"
-[[ "$(cause_said 'E: Sub-process /usr/bin/dpkg returned an error code (1)')" == cause=other ]] ||
+[[ "$(cause_said 'E: Sub-process /usr/bin/dpkg returned an error code (1)')" == cause=dpkg_error ]] ||
+    fail "a dependency whose script failed is not dpkg_error"
+[[ "$(cause_said 'E: Read-only file system')" == cause=other ]] ||
     fail "a dependency that failed for no known reason is not other"
 # Apt_Logged: apt's errors are all in the log when it returns, a slow tee too, and only
 # those of this try: the log is emptied first
