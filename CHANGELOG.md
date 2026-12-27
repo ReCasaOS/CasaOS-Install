@@ -2,6 +2,21 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.356] - 2026-12-27
+
+Components: CasaOS-LocalStorage `v0.4.90` (was `v0.4.89`). The others as in v0.5.355.
+
+Docs: none, the FAQ's list of failure causes follows.
+
+### Added
+
+- **The health of an eMMC** ([ReCasaOS/CasaOS-LocalStorage#71](https://github.com/ReCasaOS/CasaOS-LocalStorage/pull/71)). Thanks to [@abbyck](https://github.com/abbyck). smartctl has no eMMC support, so an eMMC, the system disk of many small boxes, had no health in the drive list. Its wear is now read from the kernel: it is failed when its reserved blocks are at the urgent step, and `GET /v1/disks/health` gives the steps as `emmc_pre_eol` (1 to 3) and `emmc_life_time` (1 to 11). An SD card, or an eMMC that does not tell its state, is as before. The alerts do not read the two new fields yet.
+
+### Changed
+
+- **The install waits for the package manager before the dependencies** ([#708](https://github.com/ReCasaOS/CasaOS-Install/pull/708)), as it already did before Docker: on a machine just started, another package manager holds dpkg's lock.
+- **A failed install names more of apt's errors** ([#708](https://github.com/ReCasaOS/CasaOS-Install/pull/708)): `dpkg_error` (a package's install script failed), `hash_mismatch` (a downloaded package does not match the repository's lists) and `mirror_unreachable` (a repository did not answer), each with what to do about it. `apt_dependencies` also knows the words of apt 3, and `disk_full` apt's own check of the room left.
+
 ## [0.5.355] - 2026-12-27
 
 Components: CasaOS `v0.4.187` (was `v0.4.186`), CasaOS-UI `v0.4.364` (was `v0.4.363`). The others as in v0.5.354.
@@ -15,6 +30,8 @@ Docs: none, the page on links in Files follows.
 - **What a copy keeps and skips.** Files and folders keep their permission bits only, without setuid, setgid or sticky. Inside a copied folder, a link is copied as the file it points to only when that file stays in the folder holding the copied item and the link is not written from `/`; other links, and links to folders, are skipped and listed at the end of the copy. With "skip", a folder already at the destination is left as it is.
 - **The editor saves a file that is a link only when it points to a file of the same folder**, and a delete does not go into a folder that sits on another disk than the folder it is in.
 - The logs window of a fleet service follows the light theme ([ReCasaOS/CasaOS-UI#536](https://github.com/ReCasaOS/CasaOS-UI/pull/536)).
+
+install check: passed (run 52117096473)
 
 ## [0.5.354] - 2026-12-26
 
