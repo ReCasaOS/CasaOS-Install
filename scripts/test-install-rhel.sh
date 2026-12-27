@@ -27,7 +27,7 @@ INSTALL_SH="${WORK}/install.sh"
 tr -d '\r' <"${ROOT}/install.sh" >"${INSTALL_SH}"
 bash -n "${INSTALL_SH}" || fail "install.sh does not parse"
 
-for f in Is_RHEL_Family Is_Rocky_Or_Alma Update_Package_Resource Apt_Logged Install_Depends Check_Dependency_Installation Verify_Fork_Package Enable_EPEL Install_Mergerfs_Rpm; do
+for f in Is_RHEL_Family Is_Rocky_Or_Alma Update_Package_Resource Apt_Logged Wait_For_Package_Manager Install_Depends Check_Dependency_Installation Verify_Fork_Package Enable_EPEL Install_Mergerfs_Rpm; do
     eval "$(sed -n "/^${f}() {\$/,/^}\$/p" "${INSTALL_SH}")"
     declare -F "${f}" >/dev/null || fail "install.sh defines no ${f}()"
 done
@@ -67,7 +67,7 @@ if [[ -f "${STUBS}/${0##*/}.hook" ]]; then source "${STUBS}/${0##*/}.hook"; fi
 exit 0
 EOF
 chmod +x "${BIN}/stub"
-for tool in dnf rpm wget uname which; do ln -s stub "${BIN}/${tool}"; done
+for tool in dnf rpm wget uname which pgrep; do ln -s stub "${BIN}/${tool}"; done
 export CALLS STUBS
 
 hook() { printf '%s\n' "$2" >"${STUBS}/$1.hook"; }
@@ -75,6 +75,7 @@ fresh() {
     rm -f "${CALLS}" "${STUBS}"/*.hook
     : >"${CALLS}"
     hook uname 'echo x86_64'
+    hook pgrep 'exit 1' # no other package manager runs
     PRESENT=""
 }
 calls() { tr '\n' '|' <"${CALLS}"; }
@@ -142,6 +143,7 @@ run rocky 9.5 Enable_EPEL
 fresh
 run almalinux 10.0 Install_Depends
 ! grep -q 'udevil' "${CALLS}" || fail "Install_Depends on almalinux asked for udevil: $(calls)"
+! grep -q '^pgrep ' "${CALLS}" || fail "Install_Depends on almalinux waited for apt: $(calls)"
 [[ "$(grep -cF 'USB drives are not mounted by themselves on this system: udevil is not packaged for it.' <<<"${out}")" -eq 1 ]] || fail "the USB line is not said once: ${out}"
 PRESENT="${CASA_DEPANDS_COMMAND[*]}"
 PRESENT="${PRESENT/udevil/}"
@@ -153,6 +155,10 @@ rm -f "${BIN}/dnf"
 ln -s stub "${BIN}/apt-get"
 run debian 12 Install_Depends
 grep -q '^apt-get -y -qq install udevil ' "${CALLS}" || fail "Install_Depends on debian does not ask for udevil: $(calls)"
+# apt waits for another package manager before the first install, once for them all
+[[ "$(grep -m1 -oE '^(pgrep|apt-get)' "${CALLS}")" == pgrep ]] || fail "Install_Depends on debian does not wait before apt: $(calls)"
+[[ "$(grep -c '^pgrep -x ' "${CALLS}")" -eq 1 && "$(grep -c '^apt-get ' "${CALLS}")" -gt 1 ]] ||
+    fail "Install_Depends on debian does not wait exactly once: $(calls)"
 ! grep -q 'USB drives are not mounted' <<<"${out}" || fail "the USB line is said on debian"
 PRESENT="${CASA_DEPANDS_COMMAND[*]}"
 PRESENT="${PRESENT/udevil/}"

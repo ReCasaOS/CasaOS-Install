@@ -483,8 +483,27 @@ apt_dependencies=E: Unable to correct problems, you have held broken packages.
 disk_full=E: Write error - write (28: No space left on device)
 package_not_found=E: Unable to locate package udevil
 package_not_found=E: Package 'ntfs-3g' has no installation candidate
-other=E: Sub-process /usr/bin/dpkg returned an error code (1)
+dpkg_error=E: Sub-process /usr/bin/dpkg returned an error code (1)
+dpkg_error=dpkg: error processing package udevil (--configure):
+hash_mismatch=E: Failed to fetch http://deb.debian.org/debian/pool/main/u/udevil/udevil_0.4.4_amd64.deb  Hash Sum mismatch
+hash_mismatch=E: Failed to fetch http://deb.debian.org/debian/pool/main/u/udevil/udevil_0.4.4_amd64.deb  File has unexpected size (633 != 628). Mirror sync in progress? [IP: 151.101.2.132 80]
+mirror_unreachable=E: Failed to fetch http://deb.debian.org/debian/pool/main/u/udevil/udevil_0.4.4_amd64.deb  503  Service Unavailable [IP: 151.101.2.132 80]
+mirror_unreachable=E: Failed to fetch http://10.255.255.1/a.deb  Could not connect to 10.255.255.1:80 (10.255.255.1), connection timed out
+mirror_unreachable=W: Could not connect to archive.ubuntu.com:80 (91.189.91.81). - connect (111: Connection refused)
+mirror_unreachable=Err:1 http://deb.debian.org/debian trixie InRelease  Connection timed out [IP: 151.101.2.132 80]
+mirror_unreachable=E: Method http has died unexpectedly! Connection failed [IP: 151.101.2.132 80]
+disk_full=E: You don't have enough free space in /var/cache/apt/archives/.
+apt_dependencies=E: Unable to satisfy dependencies. Reached two conflicting assignments:
+apt_source_error=E: Failed to fetch http://security.debian.org/x.deb  404  Not Found [IP: 151.101.202.132 80]
+no_network=E: Failed to fetch http://deb.debian.org/x.deb  Could not resolve 'deb.debian.org'
+other=E: Read-only file system
 EOF
+# two errors in one log: the words that were already there still win, and a package script
+# that failed wins over a mirror warned about earlier in the step
+printf '%s\n' "dpkg: error processing package udevil (--configure):" "E: Write error (28: No space left on device)" >"${WORK}/step.log"
+[[ "$(Docker_Failure_Cause "${WORK}/step.log")" == disk_full ]] || fail "Docker_Failure_Cause: a full disk does not win over dpkg_error"
+printf '%s\n' "W: Failed to fetch http://ppa.example.org/InRelease  Connection failed" "E: Sub-process /usr/bin/dpkg returned an error code (1)" >"${WORK}/step.log"
+[[ "$(Docker_Failure_Cause "${WORK}/step.log")" == dpkg_error ]] || fail "Docker_Failure_Cause: an earlier fetch warning hides dpkg_error"
 printf 'nothing\n' >"${WORK}/step.log"
 [[ "$(Docker_Failure_Cause "${WORK}/step.log")" == other ]] || fail "Docker_Failure_Cause: an empty story is not other"
 [[ "$(Docker_Failure_Cause "${WORK}/no-such-file")" == other ]] || fail "Docker_Failure_Cause: a missing log is not other"

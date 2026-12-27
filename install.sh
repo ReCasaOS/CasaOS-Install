@@ -1273,6 +1273,7 @@ Install_Depends() {
     if Is_RHEL_Family; then
         Show 3 "USB drives are not mounted by themselves on this system: udevil is not packaged for it."
     fi
+    local apt_waited=0
     for ((i = 0; i < ${#CASA_DEPANDS_COMMAND[@]}; i++)); do
         cmd=${CASA_DEPANDS_COMMAND[i]}
         if [[ "$cmd" == udevil ]] && Is_RHEL_Family; then continue; fi
@@ -1288,6 +1289,9 @@ Install_Depends() {
                 # apt's errors are kept for Package_Install_Failed's cause; one log for the run
                 # no temporary file (a full /tmp): Apt_Logged keeps nothing, and the cause is other
                 [[ -n "${DOCKER_STEP_LOG:-}" ]] || DOCKER_STEP_LOG="$(mktemp)" || DOCKER_STEP_LOG=""
+                # a machine just started: dpkg's lock is held, waited for once
+                ((apt_waited)) || Is_RHEL_Family || Wait_For_Package_Manager
+                apt_waited=1
                 Apt_Logged -y -qq install "$packagesNeeded" --no-upgrade || Package_Install_Failed "$packagesNeeded"
             elif [ -x "$(command -v dnf)" ]; then
                 ${sudo_cmd} dnf install -y "$packagesNeeded" || {
@@ -1468,7 +1472,7 @@ Docker_Failure_Cause() {
         echo dpkg_locked
     elif grep -qiE 'dpkg was interrupted' "${log}"; then
         echo dpkg_interrupted
-    elif grep -qiE 'No space left on device' "${log}"; then
+    elif grep -qiE "No space left on device|You don't have enough free space" "${log}"; then
         echo disk_full
     elif grep -qiE 'Unsupported distribution' "${log}"; then
         echo distribution_refused
@@ -1480,10 +1484,18 @@ Docker_Failure_Cause() {
         echo no_network
     elif grep -qiE 'does not have a Release file|NO_PUBKEY|is not signed|404 +Not Found|Release file .* is not valid' "${log}"; then
         echo apt_source_error
-    elif grep -qiE 'held broken packages|Unmet dependencies' "${log}"; then
+    elif grep -qiE 'held broken packages|Unmet dependencies|Unable to satisfy dependencies' "${log}"; then
         echo apt_dependencies
     elif grep -qiE 'Unable to locate package|has no installation candidate' "${log}"; then
         echo package_not_found
+    # the broader words, after all the others. A package script first: its Docker step
+    # log may hold an earlier fetch warning. Fetching last: every word above can be one
+    elif grep -qiE 'Sub-process /usr/bin/dpkg returned an error code|dpkg: error processing' "${log}"; then
+        echo dpkg_error
+    elif grep -qiE 'Hash Sum mismatch|File has unexpected size' "${log}"; then
+        echo hash_mismatch
+    elif grep -qiE 'Failed to fetch|Could not connect to|Connection timed out|Connection failed' "${log}"; then
+        echo mirror_unreachable
     else
         echo other
     fi
@@ -1504,6 +1516,9 @@ Docker_Install_Failed() {
     apt_source_error) why="a package repository of this machine answered an error (above). Fix or remove it in /etc/apt/sources.list.d" ;;
     apt_dependencies) why="apt could not satisfy Docker's dependencies (above). Fix the packages it holds back" ;;
     disk_full) why="the disk is full. Free some room" ;;
+    dpkg_error) why="a package's install script failed (above). Run 'sudo dpkg --configure -a' and fix what it says" ;;
+    hash_mismatch) why="a downloaded package does not match the repository's lists: a mirror being updated, or a proxy in between. Wait, then run 'sudo apt-get update'" ;;
+    mirror_unreachable) why="a package repository did not answer or served an error (above). Check this machine's network, or wait" ;;
     *) why="the messages above say why. Fix that" ;;
     esac
     Show 1 "Docker could not be installed: ${why}, then run this installer again."
