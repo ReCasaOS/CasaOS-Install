@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.357] - 2026-12-27
+
+Components: CasaOS-UI `v0.4.365` (was `v0.4.364`). The others as in v0.5.356.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **On a phone, Settings can be closed, windows scroll to their end and a long press opens the app menu** ([ReCasaOS/CasaOS-UI#538](https://github.com/ReCasaOS/CasaOS-UI/pull/538), from [ReCasaOS/CasaOS#420](https://github.com/ReCasaOS/CasaOS/issues/420)). Settings, which fills a small screen, has a Close button. A window is no taller than the visible part of the screen, so its last lines are no longer under the browser's bar. A long press on an app opens its menu on the three dashboards, and does not open the app when the finger lifts. The close icons of the update and network windows are buttons with a name.
+
 ## [0.5.356] - 2026-12-27
 
 Components: CasaOS-LocalStorage `v0.4.90` (was `v0.4.89`). The others as in v0.5.355.
@@ -16,6 +26,8 @@ Docs: none, the FAQ's list of failure causes follows.
 
 - **The install waits for the package manager before the dependencies** ([#708](https://github.com/ReCasaOS/CasaOS-Install/pull/708)), as it already did before Docker: on a machine just started, another package manager holds dpkg's lock.
 - **A failed install names more of apt's errors** ([#708](https://github.com/ReCasaOS/CasaOS-Install/pull/708)): `dpkg_error` (a package's install script failed), `hash_mismatch` (a downloaded package does not match the repository's lists) and `mirror_unreachable` (a repository did not answer), each with what to do about it. `apt_dependencies` also knows the words of apt 3, and `disk_full` apt's own check of the room left.
+
+install check: passed (run 52150374450)
 
 ## [0.5.355] - 2026-12-27
 
