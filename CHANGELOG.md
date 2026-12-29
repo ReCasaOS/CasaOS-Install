@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.359] - 2026-12-29
+
+Components: CasaOS-UI `v0.4.366` (was `v0.4.365`). The others as in v0.5.358.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **On a phone, the account window can be closed and a Settings row no longer overlaps its options** ([ReCasaOS/CasaOS-UI#539](https://github.com/ReCasaOS/CasaOS-UI/pull/539), from [ReCasaOS/CasaOS#420](https://github.com/ReCasaOS/CasaOS/issues/420)). Thanks to [@Akj511](https://github.com/Akj511) for the report. The account window, which fills a small screen, has a Close button like Settings. In Settings, a row whose name and choices do not fit on one line puts the choices on the next line. After Close, the focus goes back to the button that opened the window.
+
 ## [0.5.358] - 2026-12-28
 
 Components: CasaOS-AppManagement `v0.4.184` (was `v0.4.183`). The others as in v0.5.357.
@@ -11,6 +21,8 @@ Docs: none, nothing to document.
 ### Fixed
 
 - **"Restore…" on a destination with a restic repository reads its snapshots once** ([ReCasaOS/CasaOS-AppManagement#179](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/179), from [ReCasaOS/CasaOS#421](https://github.com/ReCasaOS/CasaOS/issues/421)). Thanks to [@M4lmostoso](https://github.com/M4lmostoso) for the report and its cause. The list of what a destination holds read the repository's snapshots once, then once more per app, so on a slow remote with about ten apps it passed the interface's 60 seconds. The snapshots are now read once for the whole list.
+
+install check: passed (run 52433727979)
 
 ## [0.5.357] - 2026-12-27
 
