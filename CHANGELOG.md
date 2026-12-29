@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.358] - 2026-12-28
+
+Components: CasaOS-AppManagement `v0.4.184` (was `v0.4.183`). The others as in v0.5.357.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **"Restore…" on a destination with a restic repository reads its snapshots once** ([ReCasaOS/CasaOS-AppManagement#179](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/179), from [ReCasaOS/CasaOS#421](https://github.com/ReCasaOS/CasaOS/issues/421)). Thanks to [@M4lmostoso](https://github.com/M4lmostoso) for the report and its cause. The list of what a destination holds read the repository's snapshots once, then once more per app, so on a slow remote with about ten apps it passed the interface's 60 seconds. The snapshots are now read once for the whole list.
+
 ## [0.5.357] - 2026-12-27
 
 Components: CasaOS-UI `v0.4.365` (was `v0.4.364`). The others as in v0.5.356.
@@ -11,6 +21,8 @@ Docs: none, nothing to document.
 ### Fixed
 
 - **On a phone, Settings can be closed, windows scroll to their end and a long press opens the app menu** ([ReCasaOS/CasaOS-UI#538](https://github.com/ReCasaOS/CasaOS-UI/pull/538), from [ReCasaOS/CasaOS#420](https://github.com/ReCasaOS/CasaOS/issues/420)). Settings, which fills a small screen, has a Close button. A window is no taller than the visible part of the screen, so its last lines are no longer under the browser's bar. A long press on an app opens its menu on the three dashboards, and does not open the app when the finger lifts. The close icons of the update and network windows are buttons with a name.
+
+install check: passed (run 52264280325)
 
 ## [0.5.356] - 2026-12-27
 
