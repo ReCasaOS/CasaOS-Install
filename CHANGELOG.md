@@ -2,6 +2,19 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.360] - 2026-12-29
+
+Components: CasaOS-AppManagement `v0.4.185` (was `v0.4.184`), CasaOS-UI `v0.4.367` (was `v0.4.366`). The others as in v0.5.359.
+
+Docs: none, nothing to document.
+
+Pre-release: a move of Docker's data to a dashboard drive, followed by a reboot, has not been tried on a real machine.
+
+### Fixed
+
+- **Docker's data can be moved to a drive added from the dashboard** ([ReCasaOS/CasaOS-AppManagement#180](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/180)). Such a drive has no line in `/etc/fstab`, so the move refused it. The move now writes that line (`nofail`, by UUID), and takes it back when the move is undone or the data moves back.
+- **Docker's data can also go under `/mnt`** ([ReCasaOS/CasaOS-UI#540](https://github.com/ReCasaOS/CasaOS-UI/pull/540)).
+
 ## [0.5.359] - 2026-12-29
 
 Components: CasaOS-UI `v0.4.366` (was `v0.4.365`). The others as in v0.5.358.
