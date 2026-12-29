@@ -8,7 +8,7 @@ Components: CasaOS-AppManagement `v0.4.185` (was `v0.4.184`), CasaOS-UI `v0.4.36
 
 Docs: none, nothing to document.
 
-Pre-release: a move of Docker's data to a dashboard drive, followed by a reboot, has not been tried on a real machine.
+Latest since 2026-12-29, install check passed (run 52583356647). A move of Docker's data to a dashboard drive, followed by a reboot, has not been tried on a real machine.
 
 ### Fixed
 
