@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.362] - 2026-12-30
+
+Components: CasaOS-AppManagement `v0.4.186` (was `v0.4.185`). The others as in v0.5.361.
+
+Docs: none, nothing to document.
+
+### Changed
+
+- **The container statistics cost Docker less processor time** ([ReCasaOS/CasaOS-AppManagement#181](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/181)). Thanks to [@abbyck](https://github.com/abbyck). The statistics listed every container every 5 seconds, and with Docker's containerd image store that list is costly. The list is now made again when Docker reports a change, and at least once a minute; the figures are still read every 5 seconds. On the author's box (Celeron N3450, 12 containers) Docker's share of one core went from about 13 % to about 1 %; we did not measure it again. A box with Podman lists as before.
+
 ## [0.5.361] - 2026-12-30
 
 Components: all as in v0.5.360.
@@ -30,6 +40,8 @@ Latest since 2026-12-29, install check passed (run 52583356647). A move of Docke
 Components: CasaOS-UI `v0.4.366` (was `v0.4.365`). The others as in v0.5.358.
 
 Docs: none, nothing to document.
+
+Latest since 2026-12-29, install check passed (run 52487118960).
 
 ### Fixed
 
