@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.361] - 2026-12-30
+
+Components: all as in v0.5.360.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **Moving Docker's data no longer stops on a missing `rsync`** ([ReCasaOS/CasaOS-Install#715](https://github.com/ReCasaOS/CasaOS-Install/pull/715)). The move copies with it, and the installer did not install it; an update now does.
+
 ## [0.5.360] - 2026-12-29
 
 Components: CasaOS-AppManagement `v0.4.185` (was `v0.4.184`), CasaOS-UI `v0.4.367` (was `v0.4.366`). The others as in v0.5.359.
