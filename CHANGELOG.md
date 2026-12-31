@@ -2,11 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.363] - 2026-12-31
+
+Components: CasaOS-AppManagement `v0.4.187` (was `v0.4.186`). The others as in v0.5.362.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **An update no longer takes an older version from another app store** ([ReCasaOS/CasaOS-AppManagement#183](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/183), from [ReCasaOS/CasaOS#427](https://github.com/ReCasaOS/CasaOS/issues/427) and [ReCasaOS/CasaOS#430](https://github.com/ReCasaOS/CasaOS/issues/430)). Thanks to BILLYBOBERTJOE for the two reports. On a box with several app stores that publish the same app, each lookup answered with a store picked at random: an update could be checked against one store and written from another, which put Syncthing 2.1.7 back to 1.29.0, and the update badge, the update button and the app's page could disagree. The stores are now read in the order of the list, the first one that has the app answers everywhere, and an update never writes a version behind the installed one.
+
+### Changed
+
+- **A forced update no longer writes an older version** (same pull request). "Update anyway" after a scan block still updates; it is refused, with both versions named, when the store's version is behind the installed one or cannot be compared with it. Editing the tag in the app's settings stays possible.
+- **A floating tag kept in the app's `.env`** (`TAG=latest`) stays in the file after an update, as a floating tag written in the compose file already did.
+
 ## [0.5.362] - 2026-12-30
 
 Components: CasaOS-AppManagement `v0.4.186` (was `v0.4.185`). The others as in v0.5.361.
 
 Docs: none, nothing to document.
+
+Latest since 2026-12-30, install check passed (run 52818861180).
 
 ### Changed
 
