@@ -2,11 +2,29 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.368] - 2027-01-01
+
+Components: CasaOS `v0.4.189` (was `v0.4.188`), CasaOS-UI `v0.4.371` (was `v0.4.370`), CasaOS-Gateway `v0.4.56` (was `v0.4.55`). The others as in v0.5.367.
+
+Docs: ReCasaOS/docs#62.
+
+### Added
+
+- **Files plays videos the browser cannot decode** ([ReCasaOS/CasaOS#429](https://github.com/ReCasaOS/CasaOS/pull/429), [ReCasaOS/CasaOS-UI#543](https://github.com/ReCasaOS/CasaOS-UI/pull/543), [ReCasaOS/CasaOS-Gateway#47](https://github.com/ReCasaOS/CasaOS-Gateway/pull/47)). Thanks to [@Vinz2168](https://github.com/Vinz2168). An H.265 recording of a camera or a phone opened on a black picture, often with its sound. The box now converts it while it plays, on the graphics card when it can (VAAPI), else on the processor, two videos at a time and 1080p at most; nothing is written to the disk. It needs ffmpeg 6 or later on the box, which the installer does not add: without it, the player says so and offers the download. The ffmpeg of Debian 12 and Ubuntu 22.04 is older.
+- **The apps of every fleet box on the master's home page** ([ReCasaOS/CasaOS-UI#541](https://github.com/ReCasaOS/CasaOS-UI/pull/541), from [ReCasaOS/CasaOS#425](https://github.com/ReCasaOS/CasaOS/issues/425)). Thanks to [@LyWilson](https://github.com/LyWilson). Settings, Display, "Show the apps of every fleet box", off by default: one section per other box, with its apps and virtual machines and their state. An app opens at its box's address. Not in Desktop mode.
+
+### Fixed
+
+- **A finished upload no longer stays "waiting"** ([ReCasaOS/CasaOS-UI#548](https://github.com/ReCasaOS/CasaOS-UI/pull/548), from [ReCasaOS/CasaOS#431](https://github.com/ReCasaOS/CasaOS/issues/431)). Thanks to BILLYBOBERTJOE for the report and to [@metisro](https://github.com/metisro) for confirming it. The row of a small file missed the news of its own upload.
+- **"Show other Docker container app(s)" is back in Settings, Display, and works** ([ReCasaOS/CasaOS-UI#549](https://github.com/ReCasaOS/CasaOS-UI/pull/549)). The switch never showed and its saved value was not read. An account that had turned it off stops seeing these containers on its dashboard; the switch brings them back.
+
 ## [0.5.367] - 2027-01-01
 
 Components: CasaOS-UI `v0.4.370` (was `v0.4.369`). The others as in v0.5.366.
 
 Docs: ReCasaOS/docs#61.
+
+Latest since 2027-01-01, install check passed (run 53205309500).
 
 ### Changed
 
@@ -17,6 +35,8 @@ Docs: ReCasaOS/docs#61.
 Components: CasaOS `v0.4.188` (was `v0.4.187`), CasaOS-UI `v0.4.369` (was `v0.4.368`). The others as in v0.5.365.
 
 Docs: ReCasaOS/docs#60.
+
+Latest since 2027-01-01, install check passed (run 53184658977).
 
 ### Added
 
@@ -31,6 +51,8 @@ Docs: ReCasaOS/docs#60.
 Components: CasaOS-AppManagement `v0.4.188` (was `v0.4.187`). The others as in v0.5.364.
 
 Docs: none, nothing to document.
+
+Latest since 2027-01-01, install check passed (run 53145179859).
 
 ### Fixed
 
