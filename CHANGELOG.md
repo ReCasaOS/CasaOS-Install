@@ -14,7 +14,7 @@ Docs: ReCasaOS/docs#60.
 
 ### Fixed
 
-- **The processor temperature of some Ryzen is no longer read 10 to 27 °C too high** ([ReCasaOS/CasaOS#432](https://github.com/ReCasaOS/CasaOS/pull/432)): the sensor's real figure (`Tdie`) is read before the offset one.
+- **Some Ryzen no longer show a processor temperature higher than the real one** ([ReCasaOS/CasaOS#432](https://github.com/ReCasaOS/CasaOS/pull/432)): the sensor's real figure (`Tdie`) is read before the offset one.
 
 ## [0.5.365] - 2027-01-01
 
