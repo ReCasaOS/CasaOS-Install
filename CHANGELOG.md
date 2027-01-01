@@ -2,6 +2,20 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.366] - 2027-01-01
+
+Components: CasaOS `v0.4.188` (was `v0.4.187`), CasaOS-UI `v0.4.369` (was `v0.4.368`). The others as in v0.5.365.
+
+Docs: ReCasaOS/docs#60.
+
+### Added
+
+- **An alert when the processor stays too hot** ([ReCasaOS/CasaOS#432](https://github.com/ReCasaOS/CasaOS/pull/432), [ReCasaOS/CasaOS-UI#546](https://github.com/ReCasaOS/CasaOS-UI/pull/546)). At or above 85 °C for 5 minutes by default, adjustable from 60 to 105 °C in the Alerts window.
+
+### Fixed
+
+- **Some Ryzen no longer show a processor temperature higher than the real one** ([ReCasaOS/CasaOS#432](https://github.com/ReCasaOS/CasaOS/pull/432)): the sensor's real figure (`Tdie`) is read before the offset one.
+
 ## [0.5.365] - 2027-01-01
 
 Components: CasaOS-AppManagement `v0.4.188` (was `v0.4.187`). The others as in v0.5.364.
