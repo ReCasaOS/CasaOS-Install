@@ -2,6 +2,16 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.367] - 2027-01-01
+
+Components: CasaOS-UI `v0.4.370` (was `v0.4.369`). The others as in v0.5.366.
+
+Docs: ReCasaOS/docs#61.
+
+### Changed
+
+- **The system support badge shows only in the last 12 months** ([ReCasaOS/CasaOS-UI#547](https://github.com/ReCasaOS/CasaOS-UI/pull/547)). Before that, the same window opens from Settings, System, Operating system. "Ends soon" and "ended" show as before.
+
 ## [0.5.366] - 2027-01-01
 
 Components: CasaOS `v0.4.188` (was `v0.4.187`), CasaOS-UI `v0.4.369` (was `v0.4.368`). The others as in v0.5.365.
