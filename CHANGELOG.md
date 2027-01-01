@@ -2,11 +2,23 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.365] - 2027-01-01
+
+Components: CasaOS-AppManagement `v0.4.188` (was `v0.4.187`). The others as in v0.5.364.
+
+Docs: none, nothing to document.
+
+### Fixed
+
+- **An update never goes behind the version the container runs** ([ReCasaOS/CasaOS-AppManagement#182](https://github.com/ReCasaOS/CasaOS-AppManagement/pull/182)). Thanks to [@LyWilson](https://github.com/LyWilson). When another tool replaced a container with a newer image and left the compose file on the old version, a catalogue ahead of the file and behind the container counted as an update, and installing it put the app back. It is now refused, with the reason shown, by the update button, "Update all" and the night update. A tag that names a whole series (`6.4`, `15-alpine`) is not counted as behind a version of that series.
+
 ## [0.5.364] - 2026-12-31
 
 Components: CasaOS-UI `v0.4.368` (was `v0.4.367`). The others as in v0.5.363.
 
 Docs: none, nothing to document.
+
+Latest since 2026-12-31, install check passed (run 52990181368).
 
 ## [0.5.363] - 2026-12-31
 
