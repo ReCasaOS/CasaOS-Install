@@ -2,7 +2,7 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
-## [0.5.368] - 2027-01-01
+## [0.5.368] - 2027-01-02
 
 Components: CasaOS `v0.4.189` (was `v0.4.188`), CasaOS-UI `v0.4.371` (was `v0.4.370`), CasaOS-Gateway `v0.4.56` (was `v0.4.55`). The others as in v0.5.367.
 
