@@ -2,11 +2,28 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.370] - 2027-01-02
+
+Components: CasaOS-UI `v0.4.373` (was `v0.4.372`), module `virt` `v0.2.12` (was `v0.2.11`). The others as in v0.5.369.
+
+Docs: none, no page describes these messages.
+
+### Changed
+
+- **The warning before a new major version of Docker reads better** ([ReCasaOS/CasaOS-UI#551](https://github.com/ReCasaOS/CasaOS-UI/pull/551)). Thanks to BILLYBOBERTJOE for the report. Read quickly, it seemed to say that the apps would not start after the update; it is about going back to the previous version.
+
+### Fixed
+
+- **A virtual machine on a network card or a bridge no longer needs the VMs' own network** ([ReCasaOS/CasaOS-VirtManagement#28](https://github.com/ReCasaOS/CasaOS-VirtManagement/pull/28), from [ReCasaOS/CasaOS-VirtManagement#27](https://github.com/ReCasaOS/CasaOS-VirtManagement/issues/27)). Thanks to [@Borrower543](https://github.com/Borrower543) for the report. When another service of the box held the DHCP port, no virtual machine could be created, whatever its network. Only the NAT mode needs that port now, and it says what is wrong; once the port is free, starting the machine is enough. It comes with the update of the Virtual Machines module.
+- **No more alert for the failed backup of an app you removed** ([ReCasaOS/CasaOS-UI#552](https://github.com/ReCasaOS/CasaOS-UI/pull/552), from [ReCasaOS/CasaOS#413](https://github.com/ReCasaOS/CasaOS/issues/413)). Thanks to [@NJ-MICHAEL](https://github.com/NJ-MICHAEL) for the report. "Needs attention", the Backups card and the bell of the Desktop mode leave it out; the history keeps it. An account that is not an administrator still sees it.
+
 ## [0.5.369] - 2027-01-02
 
 Components: CasaOS-UI `v0.4.372` (was `v0.4.371`). The others as in v0.5.368.
 
 Docs: ReCasaOS/docs#63.
+
+Latest since 2027-01-02, install check passed (run 53269654475).
 
 ### Added
 
