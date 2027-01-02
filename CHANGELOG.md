@@ -2,11 +2,23 @@
 
 All notable changes to the CasaOS fork installer are documented here.
 
+## [0.5.369] - 2027-01-02
+
+Components: CasaOS-UI `v0.4.372` (was `v0.4.371`). The others as in v0.5.368.
+
+Docs: ReCasaOS/docs#63.
+
+### Added
+
+- **The apps that take the most, under the Processor and Memory cards** ([ReCasaOS/CasaOS-UI#550](https://github.com/ReCasaOS/CasaOS-UI/pull/550)). Thanks to Bound for the report. The new dashboard's cards get an "Apps" button that unfolds the eight apps using the most processor or memory, as the classic widget already did. Not on the compact tiles of a phone.
+
 ## [0.5.368] - 2027-01-02
 
 Components: CasaOS `v0.4.189` (was `v0.4.188`), CasaOS-UI `v0.4.371` (was `v0.4.370`), CasaOS-Gateway `v0.4.56` (was `v0.4.55`). The others as in v0.5.367.
 
 Docs: ReCasaOS/docs#62.
+
+Latest since 2027-01-02, install check passed (run 53243496887).
 
 ### Added
 
